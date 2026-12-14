@@ -543,7 +543,7 @@ export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: Se
         if (e.target === e.currentTarget && !busy) handleClose();
       }}
     >
-      <div className="modal-enter w-full max-w-3xl max-h-[92dvh] sm:max-h-[86dvh] flex flex-col bg-slate-50/95 border border-purple-200/80 rounded-3xl shadow-[0_24px_60px_rgba(59,7,100,0.32)] overflow-hidden">
+      <div className="modal-enter w-full max-w-3xl max-h-[92dvh] sm:max-h-[86dvh] flex flex-col bg-[#f1e9fa] border border-purple-300/80 rounded-3xl shadow-[0_24px_60px_rgba(59,7,100,0.34)] overflow-hidden">
         {/* Dark Plum-Violet Hero Header (matches all 3 pages & Deadline Calendar) */}
         <div className="bg-gradient-to-br from-[#3b0764] via-[#581c87] to-[#701a75] text-white px-4 py-3.5 sm:px-6 sm:py-4 shrink-0 relative overflow-hidden">
           <div className="absolute -right-10 -bottom-10 w-40 h-40 bg-pink-500/20 rounded-full blur-2xl pointer-events-none" />
@@ -610,7 +610,7 @@ export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: Se
         {/* Main Workspace: Desktop Left Sidebar + Scrollable Content */}
         <div className="flex-1 min-h-0 flex flex-col md:flex-row overflow-hidden">
           {/* Desktop Left Sidebar */}
-          <aside className="hidden md:flex md:flex-col justify-between w-56 shrink-0 bg-white/90 border-r border-purple-100/90 p-3">
+          <aside className="hidden md:flex md:flex-col justify-between w-56 shrink-0 bg-white border-r border-purple-200/75 p-3">
             <nav className="space-y-1.5" aria-label="Settings sections">
               {navItems.map((item) => {
                 const Icon = item.icon;

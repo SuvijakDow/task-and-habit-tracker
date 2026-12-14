@@ -9,16 +9,16 @@ export interface FontOption {
 }
 
 export type FontWeightMode = 'light' | 'balanced' | 'bold';
-export type LetterSpacingMode = 'normal' | 'relaxed' | 'wide';
+export type LetterSpacingMode = 'tight' | 'normal' | 'relaxed' | 'wide';
 
 export const FONT_WEIGHT_OPTIONS: Array<{
   id: FontWeightMode;
   label: string;
   hint: string;
 }> = [
-  { id: 'light', label: 'Light & Airy', hint: 'โปร่ง เบาสบายตา' },
-  { id: 'balanced', label: 'Balanced', hint: 'สมดุล พอดีกับไทย (แนะนำ)' },
-  { id: 'bold', label: 'Crisp Bold', hint: 'คมชัด เน้นหัวข้อ' },
+  { id: 'light', label: 'Light', hint: 'โปร่ง เบาตา' },
+  { id: 'balanced', label: 'Balanced', hint: 'สมดุล (แนะนำ)' },
+  { id: 'bold', label: 'Crisp Bold', hint: 'คมชัด เน้นหนา' },
 ];
 
 export const LETTER_SPACING_OPTIONS: Array<{
@@ -26,9 +26,10 @@ export const LETTER_SPACING_OPTIONS: Array<{
   label: string;
   hint: string;
 }> = [
-  { id: 'normal', label: 'Normal', hint: 'พอดีคำ ไม่บีบชิด' },
-  { id: 'relaxed', label: 'Relaxed', hint: 'โปร่ง อ่านสบาย' },
-  { id: 'wide', label: 'Wide', hint: 'กว้าง โล่งตา' },
+  { id: 'tight', label: 'Tight', hint: 'ชิดกระชับ' },
+  { id: 'normal', label: 'Normal', hint: 'พอดีคำ' },
+  { id: 'relaxed', label: 'Relaxed', hint: 'โปร่งสบาย' },
+  { id: 'wide', label: 'Wide', hint: 'กว้างโล่งตา' },
 ];
 
 export const APP_FONTS: FontOption[] = [
@@ -140,7 +141,7 @@ export const DEFAULT_LETTER_SPACING_MODE: LetterSpacingMode = 'normal';
 const FONT_WEIGHT_STORAGE_KEY = 'app_font_weight_mode';
 const LETTER_SPACING_STORAGE_KEY = 'app_letter_spacing_mode';
 const VALID_FONT_WEIGHTS = new Set<FontWeightMode>(['light', 'balanced', 'bold']);
-const VALID_LETTER_SPACINGS = new Set<LetterSpacingMode>(['normal', 'relaxed', 'wide']);
+const VALID_LETTER_SPACINGS = new Set<LetterSpacingMode>(['tight', 'normal', 'relaxed', 'wide']);
 
 export const getStoredFontId = (): string => {
   if (typeof window === 'undefined') return DEFAULT_FONT_ID;

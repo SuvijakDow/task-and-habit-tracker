@@ -35,6 +35,11 @@
   --fw-black: 800;
 }
 
+[data-letter-spacing="tight"] {
+  --app-letter-spacing: -0.012em;
+  --app-heading-tracking: -0.02em;
+}
+
 [data-letter-spacing="normal"] {
   --app-letter-spacing: 0.01em;
   --app-heading-tracking: 0em;
@@ -407,16 +412,16 @@ body::before {
     font-size: 0.9rem !important;
   }
 
-  /* Compact Navbar in Mobile Landscape */
+  /* Compact Floating Dock in Mobile Landscape */
   .mobile-bottom-nav {
-    padding-top: 0.15rem !important;
-    padding-bottom: max(0.15rem, env(safe-area-inset-bottom)) !important;
+    padding: 0.25rem !important;
+    bottom: max(0.35rem, env(safe-area-inset-bottom)) !important;
   }
 
   .mobile-bottom-nav button {
-    min-height: 30px !important;
-    padding-top: 0.15rem !important;
-    padding-bottom: 0.15rem !important;
+    min-height: 32px !important;
+    padding-top: 0.2rem !important;
+    padding-bottom: 0.2rem !important;
     font-size: 9.5px !important;
   }
 
@@ -514,7 +519,7 @@ body::before {
   background-color: #3b0764 !important;
 }
 
-/* 4. Auth header & banner solid background */
+/* 4. Top unified navbar & auth banner solid background */
 [data-gradient-mode="solid"] [class*="bg-gradient-to-r"][class*="from-[#14082e]"] {
   background-image: none !important;
   background-color: #14082e !important;

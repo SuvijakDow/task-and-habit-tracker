@@ -10,7 +10,7 @@ import {
   LayoutList,
   Plus,
   Search,
-  Settings2,
+  SlidersHorizontal,
   Sparkles,
   Sun,
   Table2,
@@ -94,6 +94,7 @@ export function HabitsPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<HabitsViewMode>('list');
   const [statusFilter, setStatusFilter] = useState<HabitStatusFilter>('all');
+  const [isMobileFiltersOpen, setIsMobileFiltersOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const deferredSearchQuery = useDeferredValue(searchQuery);
   const [isOtherDaysExpanded, setIsOtherDaysExpanded] = useState(true);
@@ -679,93 +680,88 @@ export function HabitsPage() {
           </div>
         </div>
 
-        {/* Unified Glass Control Bar */}
-        <div className="relative z-20 mb-4 sm:mb-5 glass-card rounded-2xl border border-purple-200/75 bg-white/90 p-2.5 sm:p-3 flex flex-col gap-2.5">
-          {/* Top Row: View Mode Switcher + Routine Selector + Manage */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-            {/* Segmented View Switcher: List | Timeline (mobile/tablet only) | Table */}
-            <div className="flex items-center gap-1 bg-purple-50/70 border border-purple-200/80 rounded-xl p-1 shrink-0">
-              <button
-                type="button"
-                data-sound="switch"
-                onClick={() => setViewMode('list')}
-                className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-                  viewMode === 'list' || viewMode === 'timeline'
-                    ? 'lg:bg-purple-600 lg:text-white lg:shadow-2xs ' +
-                      (viewMode === 'list'
-                        ? 'bg-purple-600 text-white shadow-2xs'
-                        : 'text-slate-600 hover:bg-white')
-                    : 'text-slate-600 hover:bg-white'
-                }`}
-                aria-pressed={viewMode === 'list'}
-              >
-                <LayoutList className="w-3.5 h-3.5" />
-                <span>List</span>
-              </button>
+        {/* Streamlined Glass Toolbar (Desktop: 1 single row | Mobile: 2 slim rows + Filter drawer) */}
+        <div className="relative z-20 mb-4 sm:mb-5 glass-card rounded-2xl border border-purple-200/70 bg-white/95 p-2 sm:p-2.5 flex flex-col gap-2">
+          <div className="flex flex-col lg:flex-row lg:items-center gap-2">
+            {/* Row 1 on mobile: Routine + View Switcher */}
+            <div className="flex items-center gap-1.5 sm:gap-2 lg:shrink-0">
+              {/* Segmented View Switcher */}
+              <div className="flex items-center gap-0.5 bg-purple-50/80 rounded-xl p-1 shrink-0 order-2 lg:order-1">
+                <button
+                  type="button"
+                  data-sound="switch"
+                  onClick={() => setViewMode('list')}
+                  className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition ${
+                    viewMode === 'list' || viewMode === 'timeline'
+                      ? 'lg:bg-purple-600 lg:text-white lg:shadow-2xs ' +
+                        (viewMode === 'list'
+                          ? 'bg-purple-600 text-white shadow-2xs'
+                          : 'text-slate-600 hover:bg-white/80')
+                      : 'text-slate-600 hover:bg-white/80'
+                  }`}
+                  aria-pressed={viewMode === 'list'}
+                  aria-label="List view"
+                >
+                  <LayoutList className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">List</span>
+                </button>
 
-              {/* Mobile / Tablet Timeline tab (Desktop already pins Timeline beside List!) */}
-              <button
-                type="button"
-                data-sound="switch"
-                onClick={() => setViewMode('timeline')}
-                className={`lg:hidden flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-                  viewMode === 'timeline'
-                    ? 'bg-purple-600 text-white shadow-2xs'
-                    : 'text-slate-600 hover:bg-white'
-                }`}
-                aria-pressed={viewMode === 'timeline'}
-              >
-                <CalendarClock className="w-3.5 h-3.5" />
-                <span>Timeline</span>
-              </button>
+                {/* Mobile / Tablet Timeline tab */}
+                <button
+                  type="button"
+                  data-sound="switch"
+                  onClick={() => setViewMode('timeline')}
+                  className={`lg:hidden inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition ${
+                    viewMode === 'timeline'
+                      ? 'bg-purple-600 text-white shadow-2xs'
+                      : 'text-slate-600 hover:bg-white/80'
+                  }`}
+                  aria-pressed={viewMode === 'timeline'}
+                  aria-label="Timeline view"
+                >
+                  <CalendarClock className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Timeline</span>
+                </button>
 
-              <button
-                type="button"
-                data-sound="switch"
-                onClick={() => setViewMode('table')}
-                className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-                  viewMode === 'table'
-                    ? 'bg-purple-600 text-white shadow-2xs'
-                    : 'text-slate-600 hover:bg-white'
-                }`}
-                aria-pressed={viewMode === 'table'}
-              >
-                <Table2 className="w-3.5 h-3.5" />
-                <span>Table</span>
-              </button>
-            </div>
+                <button
+                  type="button"
+                  data-sound="switch"
+                  onClick={() => setViewMode('table')}
+                  className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition ${
+                    viewMode === 'table'
+                      ? 'bg-purple-600 text-white shadow-2xs'
+                      : 'text-slate-600 hover:bg-white/80'
+                  }`}
+                  aria-pressed={viewMode === 'table'}
+                  aria-label="Table view"
+                >
+                  <Table2 className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Table</span>
+                </button>
+              </div>
 
-            <div className="flex items-center gap-2 flex-1 min-w-0">
+              {/* Routine Selector (Manage Routines tucked cleanly inside dropdown!) */}
               <RoutineSelectorDropdown
                 habitSets={sortedHabitSets}
                 selectedSetId={activeSetId}
                 onSelect={handleSelectActiveSet}
                 headerLabel="Switch Active Routine"
-                className="sm:max-w-xs"
+                onManage={() => setIsManageSetsModalOpen(true)}
+                manageLabel="Manage Routines"
+                className="flex-1 lg:w-44 lg:flex-initial order-1 lg:order-2"
               />
-              <button
-                type="button"
-                onClick={() => setIsManageSetsModalOpen(true)}
-                className="inline-flex min-h-[36px] sm:min-h-[38px] items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-xl bg-white border border-purple-200 text-purple-700 hover:bg-purple-50 transition shadow-2xs whitespace-nowrap shrink-0"
-              >
-                <Settings2 className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Manage Routines</span>
-                <span className="sm:hidden">Manage</span>
-              </button>
             </div>
-          </div>
 
-          {/* Second Row: Quick Status Filter Pills + Unified Search */}
-          <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:pb-0 shrink-0">
+            {/* Desktop Inline Status Pills (borderless soft pills) */}
+            <div className="hidden lg:flex items-center gap-1 shrink-0">
               <button
                 type="button"
                 data-sound="switch"
                 onClick={() => setStatusFilter('all')}
-                className={`px-2.5 py-1.5 rounded-xl text-xs font-bold border transition whitespace-nowrap ${
+                className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap ${
                   statusFilter === 'all'
-                    ? 'bg-purple-600 text-white border-purple-600 shadow-2xs'
-                    : 'bg-white text-slate-600 border-purple-200/80 hover:bg-purple-50'
+                    ? 'bg-purple-600 text-white shadow-2xs'
+                    : 'text-slate-600 hover:bg-purple-50 hover:text-purple-900'
                 }`}
               >
                 All ({activeRoutineHabits.length})
@@ -773,39 +769,117 @@ export function HabitsPage() {
               <button
                 type="button"
                 data-sound="switch"
-                onClick={() => setStatusFilter('pending')}
-                className={`px-2.5 py-1.5 rounded-xl text-xs font-bold border transition whitespace-nowrap ${
+                onClick={() => setStatusFilter(statusFilter === 'pending' ? 'all' : 'pending')}
+                className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap ${
                   statusFilter === 'pending'
-                    ? 'bg-gradient-to-r from-purple-600 to-pink-500 text-white border-transparent shadow-2xs'
-                    : 'bg-white text-slate-600 border-purple-200/80 hover:bg-purple-50'
+                    ? 'bg-gradient-to-r from-purple-600 to-pink-500 text-white shadow-2xs'
+                    : 'text-slate-600 hover:bg-purple-50 hover:text-purple-900'
                 }`}
               >
-                Remaining ({remainingTodayCount})
+                Left ({remainingTodayCount})
               </button>
               <button
                 type="button"
                 data-sound="switch"
-                onClick={() => setStatusFilter('done')}
-                className={`px-2.5 py-1.5 rounded-xl text-xs font-bold border transition whitespace-nowrap ${
+                onClick={() => setStatusFilter(statusFilter === 'done' ? 'all' : 'done')}
+                className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap ${
                   statusFilter === 'done'
-                    ? 'bg-emerald-500 text-white border-emerald-500 shadow-2xs'
-                    : 'bg-white text-slate-600 border-purple-200/80 hover:bg-emerald-50'
+                    ? 'bg-emerald-500 text-white shadow-2xs'
+                    : 'text-slate-600 hover:bg-emerald-50 hover:text-emerald-700'
                 }`}
               >
                 Done ({completedTodayCount})
               </button>
             </div>
 
-            <div className="relative flex-1 min-w-0">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-purple-600 pointer-events-none" />
-              <input
-                aria-label="Search habits"
-                placeholder="Search habits or links..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full min-h-[36px] pr-8 bg-white border border-purple-200 rounded-xl text-xs sm:text-sm text-gray-700 placeholder:text-gray-400 shadow-2xs focus:border-purple-400 focus:outline-none transition-all"
-                style={{ paddingLeft: '2.1rem' }}
-              />
+            {/* Search + Mobile Filter Toggle */}
+            <div className="flex items-center gap-1.5 flex-1 min-w-0">
+              <div className="relative flex-1 min-w-0">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-purple-500 pointer-events-none" />
+                <input
+                  aria-label="Search habits"
+                  placeholder="Search habits or links..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full h-9 pr-8 bg-slate-100/80 hover:bg-slate-100 focus:bg-white border border-transparent focus:border-purple-300 rounded-xl text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none transition-all"
+                  style={{ paddingLeft: '2.1rem' }}
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-purple-600 p-1 rounded-lg"
+                    title="Clear search"
+                    aria-label="Clear search"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+
+              <button
+                type="button"
+                data-sound="switch"
+                onClick={() => setIsMobileFiltersOpen((prev) => !prev)}
+                aria-expanded={isMobileFiltersOpen}
+                className={`lg:hidden h-9 px-2.5 sm:px-3 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-colors shrink-0 ${
+                  isMobileFiltersOpen || statusFilter !== 'all'
+                    ? 'bg-purple-600 text-white shadow-2xs'
+                    : 'bg-purple-50/80 text-purple-700 hover:bg-purple-100'
+                }`}
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                <span>Filter</span>
+                {statusFilter !== 'all' && (
+                  <span className="px-1.5 py-0.5 rounded-full bg-white/25 text-[10px] leading-none font-black">
+                    1
+                  </span>
+                )}
+              </button>
+            </div>
+          </div>
+
+          {/* Mobile Collapsible Filter Drawer */}
+          {isMobileFiltersOpen && (
+            <div className="lg:hidden pt-2 border-t border-purple-100/80 flex items-center justify-between gap-2 modal-enter">
+              <div className="flex items-center gap-1 overflow-x-auto">
+                <button
+                  type="button"
+                  data-sound="switch"
+                  onClick={() => setStatusFilter('all')}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition whitespace-nowrap ${
+                    statusFilter === 'all'
+                      ? 'bg-purple-600 text-white shadow-2xs'
+                      : 'text-slate-600 hover:bg-purple-50'
+                  }`}
+                >
+                  All ({activeRoutineHabits.length})
+                </button>
+                <button
+                  type="button"
+                  data-sound="switch"
+                  onClick={() => setStatusFilter(statusFilter === 'pending' ? 'all' : 'pending')}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition whitespace-nowrap ${
+                    statusFilter === 'pending'
+                      ? 'bg-gradient-to-r from-purple-600 to-pink-500 text-white shadow-2xs'
+                      : 'text-slate-600 hover:bg-purple-50'
+                  }`}
+                >
+                  Remaining ({remainingTodayCount})
+                </button>
+                <button
+                  type="button"
+                  data-sound="switch"
+                  onClick={() => setStatusFilter(statusFilter === 'done' ? 'all' : 'done')}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition whitespace-nowrap ${
+                    statusFilter === 'done'
+                      ? 'bg-emerald-500 text-white shadow-2xs'
+                      : 'text-slate-600 hover:bg-emerald-50'
+                  }`}
+                >
+                  Done ({completedTodayCount})
+                </button>
+              </div>
               {hasActiveFilters && (
                 <button
                   type="button"
@@ -813,15 +887,13 @@ export function HabitsPage() {
                     setSearchQuery('');
                     setStatusFilter('all');
                   }}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-purple-600 p-1 rounded-lg"
-                  title="Clear search & filters"
-                  aria-label="Clear search & filters"
+                  className="text-xs font-bold text-purple-600 shrink-0 px-1.5"
                 >
-                  <X className="w-3.5 h-3.5" />
+                  Reset
                 </button>
               )}
             </div>
-          </div>
+          )}
         </div>
 
         {/* Content Section */}

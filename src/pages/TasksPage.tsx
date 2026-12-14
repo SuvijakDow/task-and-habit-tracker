@@ -13,8 +13,10 @@ import {
   RotateCcw,
   Search,
   Settings2,
+  SlidersHorizontal,
   Sparkles,
   Table2,
+  X,
 } from 'lucide-react';
 import { Category, Task, TaskPreset } from '@/types';
 import { useAuth } from '@/context/AuthContext';
@@ -37,7 +39,11 @@ import {
 } from '@/services/taskPresetService';
 import TasksTable from '@/components/tasks/TasksTable';
 import { TaskItem } from '@/components/tasks/TaskItem';
-import { TasksFilterBar, QuickFilterCounts } from '@/components/tasks/TasksFilterBar';
+import {
+  CategoryFilterDropdown,
+  QuickFilterCounts,
+  TaskQuickFilterPills,
+} from '@/components/tasks/TasksFilterBar';
 import { TaskDeadlineFocusSidebar } from '@/components/tasks/TaskDeadlineFocusSidebar';
 import { TaskCalendarModal } from '@/components/tasks/calendar/TaskCalendarModal';
 import { CategoriesModal } from '@/components/modals/CategoriesModal';
@@ -97,6 +103,7 @@ export function TasksPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [quickFilter, setQuickFilter] = useState<QuickFilter>('all');
+  const [isMobileFiltersOpen, setIsMobileFiltersOpen] = useState(false);
 
   // Progressive list rendering state (keeps 100-1000+ tasks snappy)
   const [visiblePendingCount, setVisiblePendingCount] = useState(PENDING_LIST_BATCH_SIZE);
@@ -974,6 +981,8 @@ export function TasksPage() {
 
   const hasActiveFilters =
     Boolean(searchQuery.trim()) || categoryFilter !== 'all' || quickFilter !== 'all';
+  const activeDrawerFilterCount =
+    (categoryFilter !== 'all' ? 1 : 0) + (quickFilter !== 'all' ? 1 : 0);
 
   const handleClearFilters = useCallback(() => {
     setSearchQuery('');
@@ -1181,132 +1190,230 @@ export function TasksPage() {
           </div>
         </div>
 
-        {/* Single Unified Glass Control Bar (Period + View Toggle + Quick Pills + Category + Search) */}
-        <div className="relative z-20 mb-4 sm:mb-5 glass-card rounded-2xl border border-purple-200/75 bg-white/90 p-2.5 sm:p-3 flex flex-col gap-2.5">
-          {/* Row 1: View Toggle + Period Selector + Manage */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-            <div className="flex items-center gap-1 bg-purple-50/70 border border-purple-200/80 rounded-xl p-1 shrink-0">
-              <button
-                type="button"
-                data-sound="switch"
-                onClick={() => setViewMode('list')}
-                className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-                  viewMode === 'list'
-                    ? 'bg-purple-600 text-white shadow-2xs'
-                    : 'text-slate-600 hover:bg-white'
-                }`}
-                aria-pressed={viewMode === 'list'}
-                aria-label="List view"
-              >
-                <LayoutList className="w-3.5 h-3.5" />
-                <span>List</span>
-              </button>
-              <button
-                type="button"
-                data-sound="switch"
-                onClick={() => setViewMode('table')}
-                className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-                  viewMode === 'table'
-                    ? 'bg-purple-600 text-white shadow-2xs'
-                    : 'text-slate-600 hover:bg-white'
-                }`}
-                aria-pressed={viewMode === 'table'}
-                aria-label="Table view"
-              >
-                <Table2 className="w-3.5 h-3.5" />
-                <span>Table</span>
-              </button>
-            </div>
+        {/* Streamlined Glass Toolbar (Desktop: 1–2 airy rows | Mobile: 2 slim rows + Filter drawer) */}
+        <div className="relative z-20 mb-4 sm:mb-5 glass-card rounded-2xl border border-purple-200/70 bg-white/95 p-2 sm:p-2.5 flex flex-col gap-2">
+          {/* Primary Row */}
+          <div className="flex flex-col lg:flex-row lg:items-center gap-2">
+            {/* Period + View Toggle (1 compact row on mobile, left group on desktop) */}
+            <div className="flex items-center gap-1.5 sm:gap-2 lg:shrink-0">
+              {/* View Toggle */}
+              <div className="flex items-center gap-0.5 bg-purple-50/80 rounded-xl p-1 shrink-0 order-2 lg:order-1">
+                <button
+                  type="button"
+                  data-sound="switch"
+                  onClick={() => setViewMode('list')}
+                  className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition ${
+                    viewMode === 'list'
+                      ? 'bg-purple-600 text-white shadow-2xs'
+                      : 'text-slate-600 hover:bg-white/80'
+                  }`}
+                  aria-pressed={viewMode === 'list'}
+                  aria-label="List view"
+                >
+                  <LayoutList className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">List</span>
+                </button>
+                <button
+                  type="button"
+                  data-sound="switch"
+                  onClick={() => setViewMode('table')}
+                  className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition ${
+                    viewMode === 'table'
+                      ? 'bg-purple-600 text-white shadow-2xs'
+                      : 'text-slate-600 hover:bg-white/80'
+                  }`}
+                  aria-pressed={viewMode === 'table'}
+                  aria-label="Table view"
+                >
+                  <Table2 className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Table</span>
+                </button>
+              </div>
 
-            <div className="flex items-center gap-2 flex-1 min-w-0">
-              <div className="relative routine-dropdown-container min-w-0 flex-1 sm:max-w-xs">
+              {/* Period Selector (with Manage Periods tucked inside dropdown!) */}
+              <div className="relative routine-dropdown-container min-w-0 flex-1 lg:w-48 lg:flex-initial order-1 lg:order-2">
                 <button
                   type="button"
                   data-sound="switch"
                   onClick={() => setIsPresetDropdownOpen(!isPresetDropdownOpen)}
-                  className="flex min-h-[36px] sm:min-h-[38px] w-full items-center justify-between rounded-xl border border-purple-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-900 shadow-2xs transition-all hover:border-purple-400 focus:outline-none sm:text-sm"
+                  className="flex h-9 w-full items-center justify-between rounded-xl bg-purple-50/80 hover:bg-purple-100/80 px-2.5 sm:px-3 text-xs sm:text-sm font-semibold text-slate-800 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-400"
                   aria-expanded={isPresetDropdownOpen}
                 >
-                  <div className="flex items-center gap-2 truncate">
-                    <Layers className="h-4 w-4 flex-shrink-0 text-purple-600" />
-                    <span className="hidden font-normal text-gray-500 sm:inline">Period:</span>
-                    <div className="flex items-center gap-1.5 truncate">
-                      <span
-                        className="h-2.5 w-2.5 flex-shrink-0 rounded-full"
-                        style={{ backgroundColor: activePreset?.color || '#C084FC' }}
-                      />
-                      <span className="truncate font-bold text-gray-900">
-                        {activePreset?.name || ''}
-                      </span>
-                    </div>
+                  <div className="flex items-center gap-1.5 sm:gap-2 truncate">
+                    <Layers className="h-3.5 w-3.5 flex-shrink-0 text-purple-600" />
+                    <span
+                      className="h-2 w-2 flex-shrink-0 rounded-full"
+                      style={{ backgroundColor: activePreset?.color || '#C084FC' }}
+                    />
+                    <span className="truncate font-bold text-slate-900">
+                      {activePreset?.name || ''}
+                    </span>
                   </div>
                   <ChevronDown
-                    className={`ml-2 h-4 w-4 flex-shrink-0 text-purple-500 transition-transform duration-200 ${
+                    className={`ml-1.5 h-3.5 w-3.5 flex-shrink-0 text-purple-500 transition-transform duration-200 ${
                       isPresetDropdownOpen ? 'rotate-180' : ''
                     }`}
                   />
                 </button>
                 {isPresetDropdownOpen && (
-                  <div className="modal-enter absolute left-0 top-full z-[120] mt-1.5 w-64 max-h-64 overflow-y-auto rounded-xl border-2 border-purple-300 bg-white py-1.5 shadow-[0_16px_36px_rgba(120,87,255,0.35)]">
-                    <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                  <div className="modal-enter absolute left-0 top-full z-[120] mt-1.5 w-60 rounded-2xl border border-purple-200 bg-white py-1.5 shadow-[0_16px_36px_rgba(88,28,135,0.22)]">
+                    <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                       Switch Period
                     </div>
-                    {sortedPresets.map((preset) => {
-                      const isActive = preset.id === activePresetId;
-                      return (
-                        <button
-                          key={preset.id}
-                          type="button"
-                          data-sound="switch"
-                          onClick={() => handleActivatePreset(preset.id)}
-                          className={`flex w-full items-center justify-between px-3.5 py-2 text-left text-xs transition-all hover:bg-purple-50 sm:text-sm ${
-                            isActive ? 'bg-purple-50 font-bold text-purple-900' : 'text-gray-700'
-                          }`}
-                        >
-                          <div className="flex items-center gap-2 truncate">
-                            <span
-                              className="h-2.5 w-2.5 flex-shrink-0 rounded-full"
-                              style={{ backgroundColor: preset.color || '#C084FC' }}
-                            />
-                            <span className="truncate">{preset.name}</span>
-                          </div>
-                          {isActive && (
-                            <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700 shrink-0">
-                              Active
-                            </span>
-                          )}
-                        </button>
-                      );
-                    })}
+                    <div className="max-h-56 overflow-y-auto">
+                      {sortedPresets.map((preset) => {
+                        const isActive = preset.id === activePresetId;
+                        return (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            data-sound="switch"
+                            onClick={() => handleActivatePreset(preset.id)}
+                            className={`flex w-full items-center justify-between px-3 py-2 text-left text-xs transition-colors hover:bg-purple-50 sm:text-sm ${
+                              isActive ? 'bg-purple-50 font-bold text-purple-900' : 'text-slate-700'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2 truncate">
+                              <span
+                                className="h-2.5 w-2.5 flex-shrink-0 rounded-full"
+                                style={{ backgroundColor: preset.color || '#C084FC' }}
+                              />
+                              <span className="truncate">{preset.name}</span>
+                            </div>
+                            {isActive && (
+                              <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700 shrink-0">
+                                Active
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <div className="mt-1 border-t border-purple-100 pt-1 px-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsPresetDropdownOpen(false);
+                          setIsManagePresetsOpen(true);
+                        }}
+                        className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-bold text-purple-700 hover:bg-purple-50 transition-colors"
+                      >
+                        <Settings2 className="h-3.5 w-3.5 text-purple-600 shrink-0" />
+                        <span>Manage Periods</span>
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>
-
-              <button
-                type="button"
-                onClick={() => setIsManagePresetsOpen(true)}
-                className="inline-flex min-h-[36px] sm:min-h-[38px] items-center gap-1.5 whitespace-nowrap rounded-xl border border-purple-200 bg-white px-3 py-1.5 text-xs font-bold text-purple-700 shadow-2xs transition hover:bg-purple-50 shrink-0"
-              >
-                <Settings2 className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Manage Periods</span>
-                <span className="sm:hidden">Manage</span>
-              </button>
             </div>
+
+            {/* Desktop Category Dropdown (hidden on mobile; lives in Filter drawer) */}
+            {visibleTasks.length > 0 && (
+              <div className="hidden lg:block lg:w-44 lg:shrink-0">
+                <CategoryFilterDropdown
+                  categories={categories}
+                  categoryFilter={categoryFilter}
+                  onCategoryFilterChange={setCategoryFilter}
+                />
+              </div>
+            )}
+
+            {/* Search + Mobile Filter Toggle */}
+            {visibleTasks.length > 0 && (
+              <div className="flex items-center gap-1.5 flex-1 min-w-0">
+                <div className="relative flex-1 min-w-0">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-purple-500 pointer-events-none" />
+                  <input
+                    aria-label="Search tasks"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search tasks, subtasks, links..."
+                    className="w-full h-9 pr-8 rounded-xl bg-slate-100/80 hover:bg-slate-100 focus:bg-white border border-transparent focus:border-purple-300 text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none transition-all"
+                    style={{ paddingLeft: '2.1rem' }}
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery('')}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-purple-600 p-1 rounded-lg"
+                      title="Clear search"
+                      aria-label="Clear search"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+
+                {/* Mobile-only Filter Drawer Button */}
+                <button
+                  type="button"
+                  data-sound="switch"
+                  onClick={() => setIsMobileFiltersOpen((prev) => !prev)}
+                  aria-expanded={isMobileFiltersOpen}
+                  className={`lg:hidden h-9 px-2.5 sm:px-3 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-colors shrink-0 ${
+                    isMobileFiltersOpen || activeDrawerFilterCount > 0
+                      ? 'bg-purple-600 text-white shadow-2xs'
+                      : 'bg-purple-50/80 text-purple-700 hover:bg-purple-100'
+                  }`}
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5" />
+                  <span>Filter</span>
+                  {activeDrawerFilterCount > 0 && (
+                    <span className="px-1.5 py-0.5 rounded-full bg-white/25 text-[10px] leading-none font-black">
+                      {activeDrawerFilterCount}
+                    </span>
+                  )}
+                </button>
+              </div>
+            )}
           </div>
 
-          {/* Row 2: Embedded Quick Filter Pills + Custom Category Dropdown + Search */}
+          {/* Desktop Quick Filter Strip (slim borderless row) */}
           {visibleTasks.length > 0 && (
-            <TasksFilterBar
-              embedded
-              searchQuery={searchQuery}
-              onSearchChange={setSearchQuery}
-              categoryFilter={categoryFilter}
-              onCategoryFilterChange={setCategoryFilter}
-              quickFilter={quickFilter}
-              onQuickFilterChange={setQuickFilter}
-              categories={categories}
-              counts={quickFilterCounts}
-            />
+            <div className="hidden lg:flex items-center justify-between gap-2 pt-1.5 border-t border-purple-100/70">
+              <TaskQuickFilterPills
+                quickFilter={quickFilter}
+                onQuickFilterChange={setQuickFilter}
+                counts={quickFilterCounts}
+              />
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={handleClearFilters}
+                  className="text-xs font-bold text-purple-600 hover:text-purple-800 whitespace-nowrap shrink-0 px-1.5"
+                >
+                  Reset
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* Mobile Collapsible Filter Drawer */}
+          {visibleTasks.length > 0 && isMobileFiltersOpen && (
+            <div className="lg:hidden pt-2 border-t border-purple-100/80 space-y-2 modal-enter">
+              <div className="flex items-center gap-2">
+                <CategoryFilterDropdown
+                  categories={categories}
+                  categoryFilter={categoryFilter}
+                  onCategoryFilterChange={setCategoryFilter}
+                  className="flex-1"
+                />
+                {hasActiveFilters && (
+                  <button
+                    type="button"
+                    onClick={handleClearFilters}
+                    className="h-9 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold shrink-0"
+                  >
+                    Reset
+                  </button>
+                )}
+              </div>
+              <TaskQuickFilterPills
+                quickFilter={quickFilter}
+                onQuickFilterChange={setQuickFilter}
+                counts={quickFilterCounts}
+              />
+            </div>
           )}
         </div>
 

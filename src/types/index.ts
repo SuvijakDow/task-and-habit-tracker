@@ -103,7 +103,7 @@ export interface UserProfile {
   photoURL: string;
   selectedFont?: string;
   fontWeightMode?: 'light' | 'balanced' | 'bold';
-  letterSpacingMode?: 'normal' | 'relaxed' | 'wide';
+  letterSpacingMode?: 'tight' | 'normal' | 'relaxed' | 'wide';
   gradientMode?: 'gradient' | 'solid';
   soundTheme?: 'bubble' | 'crisp' | 'arcade' | 'off';
   soundVolume?: number;

@@ -96,7 +96,7 @@ export const ProfileSection: React.FC<ProfileSectionProps> = ({
       </div>
 
       {/* Display Name */}
-      <div className="p-4 rounded-2xl bg-white border border-purple-100/90 shadow-2xs space-y-2">
+      <div className="p-4 rounded-2xl bg-white border border-purple-200/80 shadow-xs space-y-2">
         <label
           htmlFor="settings-displayName"
           className="flex items-center gap-1.5 text-xs font-bold text-slate-700 uppercase tracking-wider"
@@ -116,7 +116,7 @@ export const ProfileSection: React.FC<ProfileSectionProps> = ({
       </div>
 
       {/* Default Avatars Grid */}
-      <div className="p-4 rounded-2xl bg-white border border-purple-100/90 shadow-2xs space-y-3">
+      <div className="p-4 rounded-2xl bg-white border border-purple-200/80 shadow-xs space-y-3">
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">
             Choose an Avatar

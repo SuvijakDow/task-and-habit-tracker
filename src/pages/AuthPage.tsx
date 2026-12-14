@@ -1,6 +1,5 @@
 import React, { useState, lazy, Suspense } from 'react';
 import {
-  Settings,
   CheckSquare,
   LogOut,
   Mail,
@@ -76,65 +75,21 @@ export function AuthPage() {
 
   if (user) {
     // Use Firestore profile data, fall back to Auth data while loading
-    const profileName = userProfile?.displayName || user.displayName || user.email;
+    const profileName = userProfile?.displayName || user.displayName || user.email || 'User';
     const profilePhoto = normalizeProfilePhotoURL(userProfile?.photoURL || user.photoURL || '');
 
     return (
       <div className="min-h-screen">
-        {/* Profile header with logout */}
-        <div className="bg-gradient-to-r from-[#14082e] via-[#1c0b42] to-[#14082e] border-b border-purple-800/45 shadow-md relative overflow-hidden">
-          {/* Subtle background glow effect */}
-          <div className="absolute left-1/4 -top-10 w-64 h-24 bg-purple-500/15 rounded-full blur-3xl pointer-events-none" />
-          <div className="absolute right-1/4 -bottom-10 w-64 h-24 bg-pink-500/10 rounded-full blur-3xl pointer-events-none" />
-
-          <div className="relative z-10 max-w-4xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 md:py-3.5">
-            <div className="flex items-center justify-between gap-3">
-              <div className="min-w-0 flex items-center gap-3">
-                <div className="p-0.5 rounded-full bg-gradient-to-tr from-purple-500 via-pink-500 to-amber-400 shadow-md shadow-purple-500/30 shrink-0">
-                  {profilePhoto ? (
-                    <img
-                      src={profilePhoto}
-                      alt={profileName || 'Profile'}
-                      className="h-8 w-8 md:h-10 md:w-10 rounded-full border-2 border-slate-900 object-cover bg-slate-900"
-                      referrerPolicy="no-referrer"
-                    />
-                  ) : (
-                    <div className="h-8 w-8 md:h-10 md:w-10 rounded-full border-2 border-slate-900 bg-purple-900 text-purple-200 font-extrabold flex items-center justify-center text-xs md:text-sm">
-                      {(profileName || 'U').charAt(0).toUpperCase()}
-                    </div>
-                  )}
-                </div>
-                <div className="min-w-0">
-                  <h1 className="text-sm md:text-base font-bold text-white truncate tracking-tight">
-                    {profileName}
-                  </h1>
-                  <p className="text-purple-200/80 text-[11px] md:text-xs mt-0.5 font-medium truncate">{user.email}</p>
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => setIsSettingsOpen(true)}
-                  className="h-9 w-9 sm:h-10 sm:w-10 rounded-xl bg-white/10 hover:bg-white/20 text-purple-200 hover:text-white border border-white/20 backdrop-blur-md transition-all flex items-center justify-center flex-shrink-0 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400"
-                  title="Settings"
-                  aria-label="Open settings"
-                >
-                  <Settings size={17} />
-                </button>
-                <button
-                  onClick={() => setIsSignOutConfirmOpen(true)}
-                  disabled={isSubmitting}
-                  className="px-3.5 py-2 min-h-[38px] sm:min-h-[40px] bg-white/10 hover:bg-white/20 text-purple-100 hover:text-white font-bold rounded-xl border border-white/20 backdrop-blur-md transition-all disabled:opacity-50 text-xs sm:text-sm flex-shrink-0 whitespace-nowrap shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400"
-                >
-                  Sign Out
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Main app content */}
+        {/* Main app content with Unified Sticky Top Bar & Mobile Floating Dock */}
         <Suspense fallback={<div className="p-4">Loading app...</div>}>
-          <MainPage />
+          <MainPage
+            profileName={profileName}
+            profilePhoto={profilePhoto}
+            userEmail={user.email || ''}
+            isSigningOut={isSubmitting}
+            onOpenSettings={() => setIsSettingsOpen(true)}
+            onRequestSignOut={() => setIsSignOutConfirmOpen(true)}
+          />
         </Suspense>
 
         {/* Settings Modal */}

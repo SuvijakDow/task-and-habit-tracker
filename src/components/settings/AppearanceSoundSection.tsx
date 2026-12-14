@@ -61,12 +61,12 @@ export const AppearanceSoundSection: React.FC<AppearanceSoundSectionProps> = ({
   return (
     <div className="space-y-4">
       {/* Live Typography Preview Card */}
-      <div className="p-4 rounded-2xl bg-gradient-to-br from-purple-50/90 via-white to-pink-50/50 border border-purple-200/85 shadow-2xs space-y-2.5">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-[11px] font-bold text-purple-800 uppercase tracking-wider flex items-center gap-1.5">
-            <Sparkles className="w-3.5 h-3.5 text-pink-500" />
-            <span>Live Preview · {activeFont.name}</span>
-          </span>
+      <div className="p-3.5 sm:p-4 rounded-2xl bg-white border border-purple-200/85 shadow-xs space-y-2.5">
+        <div className="flex items-center justify-between gap-2 min-w-0">
+          <div className="text-[11px] font-bold text-purple-800 uppercase tracking-wider flex items-center gap-1.5 min-w-0">
+            <Sparkles className="w-3.5 h-3.5 text-pink-500 shrink-0" />
+            <span className="truncate">Preview · {activeFont.name}</span>
+          </div>
           {isCustomTypography && (
             <button
               type="button"
@@ -76,23 +76,23 @@ export const AppearanceSoundSection: React.FC<AppearanceSoundSectionProps> = ({
                 onSelectFontWeight(DEFAULT_FONT_WEIGHT_MODE);
                 onSelectLetterSpacing(DEFAULT_LETTER_SPACING_MODE);
               }}
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white hover:bg-purple-50 text-purple-700 border border-purple-200 text-[10.5px] font-semibold transition"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200/90 text-[10.5px] font-bold transition whitespace-nowrap shrink-0"
             >
-              <RotateCcw className="w-3 h-3" />
-              <span>Reset Tuning</span>
+              <RotateCcw className="w-3 h-3 shrink-0" />
+              <span>Reset</span>
             </button>
           )}
         </div>
 
         {/* Mock Task Card demonstrating actual heading + Thai body + badge */}
-        <div className="p-3 rounded-xl bg-white border border-purple-100 shadow-2xs flex items-start gap-2.5">
+        <div className="p-3 rounded-xl bg-purple-50/45 border border-purple-100 flex items-start gap-2.5">
           <span className="mt-0.5 w-5 h-5 rounded-lg bg-purple-50 border-2 border-purple-300 shrink-0" />
           <div className="min-w-0 flex-1 space-y-1">
             <p className="text-sm sm:text-base font-extrabold text-slate-900 leading-snug truncate">
               Dig Lo | ฝึกออกแบบวงจรโดยใช้ ASM Chart
             </p>
-            <p className="text-xs text-slate-500 leading-snug">
-              ทบทวนสไลด์และลองทำแบบฝึกหัดท้ายบทให้ครบก่อนสอบ
+            <p className="text-xs text-slate-500 leading-snug truncate">
+              ทบทวนสไลด์และทำแบบฝึกหัดท้ายบท
             </p>
             <div className="flex items-center gap-1.5 pt-0.5 flex-wrap">
               <span className="px-2 py-0.5 rounded-md text-[10.5px] font-bold bg-purple-100/80 text-purple-800 border border-purple-200/80">
@@ -108,7 +108,7 @@ export const AppearanceSoundSection: React.FC<AppearanceSoundSectionProps> = ({
       </div>
 
       {/* Typography Tuning: Font Weight + Letter Spacing */}
-      <div className="p-4 rounded-2xl bg-white border border-purple-100/90 shadow-2xs space-y-3.5">
+      <div className="p-4 rounded-2xl bg-white border border-purple-200/80 shadow-xs space-y-3.5">
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
             <SlidersHorizontal className="w-3.5 h-3.5 text-purple-600" />
@@ -144,7 +144,9 @@ export const AppearanceSoundSection: React.FC<AppearanceSoundSectionProps> = ({
                       </span>
                     )}
                   </div>
-                  <p className="text-[10.5px] text-slate-500 mt-0.5 leading-tight">{opt.hint}</p>
+                  <p className="text-[10px] sm:text-[10.5px] text-slate-500 mt-0.5 leading-tight truncate">
+                    {opt.hint}
+                  </p>
                 </button>
               );
             })}
@@ -156,7 +158,7 @@ export const AppearanceSoundSection: React.FC<AppearanceSoundSectionProps> = ({
           <span className="text-xs font-semibold text-slate-600 block">
             Letter Spacing (ระยะห่างตัวอักษร)
           </span>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             {LETTER_SPACING_OPTIONS.map((opt) => {
               const isSelected = selectedLetterSpacing === opt.id;
               return (
@@ -180,7 +182,9 @@ export const AppearanceSoundSection: React.FC<AppearanceSoundSectionProps> = ({
                       </span>
                     )}
                   </div>
-                  <p className="text-[10.5px] text-slate-500 mt-0.5 leading-tight">{opt.hint}</p>
+                  <p className="text-[10px] sm:text-[10.5px] text-slate-500 mt-0.5 leading-tight truncate">
+                    {opt.hint}
+                  </p>
                 </button>
               );
             })}
@@ -189,7 +193,7 @@ export const AppearanceSoundSection: React.FC<AppearanceSoundSectionProps> = ({
       </div>
 
       {/* Website Font Picker */}
-      <div className="p-4 rounded-2xl bg-white border border-purple-100/90 shadow-2xs space-y-3">
+      <div className="p-4 rounded-2xl bg-white border border-purple-200/80 shadow-xs space-y-3">
         <div className="flex items-center justify-between gap-2">
           <label className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
             <Type className="w-3.5 h-3.5 text-purple-600" />
@@ -245,7 +249,7 @@ export const AppearanceSoundSection: React.FC<AppearanceSoundSectionProps> = ({
       </div>
 
       {/* Color Style */}
-      <div className="p-4 rounded-2xl bg-white border border-purple-100/90 shadow-2xs space-y-3">
+      <div className="p-4 rounded-2xl bg-white border border-purple-200/80 shadow-xs space-y-3">
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
             <Palette className="w-3.5 h-3.5 text-purple-600" />
@@ -320,7 +324,7 @@ export const AppearanceSoundSection: React.FC<AppearanceSoundSectionProps> = ({
       </div>
 
       {/* Sound Effects */}
-      <div className="p-4 rounded-2xl bg-white border border-purple-100/90 shadow-2xs space-y-3">
+      <div className="p-4 rounded-2xl bg-white border border-purple-200/80 shadow-xs space-y-3">
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
             {selectedSoundTheme === 'off' ? (

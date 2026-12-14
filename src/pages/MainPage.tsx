@@ -1,7 +1,9 @@
-import { ComponentType, useState, useEffect, startTransition, lazy, Suspense } from 'react';
+import { ComponentType, useState, useEffect, startTransition, lazy, Suspense, useCallback } from 'react';
 import {
   Activity,
   ListChecks,
+  LogOut,
+  Settings,
   TrendingUp,
 } from 'lucide-react';
 import { useDataRefresh } from '@/context/DataRefreshContext';
@@ -15,6 +17,15 @@ const HabitsPage = lazy(() => importHabitsPage().then((m) => ({ default: m.Habit
 const AnalyticsPage = lazy(() => importAnalyticsPage().then((m) => ({ default: m.AnalyticsPage })));
 
 type Page = 'tasks' | 'habits' | 'analytics';
+
+export interface MainPageProps {
+  profileName: string;
+  profilePhoto: string;
+  userEmail: string;
+  isSigningOut: boolean;
+  onOpenSettings: () => void;
+  onRequestSignOut: () => void;
+}
 
 function PageSkeleton() {
   return (
@@ -30,7 +41,14 @@ function PageSkeleton() {
   );
 }
 
-export function MainPage() {
+export function MainPage({
+  profileName,
+  profilePhoto,
+  userEmail,
+  isSigningOut,
+  onOpenSettings,
+  onRequestSignOut,
+}: MainPageProps) {
   const [currentPage, setCurrentPage] = useState<Page>('tasks');
   const [visitedPages, setVisitedPages] = useState<Set<Page>>(() => new Set(['tasks']));
   const { refreshAnalytics } = useDataRefresh();
@@ -59,90 +77,195 @@ export function MainPage() {
     else importTasksPage();
   };
 
-  const handlePageChange = (page: Page) => {
-    if (page === currentPage) return;
-    if (page === 'analytics' && visitedPages.has('analytics')) {
-      refreshAnalytics();
-    }
-    startTransition(() => {
-      setVisitedPages((prev) => {
-        if (prev.has(page)) return prev;
-        const next = new Set(prev);
-        next.add(page);
-        return next;
+  const handlePageChange = useCallback(
+    (page: Page) => {
+      if (page === currentPage) {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      if (page === 'analytics' && visitedPages.has('analytics')) {
+        refreshAnalytics();
+      }
+      startTransition(() => {
+        setVisitedPages((prev) => {
+          if (prev.has(page)) return prev;
+          const next = new Set(prev);
+          next.add(page);
+          return next;
+        });
+        setCurrentPage(page);
       });
-      setCurrentPage(page);
-    });
-  };
+    },
+    [currentPage, visitedPages, refreshAnalytics]
+  );
+
+  // Desktop quick tab shortcuts: press 1 (Tasks), 2 (Habits), 3 (Analytics) when not typing or in a modal
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (document.querySelector('[role="dialog"], .fixed.inset-0')) return;
+
+      if (e.key === '1') handlePageChange('tasks');
+      else if (e.key === '2') handlePageChange('habits');
+      else if (e.key === '3') handlePageChange('analytics');
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [handlePageChange]);
 
   const navItems: Array<{
     key: Page;
     label: string;
     mobileLabel: string;
+    shortcut: string;
     icon: ComponentType<{ className?: string }>;
-    iconClass: string;
   }> = [
-    { key: 'tasks', label: 'Tasks', mobileLabel: 'Tasks', icon: ListChecks, iconClass: 'text-fuchsia-500' },
-    { key: 'habits', label: 'Daily Habits', mobileLabel: 'Habits', icon: Activity, iconClass: 'text-pink-500' },
-    { key: 'analytics', label: 'Analytics', mobileLabel: 'Stats', icon: TrendingUp, iconClass: 'text-purple-500' },
+    { key: 'tasks', label: 'Tasks', mobileLabel: 'Tasks', shortcut: '1', icon: ListChecks },
+    { key: 'habits', label: 'Daily Habits', mobileLabel: 'Habits', shortcut: '2', icon: Activity },
+    { key: 'analytics', label: 'Analytics', mobileLabel: 'Stats', shortcut: '3', icon: TrendingUp },
   ];
 
   return (
-    <div>
-      {/* Navigation Tabs (Floating Segmented Capsule) */}
-      <div className="hidden md:block sticky top-2 z-20 px-4 py-1 my-0.5">
-        <nav className="max-w-2xl mx-auto grid grid-cols-3 items-center gap-2 p-1.5 rounded-2xl bg-[#180938]/95 border border-purple-500/35 shadow-xl shadow-purple-950/35 backdrop-blur-md">
-          {navItems.map((item) => (
-            <button
-              key={item.key}
-              data-sound="switch"
-              onClick={() => handlePageChange(item.key)}
-              onMouseEnter={() => prefetchPage(item.key)}
-              onFocus={() => prefetchPage(item.key)}
-              className={`inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm lg:text-base font-bold transition-all duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 ${
-                currentPage === item.key
-                  ? 'bg-gradient-to-r from-purple-600 via-fuchsia-600 to-pink-500 text-white shadow-md shadow-purple-500/35 border border-white/20'
-                  : 'bg-purple-950/50 hover:bg-purple-900/70 text-purple-100 hover:text-white border border-purple-500/20'
-              }`}
-            >
-              <item.icon className={`h-4.5 w-4.5 ${currentPage === item.key ? 'text-white' : 'text-purple-300'}`} />
-              <span className={currentPage === item.key ? 'text-white font-extrabold' : 'text-purple-100 font-bold'}>
-                {item.label}
-              </span>
-            </button>
-          ))}
-        </nav>
-      </div>
+    <div className="min-h-screen">
+      {/* Sticky Unified Top Navbar (aligned pixel-for-pixel with max-w-7xl page content) */}
+      <header className="sticky top-0 z-30 bg-gradient-to-r from-[#14082e]/95 via-[#1c0b42]/95 to-[#14082e]/95 backdrop-blur-xl border-b border-purple-500/25 shadow-[0_6px_24px_rgba(20,8,46,0.28)]">
+        <div className="relative max-w-3xl lg:max-w-6xl xl:max-w-7xl mx-auto px-3 sm:px-6 h-14 md:h-[60px] flex items-center justify-between gap-2 sm:gap-4">
+          {/* Left: Profile Identity (click to open Settings) */}
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            className="min-w-0 flex items-center gap-2.5 text-left group rounded-xl py-1 pr-2 -ml-1 pl-1 hover:bg-white/5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400"
+            title="Profile & Settings"
+          >
+            <div className="p-[2px] rounded-full bg-gradient-to-tr from-purple-500 via-pink-500 to-amber-400 shadow-sm shadow-purple-500/30 shrink-0 group-hover:scale-105 transition-transform">
+              {profilePhoto ? (
+                <img
+                  src={profilePhoto}
+                  alt={profileName || 'Profile'}
+                  className="h-8 w-8 md:h-9 md:w-9 rounded-full border-2 border-[#14082e] object-cover bg-slate-900"
+                  referrerPolicy="no-referrer"
+                />
+              ) : (
+                <div className="h-8 w-8 md:h-9 md:w-9 rounded-full border-2 border-[#14082e] bg-purple-900 text-purple-100 font-bold flex items-center justify-center text-xs md:text-sm">
+                  {(profileName || 'U').charAt(0).toUpperCase()}
+                </div>
+              )}
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs sm:text-sm font-bold text-white truncate leading-tight group-hover:text-pink-200 transition-colors">
+                {profileName}
+              </div>
+              <div className="hidden sm:block text-[11px] text-purple-200/70 truncate leading-tight mt-0.5 max-w-[170px] lg:max-w-[220px]">
+                {userEmail}
+              </div>
+            </div>
+          </button>
 
-      {/* Mobile Bottom Navigation */}
-      <nav className="mobile-bottom-nav md:hidden fixed inset-x-0 bottom-0 z-50 border-t border-purple-800/40 bg-[#14082e]/95 shadow-[0_-8px_30px_rgba(15,23,42,0.4)] pb-[max(0.4rem,env(safe-area-inset-bottom))] pt-1.5">
-        <div className="grid grid-cols-3 gap-1.5 px-2">
-          {navItems.map((item) => (
+          {/* Center (Desktop md+): Integrated Segmented Navigation Tabs */}
+          <nav
+            aria-label="Primary navigation"
+            className="hidden md:grid grid-cols-3 items-center gap-1 p-1 rounded-2xl bg-white/[0.07] border border-white/10 shadow-inner w-full max-w-[420px] lg:max-w-[460px]"
+          >
+            {navItems.map((item) => {
+              const isActive = currentPage === item.key;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  data-sound="switch"
+                  onClick={() => handlePageChange(item.key)}
+                  onMouseEnter={() => prefetchPage(item.key)}
+                  onFocus={() => prefetchPage(item.key)}
+                  title={`${item.label} (Shortcut: ${item.shortcut})`}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs lg:text-sm font-bold transition-all duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 whitespace-nowrap ${
+                    isActive
+                      ? 'bg-gradient-to-r from-purple-600 via-fuchsia-600 to-pink-500 text-white shadow-md shadow-purple-500/35 border border-white/20'
+                      : 'text-purple-200/85 hover:text-white hover:bg-white/10 border border-transparent'
+                  }`}
+                >
+                  <item.icon
+                    className={`h-4 w-4 shrink-0 ${isActive ? 'text-white' : 'text-purple-300/90'}`}
+                  />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Right: Settings & Sign Out */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
-              key={item.key}
-              data-sound="switch"
-              onClick={() => handlePageChange(item.key)}
-              onTouchStart={() => prefetchPage(item.key)}
-              className={`min-h-[42px] rounded-xl px-1 py-1.5 text-[11px] font-bold transition-all duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 ${
-                currentPage === item.key
-                  ? 'bg-gradient-to-r from-purple-600 to-pink-500 text-white shadow-[0_8px_20px_rgba(192,132,252,0.4)] border border-white/20'
-                  : 'bg-purple-950/50 text-purple-100 border border-purple-500/20'
-              }`}
-              aria-label={item.label}
+              type="button"
+              onClick={onOpenSettings}
+              className="h-9 w-9 rounded-xl bg-white/10 hover:bg-white/20 text-purple-100 hover:text-white border border-white/15 transition-all flex items-center justify-center shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400"
+              title="Settings"
+              aria-label="Open settings"
             >
-              <span className="flex flex-col items-center justify-center gap-0.5">
-                <item.icon className={`h-4 w-4 ${currentPage === item.key ? 'text-white' : 'text-purple-300'}`} />
-                <span className={`leading-none ${currentPage === item.key ? 'text-white font-bold' : 'text-purple-100 font-semibold'}`}>
-                  {item.mobileLabel}
-                </span>
-              </span>
+              <Settings size={16} />
             </button>
-          ))}
+
+            <button
+              type="button"
+              onClick={onRequestSignOut}
+              disabled={isSigningOut}
+              className="h-9 px-2.5 sm:px-3.5 bg-white/10 hover:bg-rose-500/25 text-purple-100 hover:text-white font-bold rounded-xl border border-white/15 hover:border-rose-400/40 transition-all disabled:opacity-50 text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 whitespace-nowrap shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400"
+              title="Sign Out"
+              aria-label="Sign Out"
+            >
+              <LogOut size={15} className="shrink-0" />
+              <span className="hidden sm:inline">Sign Out</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Mobile Floating Glass Pill Dock (< md) */}
+      <nav
+        aria-label="Mobile navigation"
+        className="mobile-bottom-nav md:hidden fixed inset-x-3 bottom-[max(0.65rem,env(safe-area-inset-bottom))] z-40 max-w-md mx-auto rounded-2xl bg-[#14082e]/95 backdrop-blur-xl border border-purple-400/35 shadow-[0_12px_36px_rgba(15,23,42,0.5)] p-1.5"
+      >
+        <div className="grid grid-cols-3 gap-1">
+          {navItems.map((item) => {
+            const isActive = currentPage === item.key;
+            return (
+              <button
+                key={item.key}
+                type="button"
+                data-sound="switch"
+                onClick={() => handlePageChange(item.key)}
+                onTouchStart={() => prefetchPage(item.key)}
+                className={`min-h-[44px] rounded-xl px-2 py-1.5 text-[11px] font-bold transition-all duration-150 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 ${
+                  isActive
+                    ? 'bg-gradient-to-r from-purple-600 via-fuchsia-600 to-pink-500 text-white shadow-md shadow-purple-600/35 border border-white/20'
+                    : 'bg-transparent text-purple-100/90 hover:text-white hover:bg-white/10 border border-transparent'
+                }`}
+                aria-label={item.label}
+                aria-current={isActive ? 'page' : undefined}
+              >
+                <span className="flex flex-col items-center justify-center gap-0.5">
+                  <item.icon
+                    className={`h-4 w-4 ${isActive ? 'text-white' : 'text-purple-200/90'}`}
+                  />
+                  <span className="leading-none">{item.mobileLabel}</span>
+                </span>
+              </button>
+            );
+          })}
         </div>
       </nav>
 
       {/* Page Content */}
-      <div className="pt-1 pb-28 md:pb-0 md:pt-0">
+      <div className="pt-0.5 pb-24 md:pb-0 md:pt-3">
         <Suspense fallback={<PageSkeleton />}>
           {visitedPages.has('tasks') && (
             <div className={currentPage === 'tasks' ? 'page-enter' : 'hidden'}>

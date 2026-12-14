@@ -141,37 +141,36 @@ export const TasksAnalyticsView: React.FC<TasksAnalyticsViewProps> = React.memo(
 
     return (
       <div className="space-y-4 sm:space-y-5">
-        {/* Control Bar */}
-        <div className="glass-card p-2.5 sm:p-3 rounded-2xl border border-purple-200/75 bg-white/90 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-          <div className="flex items-center gap-2 flex-wrap">
+        {/* Streamlined Control Bar */}
+        <div className="glass-card p-2 sm:p-2.5 rounded-2xl border border-purple-200/70 bg-white/95 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
             {/* Period Selector */}
-            <div className="relative task-analytics-period-dropdown min-w-[200px] flex-1 sm:flex-initial">
+            <div className="relative task-analytics-period-dropdown min-w-[180px] flex-1 sm:flex-initial">
               <button
                 type="button"
                 data-sound="switch"
                 onClick={() => setIsPresetOpen((prev) => !prev)}
                 aria-expanded={isPresetOpen}
-                className="flex min-h-[38px] w-full items-center justify-between rounded-xl border border-purple-200 bg-white px-3 py-1.5 text-xs sm:text-sm font-semibold text-gray-900 shadow-2xs transition-all hover:border-purple-400 focus:outline-none"
+                className="flex h-9 w-full items-center justify-between rounded-xl bg-purple-50/80 hover:bg-purple-100/80 px-3 text-xs sm:text-sm font-semibold text-slate-800 transition-colors focus:outline-none"
               >
                 <div className="flex items-center gap-2 truncate">
-                  <Layers className="h-4 w-4 text-purple-600 shrink-0" />
-                  <span className="text-gray-500 font-normal hidden sm:inline">Period:</span>
+                  <Layers className="h-3.5 w-3.5 text-purple-600 shrink-0" />
                   <span
-                    className="w-2.5 h-2.5 rounded-full shrink-0"
+                    className="w-2 h-2 rounded-full shrink-0"
                     style={{ backgroundColor: periodColor }}
                   />
-                  <span className="font-bold truncate">{periodLabel}</span>
+                  <span className="font-bold text-slate-900 truncate">{periodLabel}</span>
                 </div>
                 <ChevronDown
-                  className={`ml-2 h-4 w-4 text-purple-500 shrink-0 transition-transform duration-200 ${
+                  className={`ml-1.5 h-3.5 w-3.5 text-purple-500 shrink-0 transition-transform duration-200 ${
                     isPresetOpen ? 'rotate-180' : ''
                   }`}
                 />
               </button>
 
               {isPresetOpen && (
-                <div className="modal-enter absolute left-0 top-full z-[100] mt-1.5 w-64 max-h-64 overflow-y-auto rounded-xl border-2 border-purple-300 bg-white py-1.5 shadow-[0_16px_36px_rgba(120,87,255,0.3)]">
-                  <div className="px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-gray-400">
+                <div className="modal-enter absolute left-0 top-full z-[120] mt-1.5 w-60 max-h-64 overflow-y-auto rounded-2xl border border-purple-200 bg-white py-1.5 shadow-[0_16px_36px_rgba(88,28,135,0.22)]">
+                  <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                     Filter by Period
                   </div>
                   <button
@@ -181,10 +180,10 @@ export const TasksAnalyticsView: React.FC<TasksAnalyticsViewProps> = React.memo(
                       onSelectPreset('all');
                       setIsPresetOpen(false);
                     }}
-                    className={`flex w-full items-center justify-between px-3.5 py-2 text-left text-xs sm:text-sm transition-all hover:bg-purple-50 ${
+                    className={`flex w-full items-center justify-between px-3 py-2 text-left text-xs sm:text-sm transition-colors hover:bg-purple-50 ${
                       selectedPresetId === 'all'
                         ? 'bg-purple-50 font-bold text-purple-900'
-                        : 'text-gray-700'
+                        : 'text-slate-700'
                     }`}
                   >
                     <div className="flex items-center gap-2 truncate">
@@ -201,10 +200,10 @@ export const TasksAnalyticsView: React.FC<TasksAnalyticsViewProps> = React.memo(
                         onSelectPreset(preset.id);
                         setIsPresetOpen(false);
                       }}
-                      className={`flex w-full items-center justify-between px-3.5 py-2 text-left text-xs sm:text-sm transition-all hover:bg-purple-50 ${
+                      className={`flex w-full items-center justify-between px-3 py-2 text-left text-xs sm:text-sm transition-colors hover:bg-purple-50 ${
                         selectedPresetId === preset.id
                           ? 'bg-purple-50 font-bold text-purple-900'
-                          : 'text-gray-700'
+                          : 'text-slate-700'
                       }`}
                     >
                       <div className="flex items-center gap-2 truncate">
@@ -238,13 +237,13 @@ export const TasksAnalyticsView: React.FC<TasksAnalyticsViewProps> = React.memo(
                     onSelectPreset('all');
                   }
                 }}
-                className={`min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
+                className={`h-9 px-3 rounded-xl text-xs font-bold transition ${
                   selectedPresetId === 'all'
-                    ? 'bg-purple-600 text-white border-purple-600 shadow-xs'
-                    : 'bg-purple-50/70 text-purple-700 border-purple-200 hover:bg-purple-100'
+                    ? 'bg-purple-600 text-white shadow-2xs'
+                    : 'bg-purple-50/80 text-purple-700 hover:bg-purple-100'
                 }`}
               >
-                {selectedPresetId === 'all' ? 'Viewing All Periods' : 'Compare All Periods'}
+                {selectedPresetId === 'all' ? 'All Periods' : 'Compare All'}
               </button>
             )}
           </div>
