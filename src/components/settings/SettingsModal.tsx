@@ -261,6 +261,7 @@ export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: Se
       setError(null);
       setIsExportDialogOpen(false);
       await exportUserBackupFile(user, userProfile);
+      playActionSound();
       showToast('Exported JSON backup file successfully!', 'success');
     } catch (err) {
       console.error('Error exporting backup:', err);
@@ -333,8 +334,10 @@ export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: Se
         if (result.habitsAddedCount > 0) details.push(`+${result.habitsAddedCount} habits`);
         if (result.habitsMergedCount > 0) details.push(`${result.habitsMergedCount} habits merged`);
         const summary = details.length > 0 ? ` (${details.join(', ')})` : '';
+        playActionSound();
         showToast(`Backup merged successfully!${summary}`, 'success');
       } else {
+        playActionSound();
         showToast('Backup imported successfully!', 'success');
       }
       setIsImportDialogOpen(false);
@@ -579,7 +582,7 @@ export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: Se
       <ConfirmDialog
         isOpen={isExportDialogOpen}
         title="Export Data Backup?"
-        description="This will download a JSON file containing all your tasks (including subtasks, deadlines & link chips), habits, categories, periods/routines, and theme preferences."
+        description="This will download a JSON file containing all your tasks (subtasks, deadlines & link chips), habits (schedules, targets, history & link chips), categories, periods/routines, and theme & sound preferences."
         confirmLabel="Yes, Export"
         loadingLabel="Exporting..."
         isLoading={isExporting}

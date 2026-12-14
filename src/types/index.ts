@@ -81,6 +81,7 @@ export interface DailyHabit {
   targetUnit?: string; // Target unit e.g. 'videos', 'pages', 'mins'
   dailyProgress?: Record<string, number>; // Date string YYYY-MM-DD -> logged progress value
   notScheduledDates?: string[]; // ISO format: 'YYYY-MM-DD' dates explicitly marked not scheduled
+  linkChip?: TaskLinkChip;
   createdAt: Date;
   updatedAt: Date;
 }

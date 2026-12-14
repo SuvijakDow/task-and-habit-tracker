@@ -237,6 +237,7 @@ export function HabitsPage() {
         setId: data.setIds[0],
         targetValue: data.targetValue,
         targetUnit: data.targetUnit,
+        linkChip: data.linkChip,
       });
 
       const created: DailyHabit = {
@@ -253,6 +254,7 @@ export function HabitsPage() {
         setId: data.setIds[0],
         targetValue: data.targetValue,
         targetUnit: data.targetUnit,
+        linkChip: data.linkChip,
         createdAt: new Date(),
         updatedAt: new Date(),
       };
@@ -281,6 +283,7 @@ export function HabitsPage() {
         setId: data.setIds[0],
         targetValue: data.targetValue ?? null,
         targetUnit: data.targetUnit ?? null,
+        linkChip: data.linkChip || null,
       });
 
       setHabits((prev) =>
@@ -299,6 +302,7 @@ export function HabitsPage() {
                   setId: data.setIds[0],
                   targetValue: data.targetValue,
                   targetUnit: data.targetUnit,
+                  linkChip: data.linkChip,
                   updatedAt: new Date(),
                 }
               : h

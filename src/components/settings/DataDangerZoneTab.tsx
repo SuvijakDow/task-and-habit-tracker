@@ -31,7 +31,7 @@ export const DataDangerZoneTab: React.FC<DataDangerZoneTabProps> = ({
           <div>
             <h3 className="font-bold text-blue-950 text-sm sm:text-base">Data Backup (JSON)</h3>
             <p className="text-xs text-blue-700 font-medium">
-              Download or restore a backup file of your tasks, habits, and presets.
+              Download or restore your tasks, habits, link chips, presets, and theme/sound settings.
             </p>
           </div>
         </div>

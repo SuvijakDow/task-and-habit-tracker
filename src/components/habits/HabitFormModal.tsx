@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Calendar, Check, Clock, Layers, Palette, Pencil, Plus, Target, X } from 'lucide-react';
-import { DailyHabit, HabitSet, TimeSlot, getHabitSetIds } from '@/types';
+import { Calendar, Check, Clock, Layers, Palette, Pencil, Plus, Sparkles, Target, X } from 'lucide-react';
+import { DailyHabit, HabitSet, TaskLinkChip, TimeSlot, getHabitSetIds } from '@/types';
 import { ALL_WEEKDAYS } from '@/constants/defaults';
 import { PASTEL_HABIT_COLORS } from '@/constants/colors';
 import { WEEKDAY_FULL_LABELS, WEEKDAY_SHORT_LABELS } from '@/constants/calendar';
 import { getHabitColorHex } from '@/utils/colorUtils';
 import { TimePickerInput } from '@/components/ui/TimePickerInput';
+import { CHIP_ICON_OPTIONS, TaskSmartChip, autoDetectLinkChip } from '@/components/tasks/TaskSmartChip';
 
 export interface HabitFormSubmitData {
   title: string;
@@ -18,6 +19,7 @@ export interface HabitFormSubmitData {
   setIds: string[];
   targetValue?: number;
   targetUnit?: string;
+  linkChip?: TaskLinkChip;
 }
 
 interface HabitFormModalProps {
@@ -54,6 +56,9 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
   const [routineSearchQuery, setRoutineSearchQuery] = useState('');
   const [targetValue, setTargetValue] = useState<number | undefined>(undefined);
   const [targetUnit, setTargetUnit] = useState<string | undefined>(undefined);
+  const [linkUrl, setLinkUrl] = useState('');
+  const [linkLabel, setLinkLabel] = useState('');
+  const [linkIcon, setLinkIcon] = useState('link');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -74,6 +79,9 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
       setHabitSetIds(currentSetIds.length > 0 ? currentSetIds : activeSetId ? [activeSetId] : []);
       setTargetValue(initialHabit.targetValue);
       setTargetUnit(initialHabit.targetUnit);
+      setLinkUrl(initialHabit.linkChip?.url || '');
+      setLinkLabel(initialHabit.linkChip?.label || '');
+      setLinkIcon(initialHabit.linkChip?.icon || 'link');
 
       const hasCustom =
         initialHabit.customSchedule && Object.keys(initialHabit.customSchedule).length > 0;
@@ -92,12 +100,24 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
       setHabitSetIds(activeSetId ? [activeSetId] : []);
       setTargetValue(undefined);
       setTargetUnit(undefined);
+      setLinkUrl('');
+      setLinkLabel('');
+      setLinkIcon('link');
     }
   }, [isOpen, mode, initialHabit, allHabits, activeSetId]);
 
   if (!isOpen) return null;
 
   const isEdit = mode === 'edit';
+
+  const handleLinkUrlChange = (newUrl: string) => {
+    const auto = autoDetectLinkChip(newUrl);
+    const shouldAutoIcon = !linkIcon || linkIcon === 'link' || !linkUrl;
+    const shouldAutoLabel = !linkLabel;
+    setLinkUrl(newUrl);
+    if (shouldAutoIcon) setLinkIcon(auto.icon);
+    if (shouldAutoLabel) setLinkLabel(auto.suggestedLabel);
+  };
 
   const addSlot = (dayIndex: number) => {
     const existing =
@@ -177,6 +197,14 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
         }
       }
 
+      const linkChip = linkUrl.trim()
+        ? {
+            url: linkUrl.trim(),
+            label: linkLabel.trim() || undefined,
+            icon: linkIcon || 'link',
+          }
+        : undefined;
+
       await onSubmit({
         title: title.trim(),
         scheduledDays,
@@ -187,6 +215,7 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
         setIds: targetSetIds,
         targetValue: targetValue && targetValue > 0 ? targetValue : undefined,
         targetUnit: targetUnit?.trim() || undefined,
+        linkChip,
       });
     } catch (err) {
       setError(isEdit ? 'Failed to save habit. Please try again.' : 'Failed to add habit. Please try again.');
@@ -252,6 +281,97 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
                 disabled={isSubmitting}
                 autoFocus={!isEdit}
               />
+            </div>
+
+            {/* Link Smart Chip Section (Optional) */}
+            <div className="p-3.5 sm:p-4 rounded-2xl bg-purple-50/50 border border-purple-100/90 space-y-3">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-bold text-purple-900 flex items-center gap-1.5">
+                  <Sparkles className="w-4 h-4 text-purple-600" />
+                  Link Smart Chip <span className="font-normal text-purple-600">(Optional)</span>
+                </label>
+                {linkUrl && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLinkUrl('');
+                      setLinkLabel('');
+                      setLinkIcon('link');
+                    }}
+                    className="text-[11px] font-semibold text-rose-600 hover:text-rose-700 hover:underline"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+
+              <div>
+                <input
+                  type="url"
+                  value={linkUrl}
+                  onChange={(e) => handleLinkUrlChange(e.target.value)}
+                  placeholder="Paste URL (e.g. YouTube workout, Notion notes, study course...)"
+                  className="w-full min-h-[38px] rounded-xl border border-purple-200 bg-white px-3.5 py-1.5 text-xs sm:text-sm text-gray-800 placeholder:text-gray-400 shadow-2xs transition focus:border-purple-500 focus:ring-2 focus:ring-purple-400/30 focus:outline-none"
+                  disabled={isSubmitting}
+                />
+              </div>
+
+              {linkUrl.trim() !== '' && (
+                <div className="space-y-2 pt-1 border-t border-purple-100/70">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-gray-600 mb-1">
+                      Display Text (Label)
+                    </label>
+                    <input
+                      type="text"
+                      value={linkLabel}
+                      onChange={(e) => setLinkLabel(e.target.value)}
+                      placeholder="Display text for link (e.g. Workout Video)"
+                      className="w-full min-h-[36px] rounded-xl border border-purple-200 bg-white px-3 py-1 text-xs text-gray-800 placeholder:text-gray-400 shadow-2xs transition focus:border-purple-500 focus:ring-2 focus:ring-purple-400/30 focus:outline-none"
+                      disabled={isSubmitting}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-gray-600 mb-1.5">
+                      Chip Icon
+                    </label>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {CHIP_ICON_OPTIONS.map((opt) => {
+                        const IconComp = opt.icon;
+                        const isSelected = (linkIcon || 'link') === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => setLinkIcon(opt.id)}
+                            className={`flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-xl text-xs transition-all ${
+                              isSelected
+                                ? 'bg-purple-600 text-white shadow-xs font-semibold'
+                                : 'bg-white text-gray-700 hover:bg-purple-100/80 border border-purple-200/90 font-medium'
+                            }`}
+                          >
+                            <IconComp className="w-3.5 h-3.5 shrink-0" />
+                            <span className="truncate text-center">{opt.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Live Chip Preview */}
+                  <div className="pt-1.5 flex items-center gap-2">
+                    <span className="text-[11px] font-semibold text-gray-500">Preview:</span>
+                    <TaskSmartChip
+                      chip={{
+                        url: linkUrl,
+                        label: linkLabel,
+                        icon: linkIcon,
+                      }}
+                    />
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Routines (Multi-Select) */}

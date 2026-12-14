@@ -1,4 +1,13 @@
-import { Category, DailyHabit, HabitSet, Task, TaskPreset, UserProfile, getHabitSetIds } from '@/types';
+import {
+  Category,
+  DailyHabit,
+  HabitSet,
+  Task,
+  TaskLinkChip,
+  TaskPreset,
+  UserProfile,
+  getHabitSetIds,
+} from '@/types';
 import { createTask, getUserTasks, updateTask } from '@/services/taskService';
 import { createDailyHabit, getUserDailyHabits, updateDailyHabit } from '@/services/habitService';
 import { createHabitSet, getUserHabitSets } from '@/services/habitSetService';
@@ -8,6 +17,7 @@ import { clearAllUserData } from '@/services/accountService';
 import { getStoredFontId } from '@/utils/fontUtils';
 import { GradientMode, getStoredGradientMode } from '@/utils/gradientUtils';
 import { SoundTheme, getStoredSoundTheme, getStoredSoundVolume } from '@/utils/audio';
+import { toLocalDate } from '@/utils/dateUtils';
 
 export type BackupImportMode = 'replace' | 'merge';
 
@@ -21,6 +31,25 @@ export interface ImportBackupResult {
   importedSoundTheme?: SoundTheme;
   importedSoundVolume?: number;
 }
+
+/**
+ * Normalize a linkChip object so Firestore never receives `undefined` nested values.
+ */
+const sanitizeLinkChip = (raw: unknown): TaskLinkChip | undefined => {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const candidate = raw as Record<string, unknown>;
+  const url = typeof candidate.url === 'string' ? candidate.url.trim() : '';
+  if (!url) return undefined;
+
+  const chip: TaskLinkChip = { url };
+  if (typeof candidate.label === 'string' && candidate.label.trim()) {
+    chip.label = candidate.label.trim();
+  }
+  if (typeof candidate.icon === 'string' && candidate.icon.trim()) {
+    chip.icon = candidate.icon.trim();
+  }
+  return chip;
+};
 
 export const exportUserBackupFile = async (
   user: { uid: string; email?: string | null; displayName?: string | null },
@@ -45,7 +74,7 @@ export const exportUserBackupFile = async (
   const backupObj = {
     exportDate: new Date().toISOString(),
     appName: 'Task & Habit Tracker',
-    version: '2.0',
+    version: '2.1',
     user: {
       uid: user.uid,
       email: user.email,
@@ -85,9 +114,14 @@ export const importUserBackupFile = async (
   importMode: BackupImportMode
 ): Promise<ImportBackupResult> => {
   const text = await file.text();
-  const backupObj = JSON.parse(text);
+  let backupObj: any;
+  try {
+    backupObj = JSON.parse(text);
+  } catch {
+    throw new Error('Could not parse JSON backup file');
+  }
 
-  if (!backupObj.data || !backupObj.appName) {
+  if (!backupObj?.data || !backupObj?.appName) {
     throw new Error('Invalid backup file format');
   }
 
@@ -148,9 +182,11 @@ export const importUserBackupFile = async (
     }
   }
 
-  // 2. Habit sets
+  // 2. Habit sets (Routines)
   if (Array.isArray(habitSets) && habitSets.length > 0) {
-    for (const set of habitSets) {
+    const anyBackupSetActive = habitSets.some((s: any) => Boolean(s?.isActive));
+    for (let idx = 0; idx < habitSets.length; idx++) {
+      const set = habitSets[idx];
       try {
         if (importMode === 'merge') {
           const matchedSet = existingHabitSets.find(
@@ -163,7 +199,11 @@ export const importUserBackupFile = async (
         }
 
         const shouldBeActive =
-          importMode === 'replace' ? Boolean(set.isActive) : existingHabitSets.length === 0;
+          importMode === 'replace'
+            ? anyBackupSetActive
+              ? Boolean(set.isActive)
+              : idx === 0
+            : existingHabitSets.length === 0;
 
         const newSet = await createHabitSet(userId, {
           name: set.name,
@@ -178,9 +218,11 @@ export const importUserBackupFile = async (
     }
   }
 
-  // 3. Task presets
+  // 3. Task presets (Periods)
   if (Array.isArray(taskPresets) && taskPresets.length > 0) {
-    for (const preset of taskPresets) {
+    const anyBackupPresetActive = taskPresets.some((p: any) => Boolean(p?.isActive));
+    for (let idx = 0; idx < taskPresets.length; idx++) {
+      const preset = taskPresets[idx];
       try {
         if (importMode === 'merge') {
           const matchedPreset = existingTaskPresets.find(
@@ -193,7 +235,11 @@ export const importUserBackupFile = async (
         }
 
         const shouldBeActive =
-          importMode === 'replace' ? Boolean(preset.isActive) : existingTaskPresets.length === 0;
+          importMode === 'replace'
+            ? anyBackupPresetActive
+              ? Boolean(preset.isActive)
+              : idx === 0
+            : existingTaskPresets.length === 0;
 
         const newPreset = await createTaskPreset(userId, preset.name, preset.color, shouldBeActive);
         taskPresetMapping.set(preset.id, newPreset.id);
@@ -214,6 +260,8 @@ export const importUserBackupFile = async (
         const mappedCategoryId = categoryMapping.get(task.category) || task.category;
         const mappedPresetId = taskPresetMapping.get(task.setId) || task.setId;
         const normalizedTitle = (task.title || '').trim().toLowerCase();
+        const parsedDueDate = toLocalDate(task.dueDate);
+        const cleanLinkChip = sanitizeLinkChip(task.linkChip);
 
         if (importMode === 'merge') {
           const existingTask = existingTasks.find(
@@ -230,19 +278,15 @@ export const importUserBackupFile = async (
             if (task.description && !existingTask.description) {
               updatesToApply.description = task.description;
             }
-            if (task.dueDate && !existingTask.dueDate) {
-              updatesToApply.dueDate = new Date(task.dueDate);
+            if (parsedDueDate && !existingTask.dueDate) {
+              updatesToApply.dueDate = parsedDueDate;
             }
-            if (task.linkChip?.url && !existingTask.linkChip) {
-              updatesToApply.linkChip = {
-                url: task.linkChip.url,
-                label: task.linkChip.label || undefined,
-                icon: task.linkChip.icon || 'link',
-              };
+            if (cleanLinkChip && !existingTask.linkChip?.url) {
+              updatesToApply.linkChip = cleanLinkChip;
             }
 
             if (Array.isArray(task.subtasks) && task.subtasks.length > 0) {
-              const currentSubtasks = [...(existingTask.subtasks || [])];
+              const currentSubtasks = (existingTask.subtasks || []).map((st) => ({ ...st }));
               let subtaskModified = false;
               for (const st of task.subtasks) {
                 if (!st || !st.title) continue;
@@ -270,35 +314,33 @@ export const importUserBackupFile = async (
                   subtaskModified = true;
                 }
               }
-              if (subtaskModified) updatesToApply.subtasks = currentSubtasks;
+              if (subtaskModified) {
+                updatesToApply.subtasks = currentSubtasks;
+                updatesToApply.isCompleted =
+                  currentSubtasks.length > 0 && currentSubtasks.every((s) => s.isCompleted);
+              }
             }
 
             if (Object.keys(updatesToApply).length > 0) {
               await updateTask(existingTask.id, updatesToApply);
+              Object.assign(existingTask, updatesToApply);
               tasksUpdatedCount++;
             }
             continue;
           }
         }
 
-        const taskDataToCreate: any = {
+        const taskDataToCreate: Omit<Task, 'id' | 'createdAt' | 'updatedAt' | 'userId'> = {
           title: task.title || '',
           description: task.description || '',
           category: mappedCategoryId,
-          dueDate: task.dueDate ? new Date(task.dueDate) : null,
+          dueDate: parsedDueDate,
           isCompleted: Boolean(task.isCompleted),
           isStarred: Boolean(task.isStarred),
-          subtasks: task.subtasks || [],
+          subtasks: Array.isArray(task.subtasks) ? task.subtasks : [],
           setId: mappedPresetId || undefined,
+          ...(cleanLinkChip ? { linkChip: cleanLinkChip } : {}),
         };
-
-        if (task.linkChip?.url) {
-          taskDataToCreate.linkChip = {
-            url: task.linkChip.url,
-            label: task.linkChip.label || undefined,
-            icon: task.linkChip.icon || 'link',
-          };
-        }
 
         const createdTaskId = await createTask(userId, taskDataToCreate);
         tasksAddedCount++;
@@ -306,6 +348,7 @@ export const importUserBackupFile = async (
           existingTasks.push({
             ...taskDataToCreate,
             id: createdTaskId,
+            userId,
             createdAt: new Date(),
             updatedAt: new Date(),
           });
@@ -331,6 +374,8 @@ export const importUserBackupFile = async (
           : [];
 
         const normalizedHabitTitle = (habit.title || '').trim().toLowerCase();
+        const cleanHabitLinkChip = sanitizeLinkChip(habit.linkChip);
+        const parsedTrackingStartDate = toLocalDate(habit.trackingStartDate) || undefined;
 
         if (importMode === 'merge') {
           const existingHabit = existingHabits.find((h) => {
@@ -347,6 +392,7 @@ export const importUserBackupFile = async (
             const mergedCompletedDates = Array.from(
               new Set([...(existingHabit.completedDates || []), ...(habit.completedDates || [])])
             );
+            const completedSet = new Set(mergedCompletedDates);
 
             const mergedDailyProgress: Record<string, number> = {
               ...(existingHabit.dailyProgress || {}),
@@ -358,34 +404,60 @@ export const importUserBackupFile = async (
               });
             }
 
+            // A date cannot simultaneously be completed and not_scheduled
             const mergedNotScheduledDates = Array.from(
               new Set([
                 ...(existingHabit.notScheduledDates || []),
                 ...(habit.notScheduledDates || []),
               ])
-            );
+            ).filter((d) => !completedSet.has(d));
 
             const mergedSetIds = Array.from(
               new Set([...getHabitSetIds(existingHabit), ...mappedSetIds])
             );
 
-            await updateDailyHabit(existingHabit.id, {
+            const habitUpdates: Record<string, any> = {
               completedDates: mergedCompletedDates,
               dailyProgress: mergedDailyProgress,
               notScheduledDates: mergedNotScheduledDates,
               setIds: mergedSetIds,
               setId: mergedSetIds[0] || existingHabit.setId,
-            });
+            };
+
+            if (!existingHabit.linkChip?.url && cleanHabitLinkChip) {
+              habitUpdates.linkChip = cleanHabitLinkChip;
+            }
+            if (
+              (!existingHabit.targetValue || existingHabit.targetValue <= 0) &&
+              typeof habit.targetValue === 'number' &&
+              habit.targetValue > 0
+            ) {
+              habitUpdates.targetValue = habit.targetValue;
+              if (typeof habit.targetUnit === 'string' && habit.targetUnit.trim()) {
+                habitUpdates.targetUnit = habit.targetUnit.trim();
+              }
+            }
+            if (
+              (!existingHabit.customSchedule ||
+                Object.keys(existingHabit.customSchedule).length === 0) &&
+              habit.customSchedule &&
+              Object.keys(habit.customSchedule).length > 0
+            ) {
+              habitUpdates.customSchedule = habit.customSchedule;
+            }
+
+            await updateDailyHabit(existingHabit.id, habitUpdates);
+            Object.assign(existingHabit, habitUpdates);
 
             habitsMergedCount++;
             continue;
           }
         }
 
-        await createDailyHabit(userId, {
-          title: habit.title,
-          completedDates: habit.completedDates || [],
-          scheduledDays: habit.scheduledDays || [0, 1, 2, 3, 4, 5, 6],
+        const habitDataToCreate: Omit<DailyHabit, 'id' | 'createdAt' | 'updatedAt' | 'userId'> = {
+          title: habit.title || '',
+          completedDates: Array.isArray(habit.completedDates) ? habit.completedDates : [],
+          scheduledDays: Array.isArray(habit.scheduledDays) ? habit.scheduledDays : [0, 1, 2, 3, 4, 5, 6],
           startTime: habit.startTime || '09:00',
           endTime: habit.endTime || '10:00',
           customSchedule: habit.customSchedule,
@@ -397,9 +469,21 @@ export const importUserBackupFile = async (
           targetUnit: habit.targetUnit,
           dailyProgress: habit.dailyProgress,
           notScheduledDates: Array.isArray(habit.notScheduledDates) ? habit.notScheduledDates : [],
-          trackingStartDate: habit.trackingStartDate ? new Date(habit.trackingStartDate) : undefined,
-        });
+          ...(cleanHabitLinkChip ? { linkChip: cleanHabitLinkChip } : {}),
+          trackingStartDate: parsedTrackingStartDate,
+        };
+
+        const createdHabitId = await createDailyHabit(userId, habitDataToCreate);
         habitsAddedCount++;
+        if (importMode === 'merge') {
+          existingHabits.push({
+            ...habitDataToCreate,
+            id: createdHabitId,
+            userId,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          });
+        }
       } catch (err) {
         console.warn('Failed to import habit:', habit.title, err);
       }

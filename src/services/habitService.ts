@@ -60,6 +60,7 @@ const mapDocToHabit = (docId: string, data: Record<string, any>): DailyHabit =>
     targetUnit: data.targetUnit || undefined,
     dailyProgress: data.dailyProgress || undefined,
     notScheduledDates: data.notScheduledDates || [],
+    linkChip: data.linkChip && data.linkChip.url ? data.linkChip : undefined,
     trackingStartDate: data.trackingStartDate ? data.trackingStartDate.toDate() : undefined,
     createdAt: data.createdAt?.toDate?.() || new Date(),
     updatedAt: data.updatedAt?.toDate?.() || new Date(),
@@ -104,6 +105,13 @@ export const createDailyHabit = async (
     }
     if (typeof habitData.order === 'number') {
       payload.order = habitData.order;
+    }
+    if (habitData.linkChip && habitData.linkChip.url) {
+      payload.linkChip = {
+        url: habitData.linkChip.url,
+        ...(habitData.linkChip.label ? { label: habitData.linkChip.label } : {}),
+        ...(habitData.linkChip.icon ? { icon: habitData.linkChip.icon } : {}),
+      };
     }
 
     const docRef = await addDoc(collection(db, DAILY_HABITS_COLLECTION), payload);

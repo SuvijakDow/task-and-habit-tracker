@@ -30,7 +30,8 @@ A fast, modular productivity web application for managing period-based tasks, da
 - **Multi-Routine Presets**: Assign habits across one or multiple routines (`General`, `Exam Week`, `Vacation`, etc.) and switch active routines instantaneously.
 - **Flexible Per-Day Schedules**: Support single daily time slots or multiple custom time slots per day of the week, visualized on both a **Daily Timeline** and a **Weekly Timetable Modal**.
 - **Quantitative Target Goals**: Track fractional daily goals (e.g., `5 videos`, `20 pages`) with quick `+/-` counters, inline numeric input, and live completion progress bars.
-- **Dual View Modes**: Switch between **Card/List View** (split into Today's Scheduled vs. Other Days) and **Table View** with search and multi-select deletion.
+- **Link Smart Chips**: 🔗 Attach auto-detected URL chips (YouTube workouts, Notion notes, study courses, GitHub, Drive, etc.) with custom labels and icons directly on Habit cards and Table rows.
+- **Dual View Modes**: Switch between **Card/List View** (split into Today's Scheduled vs. Other Days) and **Table View** with search (including link chip labels/URLs) and multi-select deletion.
 
 ### 📊 Analytics & History
 - **Contribution Heatmap**: GitHub-style activity heatmap showing consistency intensity across tracked history.
@@ -43,7 +44,7 @@ A fast, modular productivity web application for managing period-based tasks, da
 - **Standalone PWA Ready**: Installable as a fullscreen web app (`display: standalone`) on iPadOS/iOS Safari and Android Chrome with custom high-resolution PNG icons (`192×192`, `512×512`, maskable, and `180×180` Apple touch icon) and a lightweight network-first service worker.
 - **Single-Viewport Auth Screen**: Split-panel Sign In / Sign Up showcase engineered to fit at 100% zoom across Desktop, iPad, and Mobile with Email/Password and Google Sign-In.
 - **Live Theme & Font Customization**: Switch between **Gradient Theme** and **High-Contrast Solid Color Mode** with live preview & safe Cancel revert, plus curated Thai & English Google Fonts.
-- **Full JSON Backup, Merge & Account Control**: Export v2.0 JSON backups (tasks, subtasks, deadlines, link chips, habits, categories, periods, routines, theme settings), restore via **Replace** or intelligent non-destructive **Merge** mode, reset individual modules, or permanently delete accounts with re-authentication (Email/Password & Google).
+- **Full JSON Backup, Merge & Account Control**: Export v2.1 JSON backups (tasks, subtasks, deadlines, task & habit link chips, habits, schedules, quantitative targets, categories, periods, routines, theme & sound preferences), restore via **Replace** or intelligent non-destructive **Merge** mode, reset individual modules, or permanently delete accounts with re-authentication (Email/Password & Google).
 
 ---
 

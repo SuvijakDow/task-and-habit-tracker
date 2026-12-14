@@ -4,6 +4,7 @@ import { DailyHabit } from '@/types';
 import { Activity, Calendar, Check, Clock, Flame, Pencil, RefreshCw, Search, Trash2, X } from 'lucide-react';
 import { getHabitColorHex } from '@/utils/colorUtils';
 import { formatScheduledDays, getHabitTimeSlotsForDay, sortHabitsByTodaySchedule } from '@/utils/habitSchedule';
+import { TaskSmartChip } from '@/components/tasks/TaskSmartChip';
 
 interface Props {
   habits: DailyHabit[];
@@ -31,8 +32,15 @@ const HabitsTable = memo(function HabitsTable({
 
   const matchesFilters = (habit: DailyHabit): boolean => {
     const normalizedSearch = searchQuery.trim().toLowerCase();
+    if (normalizedSearch.length === 0) return true;
     const title = habit.title.toLowerCase();
-    return normalizedSearch.length === 0 || title.includes(normalizedSearch);
+    const linkLabel = (habit.linkChip?.label || '').toLowerCase();
+    const linkUrl = (habit.linkChip?.url || '').toLowerCase();
+    return (
+      title.includes(normalizedSearch) ||
+      linkLabel.includes(normalizedSearch) ||
+      linkUrl.includes(normalizedSearch)
+    );
   };
 
   const filteredHabits = useMemo(
@@ -201,9 +209,14 @@ const HabitsTable = memo(function HabitsTable({
 
                         {/* Title */}
                         <td className="px-3.5 py-3 align-middle min-w-[calc(100vw-78px)] sm:min-w-[220px] border-r border-purple-100/70">
-                          <span className={`font-medium block break-words ${isCompletedToday ? 'line-through text-gray-500' : 'text-gray-900'}`}>
-                            {habit.title}
-                          </span>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className={`font-medium break-words ${isCompletedToday ? 'line-through text-gray-500' : 'text-gray-900'}`}>
+                              {habit.title}
+                            </span>
+                            {habit.linkChip && habit.linkChip.url && (
+                              <TaskSmartChip chip={habit.linkChip} />
+                            )}
+                          </div>
                           {habit.targetValue && habit.targetValue > 0 && (() => {
                             const currentProgress = habit.dailyProgress?.[todayDate] ?? (isCompletedToday ? habit.targetValue : 0);
                             const target = habit.targetValue;

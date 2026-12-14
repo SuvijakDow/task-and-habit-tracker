@@ -2,6 +2,7 @@ import React from 'react';
 import { Activity, Clock, Flame, Pencil, Trash2 } from 'lucide-react';
 import { DailyHabit } from '@/types';
 import { formatScheduledDays } from '@/utils/habitSchedule';
+import { TaskSmartChip } from '@/components/tasks/TaskSmartChip';
 
 interface HabitCardProps {
   habit: DailyHabit;
@@ -160,6 +161,10 @@ export const HabitCard = React.memo(function HabitCard({
                 : `${habit.startTime} - ${habit.endTime}`}
             </span>
           </div>
+
+          {habit.linkChip && habit.linkChip.url && (
+            <TaskSmartChip chip={habit.linkChip} />
+          )}
         </div>
 
         <div className="flex flex-row items-center gap-2 flex-shrink-0">

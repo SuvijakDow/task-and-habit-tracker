@@ -170,7 +170,7 @@ export const ImportBackupDialog: React.FC<ImportBackupDialogProps> = ({
         <input
           ref={fileInputRef}
           type="file"
-          accept="application/json"
+          accept=".json,application/json"
           onChange={handleFileSelect}
           className="hidden"
           aria-label="Import backup file"
