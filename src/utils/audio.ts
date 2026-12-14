@@ -11,25 +11,25 @@ export const SOUND_THEMES: SoundThemeOption[] = [
   {
     id: 'bubble',
     name: 'Soft Bubble',
-    description: 'Cozy rounded pops & warm chime bells (Default)',
+    description: 'Soft pops & warm chimes (Default)',
     badge: 'Warm',
   },
   {
     id: 'crisp',
     name: 'Crisp Minimal',
-    description: 'Clean tactile clicks & airy glass pings',
+    description: 'Clean clicks & light glass pings',
     badge: 'Focus',
   },
   {
     id: 'arcade',
     name: 'Playful Chime',
-    description: 'Bright marimba plucks & cheerful chord rewards',
+    description: 'Bright marimba & upbeat chords',
     badge: 'Upbeat',
   },
   {
     id: 'off',
     name: 'Muted',
-    description: 'Silence all click and action sound effects',
+    description: 'Turn off all UI sound effects',
     badge: 'Silent',
   },
 ];

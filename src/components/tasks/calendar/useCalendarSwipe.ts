@@ -12,42 +12,15 @@ const COMMIT_DISTANCE_PX = 50;
 const FLICK_MIN_DISTANCE_PX = 24;
 const FLICK_VELOCITY_PX_MS = 0.3;
 const MAX_FOLLOW_OFFSET_PX = 96;
-const WHEEL_X_THRESHOLD = 60;
-const WHEEL_Y_THRESHOLD = 28;
-const WHEEL_COOLDOWN_MS = 340;
-
-/**
- * Returns true if any scrollable ancestor between `target` and `boundary`
- * can currently scroll vertically in the direction of `deltaY`.
- */
-const canScrollVerticallyWithin = (
-  target: EventTarget | null,
-  boundary: HTMLElement,
-  deltaY: number
-): boolean => {
-  if (!(target instanceof Element) || deltaY === 0) return false;
-  let el: HTMLElement | null = target as HTMLElement;
-  while (el && el !== boundary) {
-    const style = window.getComputedStyle(el);
-    const overflowY = style.overflowY;
-    if ((overflowY === 'auto' || overflowY === 'scroll') && el.scrollHeight > el.clientHeight + 2) {
-      if (deltaY > 0 && el.scrollTop + el.clientHeight < el.scrollHeight - 2) {
-        return true;
-      }
-      if (deltaY < 0 && el.scrollTop > 2) {
-        return true;
-      }
-    }
-    el = el.parentElement;
-  }
-  return false;
-};
+const WHEEL_X_THRESHOLD = 65;
+const WHEEL_COOLDOWN_MS = 360;
+const VERTICAL_SCROLL_GUARD_MS = 320;
 
 /**
  * Native-feeling 60–120fps horizontal calendar navigation hook for BOTH Touch & Desktop:
  * - Touch: smooth finger-following horizontal swipe (locks strictly to horizontal axis).
  * - Desktop Mouse Drag: drag left/right on empty calendar space or day cells (automatically yields to task chip drag).
- * - Desktop Mouse Wheel & Trackpad: scroll wheel up/down (when not inside a scrollable task list) or 2-finger horizontal swipe.
+ * - Desktop Trackpad & Shift+Wheel: strict 2-finger horizontal swipe (never hijacks normal vertical scrolling) or Shift + scroll wheel.
  * - Zero React re-renders during drag via direct GPU `translate3d` updates.
  */
 export const useCalendarSwipe = ({
@@ -192,11 +165,11 @@ export const useCalendarSwipe = ({
     let prevBodyCursor = '';
     let prevBodyUserSelect = '';
 
-    // Wheel state (trackpad horizontal + mouse scroll wheel)
+    // Wheel state (strict horizontal trackpad swipe + Shift+wheel only)
     let wheelAccumX = 0;
-    let wheelAccumY = 0;
     let wheelResetTimer: number | null = null;
     let lastWheelTriggerAt = 0;
+    let lastVerticalScrollAt = 0;
 
     const flushTrackOffset = () => {
       rafId = null;
@@ -389,7 +362,7 @@ export const useCalendarSwipe = ({
       if (trackingSource === 'mouse') finishDrag(false);
     };
 
-    // --- Desktop Mouse Scroll Wheel & Trackpad Horizontal Swipe ---
+    // --- Desktop Trackpad Horizontal Swipe & Shift+Wheel (Never hijacks normal vertical scroll) ---
     const handleWheel = (e: WheelEvent) => {
       if (!enabledRef.current || isAnimatingRef.current) return;
 
@@ -397,50 +370,59 @@ export const useCalendarSwipe = ({
       const absY = Math.abs(e.deltaY);
       const now = performance.now();
 
-      // 1. Horizontal trackpad swipe (or Shift + mouse wheel)
-      const isHorizontalIntent = absX > absY * 1.35 && absX >= 5;
-      if (isHorizontalIntent) {
+      // Explicit Shift + mouse wheel horizontal navigation
+      if (e.shiftKey && (absX >= 6 || absY >= 6)) {
         if (e.cancelable) e.preventDefault();
         if (now - lastWheelTriggerAt < WHEEL_COOLDOWN_MS) return;
 
-        wheelAccumX += e.deltaX;
+        const delta = absX >= absY ? e.deltaX : e.deltaY;
+        wheelAccumX += delta;
         if (wheelResetTimer !== null) window.clearTimeout(wheelResetTimer);
         wheelResetTimer = window.setTimeout(() => {
           wheelAccumX = 0;
-          wheelAccumY = 0;
           wheelResetTimer = null;
         }, 150);
 
-        if (Math.abs(wheelAccumX) >= WHEEL_X_THRESHOLD) {
+        if (Math.abs(wheelAccumX) >= 32) {
           const direction = wheelAccumX > 0 ? 'next' : 'prev';
           wheelAccumX = 0;
-          wheelAccumY = 0;
           lastWheelTriggerAt = now;
           animateStep(direction, true);
         }
         return;
       }
 
-      // 2. Vertical mouse scroll wheel -> flip Month/Week when cursor is NOT scrolling a tall list
-      if (absY >= 6 && !canScrollVerticallyWithin(e.target, el, e.deltaY)) {
-        if (e.cancelable) e.preventDefault();
-        if (now - lastWheelTriggerAt < WHEEL_COOLDOWN_MS) return;
+      // If vertical motion is present or dominant, let the browser scroll vertically and suppress horizontal jitter
+      if (absY >= 3 && absX <= absY * 1.8) {
+        lastVerticalScrollAt = now;
+        wheelAccumX = 0;
+        return;
+      }
 
-        wheelAccumY += e.deltaY;
-        if (wheelResetTimer !== null) window.clearTimeout(wheelResetTimer);
-        wheelResetTimer = window.setTimeout(() => {
-          wheelAccumX = 0;
-          wheelAccumY = 0;
-          wheelResetTimer = null;
-        }, 150);
+      // Ignore lingering diagonal/horizontal inertia immediately after vertical touchpad scrolling
+      if (now - lastVerticalScrollAt < VERTICAL_SCROLL_GUARD_MS) {
+        return;
+      }
 
-        if (Math.abs(wheelAccumY) >= WHEEL_Y_THRESHOLD) {
-          const direction = wheelAccumY > 0 ? 'next' : 'prev';
-          wheelAccumX = 0;
-          wheelAccumY = 0;
-          lastWheelTriggerAt = now;
-          animateStep(direction, true);
-        }
+      // Strictly horizontal 2-finger trackpad swipe
+      const isStrongHorizontalIntent = absX > absY * 1.8 && absX >= 8;
+      if (!isStrongHorizontalIntent) return;
+
+      if (e.cancelable) e.preventDefault();
+      if (now - lastWheelTriggerAt < WHEEL_COOLDOWN_MS) return;
+
+      wheelAccumX += e.deltaX;
+      if (wheelResetTimer !== null) window.clearTimeout(wheelResetTimer);
+      wheelResetTimer = window.setTimeout(() => {
+        wheelAccumX = 0;
+        wheelResetTimer = null;
+      }, 150);
+
+      if (Math.abs(wheelAccumX) >= WHEEL_X_THRESHOLD) {
+        const direction = wheelAccumX > 0 ? 'next' : 'prev';
+        wheelAccumX = 0;
+        lastWheelTriggerAt = now;
+        animateStep(direction, true);
       }
     };
 

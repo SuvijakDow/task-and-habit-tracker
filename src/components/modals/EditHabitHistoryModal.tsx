@@ -4,7 +4,7 @@ import { X, CheckCircle2, CalendarOff, XCircle, Sparkles, Calendar, Loader2 } fr
 import { DailyHabit } from '@/types';
 import { HabitDateStatus } from '@/services/habitService';
 import { ALL_WEEKDAYS } from '@/constants/defaults';
-import { toLocalDate } from '@/utils/dateUtils';
+import { getEffectiveHabitStartDate } from '@/utils/habitStats';
 
 interface EditHabitHistoryModalProps {
   isOpen: boolean;
@@ -23,7 +23,7 @@ const resolveInitialStatus = (habit: DailyHabit, dateString: string): HabitDateS
   const isCompleted = habit.completedDates?.includes(dateString);
   if (isCompleted) return 'completed';
 
-  const target = habit.targetValue;
+  const target = habit.dailyTargets?.[dateString] ?? habit.targetValue;
   const loggedVal = habit.dailyProgress?.[dateString];
   if (target && target > 0 && loggedVal && loggedVal > 0 && loggedVal < target) {
     return 'partial';
@@ -33,7 +33,7 @@ const resolveInitialStatus = (habit: DailyHabit, dateString: string): HabitDateS
   const localDate = new Date(parseInt(yearStr, 10), parseInt(monthStr, 10) - 1, parseInt(dayStr, 10));
   localDate.setHours(0, 0, 0, 0);
 
-  const startDateObj = toLocalDate(habit.trackingStartDate || habit.createdAt);
+  const startDateObj = getEffectiveHabitStartDate(habit);
   if (startDateObj) {
     const startMidnight = new Date(startDateObj);
     startMidnight.setHours(0, 0, 0, 0);
@@ -70,7 +70,7 @@ export const EditHabitHistoryModal: React.FC<EditHabitHistoryModalProps> = ({
 
     const initial = resolveInitialStatus(habit, dateString);
     setSelectedStatus(initial);
-    const target = habit.targetValue;
+    const target = habit.dailyTargets?.[dateString] ?? habit.targetValue;
     const loggedVal = habit.dailyProgress?.[dateString];
     setProgressVal(
       target && target > 0
@@ -109,7 +109,7 @@ export const EditHabitHistoryModal: React.FC<EditHabitHistoryModalProps> = ({
     }
   };
 
-  const target = habit.targetValue;
+  const target = habit.dailyTargets?.[dateString] ?? habit.targetValue;
 
   return createPortal(
     <div

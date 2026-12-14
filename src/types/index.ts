@@ -63,6 +63,15 @@ export interface TimeSlot {
 
 export type CustomSchedule = Record<number, TimeSlot[]>; // Map dayOfWeek (0-6) -> TimeSlot[]
 
+export interface RoutineHabitConfig {
+  scheduledDays: number[]; // 0-6 (Sun-Sat) for this routine
+  startTime: string; // HH:MM
+  endTime: string; // HH:MM
+  customSchedule?: CustomSchedule;
+  targetValue?: number;
+  targetUnit?: string;
+}
+
 export interface DailyHabit {
   id: string;
   userId: string;
@@ -75,11 +84,13 @@ export interface DailyHabit {
   color?: string; // Hex color string, e.g. '#F87171'
   setId?: string; // Legacy Id of the HabitSet it belongs to
   setIds?: string[]; // Array of HabitSet IDs it belongs to (multi-routine support)
+  routineConfigs?: Record<string, RoutineHabitConfig>; // Per-routine schedule & target overrides
   order?: number; // For drag-drop reordering
   trackingStartDate?: Date; // Date when tracking started or was last reset
   targetValue?: number; // Quantitative target goal value e.g. 5
   targetUnit?: string; // Target unit e.g. 'videos', 'pages', 'mins'
   dailyProgress?: Record<string, number>; // Date string YYYY-MM-DD -> logged progress value
+  dailyTargets?: Record<string, number>; // Date string YYYY-MM-DD -> targetValue snapshot on that day
   notScheduledDates?: string[]; // ISO format: 'YYYY-MM-DD' dates explicitly marked not scheduled
   linkChip?: TaskLinkChip;
   createdAt: Date;

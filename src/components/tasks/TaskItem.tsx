@@ -153,7 +153,7 @@ export const TaskItem = React.memo(function TaskItem({
 
             <div className="min-w-0 flex-1">
               <h3
-                className={`text-sm sm:text-base font-extrabold tracking-tight leading-6 break-words ${
+                className={`text-sm sm:text-base font-extrabold tracking-tight leading-snug break-words ${
                   task.isCompleted ? 'line-through text-slate-500' : 'text-slate-900'
                 }`}
               >

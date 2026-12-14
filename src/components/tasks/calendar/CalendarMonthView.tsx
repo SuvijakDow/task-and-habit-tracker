@@ -265,10 +265,10 @@ export const CalendarMonthView: React.FC<CalendarMonthViewProps> = ({
                 </div>
               )}
 
-              {/* Drop Target Overlay Badge (Zero layout shift) */}
+              {/* Drop Target Overlay Badge (Tablet/Desktop only — mobile cell uses clean ring highlight) */}
               {isDropTarget && (
-                <div className="pointer-events-none absolute inset-x-1 bottom-1 flex justify-center">
-                  <span className="px-2 py-0.5 rounded-full text-[9px] font-extrabold tracking-wide bg-gradient-to-r from-purple-600 to-pink-500 text-white shadow-sm">
+                <div className="pointer-events-none hidden sm:flex absolute inset-x-1 bottom-1 justify-center">
+                  <span className="px-2 py-0.5 rounded-full text-[9px] font-extrabold tracking-wide whitespace-nowrap bg-gradient-to-r from-purple-600 to-pink-500 text-white shadow-sm">
                     {isPendingDropTarget ? 'Move / Copy' : 'Drop here'}
                   </span>
                 </div>

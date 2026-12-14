@@ -2,12 +2,15 @@ import {
   Category,
   DailyHabit,
   HabitSet,
+  RoutineHabitConfig,
   Task,
   TaskLinkChip,
   TaskPreset,
   UserProfile,
   getHabitSetIds,
 } from '@/types';
+import { extractHabitBaseConfig, sanitizeRoutineConfig } from '@/utils/habitSchedule';
+import { Timestamp } from 'firebase/firestore';
 import { createTask, getUserTasks, updateTask } from '@/services/taskService';
 import { createDailyHabit, getUserDailyHabits, updateDailyHabit } from '@/services/habitService';
 import { createHabitSet, getUserHabitSets } from '@/services/habitSetService';
@@ -84,7 +87,7 @@ export const exportUserBackupFile = async (
   const backupObj = {
     exportDate: new Date().toISOString(),
     appName: 'Task & Habit Tracker',
-    version: '2.2',
+    version: '2.3',
     user: {
       uid: user.uid,
       email: user.email,
@@ -387,20 +390,44 @@ export const importUserBackupFile = async (
           ? [mappedSetId]
           : [];
 
+        const mappedRoutineConfigs: Record<string, RoutineHabitConfig> = {};
+        if (habit.routineConfigs && typeof habit.routineConfigs === 'object') {
+          Object.entries(habit.routineConfigs).forEach(([oldSetId, rawCfg]) => {
+            if (!rawCfg || typeof rawCfg !== 'object') return;
+            const newSetId = habitSetMapping.get(oldSetId) || oldSetId;
+            mappedRoutineConfigs[newSetId] = sanitizeRoutineConfig(rawCfg as RoutineHabitConfig);
+          });
+        }
+
+        const cleanDailyTargets: Record<string, number> = {};
+        if (habit.dailyTargets && typeof habit.dailyTargets === 'object') {
+          Object.entries(habit.dailyTargets).forEach(([dateKey, val]) => {
+            const num = Number(val);
+            if (Number.isFinite(num) && num > 0) {
+              cleanDailyTargets[dateKey] = num;
+            }
+          });
+        }
+
         const normalizedHabitTitle = (habit.title || '').trim().toLowerCase();
         const cleanHabitLinkChip = sanitizeLinkChip(habit.linkChip);
-        const parsedTrackingStartDate = toLocalDate(habit.trackingStartDate) || undefined;
+        const parsedTrackingStartDate =
+          toLocalDate(habit.trackingStartDate || habit.createdAt) || undefined;
+        const importedBaseConfig = extractHabitBaseConfig({
+          scheduledDays: Array.isArray(habit.scheduledDays)
+            ? habit.scheduledDays
+            : [0, 1, 2, 3, 4, 5, 6],
+          startTime: habit.startTime || '09:00',
+          endTime: habit.endTime || '10:00',
+          customSchedule: habit.customSchedule,
+          targetValue: habit.targetValue,
+          targetUnit: habit.targetUnit,
+        });
 
         if (importMode === 'merge') {
-          const existingHabit = existingHabits.find((h) => {
-            const sameTitle = h.title.trim().toLowerCase() === normalizedHabitTitle;
-            const hSets = getHabitSetIds(h);
-            const hasSetOverlap =
-              mappedSetIds.length === 0 ||
-              hSets.length === 0 ||
-              mappedSetIds.some((sId: string) => hSets.includes(sId));
-            return sameTitle && hasSetOverlap;
-          });
+          const existingHabit = existingHabits.find(
+            (h) => h.title.trim().toLowerCase() === normalizedHabitTitle
+          );
 
           if (existingHabit) {
             const mergedCompletedDates = Array.from(
@@ -418,6 +445,11 @@ export const importUserBackupFile = async (
               });
             }
 
+            const mergedDailyTargets: Record<string, number> = {
+              ...cleanDailyTargets,
+              ...(existingHabit.dailyTargets || {}),
+            };
+
             // A date cannot simultaneously be completed and not_scheduled
             const mergedNotScheduledDates = Array.from(
               new Set([
@@ -426,9 +458,37 @@ export const importUserBackupFile = async (
               ])
             ).filter((d) => !completedSet.has(d));
 
-            const mergedSetIds = Array.from(
-              new Set([...getHabitSetIds(existingHabit), ...mappedSetIds])
+            const existingSetIds = getHabitSetIds(existingHabit);
+            const mergedSetIds = Array.from(new Set([...existingSetIds, ...mappedSetIds]));
+
+            const existingBaseConfig = extractHabitBaseConfig(existingHabit);
+            const mergedRoutineConfigs: Record<string, RoutineHabitConfig> = {};
+            // Preserve imported routine configs (falling back to imported base config)
+            for (const sId of mappedSetIds) {
+              mergedRoutineConfigs[sId] = mappedRoutineConfigs[sId] || importedBaseConfig;
+            }
+            Object.entries(mappedRoutineConfigs).forEach(([sId, cfg]) => {
+              mergedRoutineConfigs[sId] = cfg;
+            });
+            // Preserve existing routine configs (existing wins on same setId)
+            for (const sId of existingSetIds) {
+              mergedRoutineConfigs[sId] =
+                existingHabit.routineConfigs?.[sId] || existingBaseConfig;
+            }
+            if (existingHabit.routineConfigs) {
+              Object.entries(existingHabit.routineConfigs).forEach(([sId, cfg]) => {
+                mergedRoutineConfigs[sId] = sanitizeRoutineConfig(cfg);
+              });
+            }
+
+            const existingStart = toLocalDate(
+              existingHabit.trackingStartDate || existingHabit.createdAt
             );
+            const earliestStart =
+              parsedTrackingStartDate &&
+              (!existingStart || parsedTrackingStartDate.getTime() < existingStart.getTime())
+                ? parsedTrackingStartDate
+                : undefined;
 
             const habitUpdates: Record<string, any> = {
               completedDates: mergedCompletedDates,
@@ -436,6 +496,13 @@ export const importUserBackupFile = async (
               notScheduledDates: mergedNotScheduledDates,
               setIds: mergedSetIds,
               setId: mergedSetIds[0] || existingHabit.setId,
+              ...(Object.keys(mergedDailyTargets).length > 0
+                ? { dailyTargets: mergedDailyTargets }
+                : {}),
+              ...(Object.keys(mergedRoutineConfigs).length > 0
+                ? { routineConfigs: mergedRoutineConfigs }
+                : {}),
+              ...(earliestStart ? { trackingStartDate: Timestamp.fromDate(earliestStart) } : {}),
             };
 
             if (!existingHabit.linkChip?.url && cleanHabitLinkChip) {
@@ -478,10 +545,14 @@ export const importUserBackupFile = async (
           color: habit.color,
           setId: mappedSetId,
           setIds: mappedSetIds,
+          ...(Object.keys(mappedRoutineConfigs).length > 0
+            ? { routineConfigs: mappedRoutineConfigs }
+            : {}),
           order: typeof habit.order === 'number' ? habit.order : undefined,
           targetValue: habit.targetValue,
           targetUnit: habit.targetUnit,
           dailyProgress: habit.dailyProgress,
+          ...(Object.keys(cleanDailyTargets).length > 0 ? { dailyTargets: cleanDailyTargets } : {}),
           notScheduledDates: Array.isArray(habit.notScheduledDates) ? habit.notScheduledDates : [],
           ...(cleanHabitLinkChip ? { linkChip: cleanHabitLinkChip } : {}),
           trackingStartDate: parsedTrackingStartDate,

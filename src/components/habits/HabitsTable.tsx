@@ -197,7 +197,8 @@ const HabitsTable = memo(function HabitsTable({
                       habit.scheduledDays,
                       habit.targetValue,
                       habit.dailyProgress,
-                      habit.notScheduledDates
+                      habit.notScheduledDates,
+                      habit.dailyTargets
                     );
                     const isSelected = selectedIds.has(habit.id);
                     const isDueToday =

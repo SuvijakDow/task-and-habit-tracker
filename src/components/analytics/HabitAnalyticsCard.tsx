@@ -32,6 +32,8 @@ interface HabitAnalyticsCardProps {
   metrics?: HabitComputedMetrics;
   showRoutineBadge?: boolean;
   forceFullSpan?: boolean;
+  isFullHeatmapOpen?: boolean;
+  onToggleFullHeatmap?: (habitId: string) => void;
   onRequestReset: (habit: DailyHabit) => void;
   isResetting: boolean;
   onEditHistoryDate: (habit: DailyHabit, dateString: string) => void;
@@ -71,11 +73,23 @@ export const HabitAnalyticsCard: React.FC<HabitAnalyticsCardProps> = React.memo(
     metrics: precomputedMetrics,
     showRoutineBadge = false,
     forceFullSpan = false,
+    isFullHeatmapOpen,
+    onToggleFullHeatmap,
     onRequestReset,
     isResetting,
     onEditHistoryDate,
   }) {
-    const [showFullHistory, setShowFullHistory] = useState(false);
+    const [internalShowFullHistory, setInternalShowFullHistory] = useState(false);
+    const showFullHistory =
+      isFullHeatmapOpen !== undefined ? isFullHeatmapOpen : internalShowFullHistory;
+
+    const handleToggleHistory = () => {
+      if (onToggleFullHeatmap) {
+        onToggleFullHeatmap(habit.id);
+      } else {
+        setInternalShowFullHistory((prev) => !prev);
+      }
+    };
 
     const metrics = useMemo(
       () => precomputedMetrics ?? computeHabitMetrics(habit),
@@ -129,12 +143,13 @@ export const HabitAnalyticsCard: React.FC<HabitAnalyticsCardProps> = React.memo(
 
     return (
       <div
-        className={`glass-card perf-list-item p-4 sm:p-5 border border-purple-200/80 rounded-2xl transition-all duration-300 relative overflow-hidden bg-white/95 backdrop-blur-xl flex flex-col justify-between gap-3.5 shadow-sm hover:shadow-md ${
-          showFullHistory || forceFullSpan ? 'lg:col-span-2' : ''
+        data-habit-card-id={habit.id}
+        className={`glass-card perf-list-item scroll-mt-20 p-4 sm:p-5 border border-purple-200/80 rounded-2xl transition-all duration-300 relative overflow-hidden bg-white/95 backdrop-blur-xl flex flex-col justify-between gap-3.5 shadow-sm hover:shadow-md ${
+          forceFullSpan ? 'lg:col-span-2' : ''
         }`}
       >
-        {/* Top Header + Meta */}
-        <div className="space-y-2.5">
+        {/* Top Header + Clean Decluttered Meta */}
+        <div className="space-y-2">
           <div className="flex items-start justify-between gap-2.5">
             <div className="flex items-center gap-2.5 min-w-0">
               <span
@@ -169,65 +184,75 @@ export const HabitAnalyticsCard: React.FC<HabitAnalyticsCardProps> = React.memo(
             </div>
           </div>
 
-          {/* Meta Pills + Smart Chip */}
-          <div className="flex items-center gap-1.5 flex-wrap text-[10.5px] sm:text-xs font-medium">
-            {showRoutineBadge &&
-              matchedHabitSets.slice(0, 2).map((routine) => {
-                const routineColor = routine.color || DEFAULT_PRESET_COLOR;
-                return (
-                  <span
-                    key={routine.id}
-                    className="px-2 py-0.5 rounded-md font-bold inline-flex items-center gap-1.5 border text-slate-800 max-w-[150px]"
-                    style={{
-                      backgroundColor: hexToRgba(routineColor, 0.14),
-                      borderColor: hexToRgba(routineColor, 0.45),
-                    }}
-                    title={`Routine: ${routine.name}`}
-                  >
-                    <span
-                      className="w-2 h-2 rounded-full shrink-0"
-                      style={{ backgroundColor: routineColor }}
-                    />
-                    <span className="truncate">{routine.name}</span>
-                  </span>
-                );
-              })}
-
-            {showRoutineBadge && matchedHabitSets.length > 2 && (
-              <span
-                className="bg-slate-100 text-slate-600 border border-slate-200 px-1.5 py-0.5 rounded-md font-bold"
-                title={matchedHabitSets.map((r) => r.name).join(', ')}
-              >
-                +{matchedHabitSets.length - 2}
+          {/* Lightweight Borderless Schedule & Tracking Subtitle */}
+          <div className="flex items-center flex-wrap gap-x-2 gap-y-0.5 text-[11px] sm:text-xs font-medium text-slate-500 pl-0.5">
+            <span className="inline-flex items-center gap-1 text-slate-600 font-semibold">
+              <Calendar className="w-3 h-3 text-purple-500 shrink-0" />
+              <span>{formatScheduledDays(rawScheduledDays)}</span>
+            </span>
+            <span className="text-slate-300">•</span>
+            <span className="inline-flex items-center gap-1 text-slate-600 font-semibold">
+              <Clock className="w-3 h-3 text-indigo-500 shrink-0" />
+              <span>
+                {habit.customSchedule && Object.keys(habit.customSchedule).length > 0
+                  ? 'Flexible'
+                  : `${habit.startTime}–${habit.endTime}`}
               </span>
-            )}
-
-            <span className="bg-purple-50 text-purple-700 border border-purple-200/75 px-2 py-0.5 rounded-md font-semibold inline-flex items-center gap-1">
-              <Calendar className="w-3 h-3 text-purple-500" />
-              {formatScheduledDays(rawScheduledDays)}
             </span>
-
-            <span className="bg-indigo-50 text-indigo-700 border border-indigo-200/75 px-2 py-0.5 rounded-md font-semibold inline-flex items-center gap-1">
-              <Clock className="w-3 h-3 text-indigo-500" />
-              {habit.customSchedule && Object.keys(habit.customSchedule).length > 0
-                ? 'Flexible'
-                : `${habit.startTime}–${habit.endTime}`}
+            <span className="text-slate-300">•</span>
+            <span className="text-slate-500 whitespace-nowrap">
+              Since {sinceDateLabel}{' '}
+              <span className="text-purple-600 font-bold">({daysAgoLabel})</span>
             </span>
-
-            <span className="bg-slate-50 text-slate-600 border border-slate-200/75 px-2 py-0.5 rounded-md font-semibold inline-flex items-center gap-1">
-              <span>Since {sinceDateLabel}</span>
-              <span className="text-purple-600 font-bold">• {daysAgoLabel}</span>
-            </span>
-
-            {!isPresetActive && (
-              <span className="bg-amber-50 text-amber-700 border border-amber-200/80 px-2 py-0.5 rounded-md font-semibold inline-flex items-center gap-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
-                Inactive
-              </span>
-            )}
-
-            {habit.linkChip?.url && <TaskSmartChip chip={habit.linkChip} />}
           </div>
+
+          {/* Optional Compact Chip Row (Only Routine badge(s) in All Routines, Inactive flag, or Link Chip) */}
+          {((showRoutineBadge && matchedHabitSets.length > 0) ||
+            !isPresetActive ||
+            habit.linkChip?.url) && (
+            <div className="flex items-center gap-1.5 flex-wrap text-[10.5px] sm:text-[11px] font-semibold">
+              {showRoutineBadge && matchedHabitSets.length > 0 && (
+                <>
+                  {matchedHabitSets.slice(0, 1).map((routine) => {
+                    const routineColor = routine.color || DEFAULT_PRESET_COLOR;
+                    return (
+                      <span
+                        key={routine.id}
+                        className="px-2 py-0.5 rounded-md font-bold inline-flex items-center gap-1.5 text-slate-700 max-w-[140px]"
+                        style={{
+                          backgroundColor: hexToRgba(routineColor, 0.16),
+                        }}
+                        title={matchedHabitSets.map((r) => r.name).join(', ')}
+                      >
+                        <span
+                          className="w-1.5 h-1.5 rounded-full shrink-0"
+                          style={{ backgroundColor: routineColor }}
+                        />
+                        <span className="truncate">{routine.name}</span>
+                      </span>
+                    );
+                  })}
+                  {matchedHabitSets.length > 1 && (
+                    <span
+                      className="bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded-md font-bold"
+                      title={matchedHabitSets.map((r) => r.name).join(', ')}
+                    >
+                      +{matchedHabitSets.length - 1}
+                    </span>
+                  )}
+                </>
+              )}
+
+              {!isPresetActive && (
+                <span className="bg-amber-100/80 text-amber-800 px-2 py-0.5 rounded-md font-bold inline-flex items-center gap-1">
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                  Inactive
+                </span>
+              )}
+
+              {habit.linkChip?.url && <TaskSmartChip chip={habit.linkChip} />}
+            </div>
+          )}
         </div>
 
         {/* Metrics Bento Strip: 3 Stat Pills + Circular Consistency Gauge */}
@@ -334,7 +359,7 @@ export const HabitAnalyticsCard: React.FC<HabitAnalyticsCardProps> = React.memo(
             <button
               type="button"
               data-sound="switch"
-              onClick={() => setShowFullHistory((prev) => !prev)}
+              onClick={handleToggleHistory}
               className="text-[11px] font-bold text-purple-700 hover:text-purple-900 bg-purple-100/85 hover:bg-purple-200 px-2.5 py-1 rounded-lg transition"
             >
               {showFullHistory ? 'Compact 7 Days' : 'Full Heatmap'}
@@ -349,6 +374,7 @@ export const HabitAnalyticsCard: React.FC<HabitAnalyticsCardProps> = React.memo(
               targetValue={habit.targetValue}
               targetUnit={habit.targetUnit}
               dailyProgress={habit.dailyProgress}
+              dailyTargets={habit.dailyTargets}
               notScheduledDates={habit.notScheduledDates}
               onCellClick={(dateStr) => onEditHistoryDate(habit, dateStr)}
             />
@@ -373,7 +399,7 @@ export const HabitAnalyticsCard: React.FC<HabitAnalyticsCardProps> = React.memo(
                 const isPast = localDate < todayMidnight;
                 const isToday = localDate.getTime() === todayMidnight.getTime();
                 const loggedVal = habit.dailyProgress?.[dayStatus.date];
-                const target = habit.targetValue;
+                const target = habit.dailyTargets?.[dayStatus.date] ?? habit.targetValue;
                 const ratio = dayStatus.completed
                   ? 1.0
                   : target && target > 0 && loggedVal && loggedVal > 0

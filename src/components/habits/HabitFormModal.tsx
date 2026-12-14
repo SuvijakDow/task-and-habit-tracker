@@ -1,11 +1,32 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Calendar, Check, Clock, Layers, Palette, Pencil, Plus, Sparkles, Target, X } from 'lucide-react';
-import { DailyHabit, HabitSet, TaskLinkChip, TimeSlot, getHabitSetIds } from '@/types';
+import {
+  Calendar,
+  Check,
+  Clock,
+  Flame,
+  Layers,
+  Library,
+  Palette,
+  Pencil,
+  Plus,
+  Search,
+  SlidersHorizontal,
+  Sparkles,
+  Target,
+  X,
+} from 'lucide-react';
+import { DailyHabit, HabitSet, RoutineHabitConfig, TaskLinkChip, TimeSlot, getHabitSetIds } from '@/types';
 import { ALL_WEEKDAYS } from '@/constants/defaults';
 import { PASTEL_HABIT_COLORS } from '@/constants/colors';
 import { WEEKDAY_FULL_LABELS, WEEKDAY_SHORT_LABELS } from '@/constants/calendar';
 import { getHabitColorHex } from '@/utils/colorUtils';
+import {
+  formatScheduledDays,
+  getHabitConfigForRoutine,
+  sanitizeRoutineConfig,
+} from '@/utils/habitSchedule';
+import { calculateStreak } from '@/utils/habitStats';
 import { TimePickerInput } from '@/components/ui/TimePickerInput';
 import { CHIP_ICON_OPTIONS, TaskSmartChip, autoDetectLinkChip } from '@/components/tasks/TaskSmartChip';
 
@@ -22,15 +43,22 @@ export interface HabitFormSubmitData {
   linkChip?: TaskLinkChip;
 }
 
+export interface AddExistingHabitSelection {
+  habit: DailyHabit;
+  config: RoutineHabitConfig;
+}
+
 interface HabitFormModalProps {
   isOpen: boolean;
   mode: 'add' | 'edit';
+  initialAddTab?: 'new' | 'existing';
   initialHabit?: DailyHabit | null;
   allHabits: DailyHabit[];
   sortedHabitSets: HabitSet[];
   activeSetId: string;
   onClose: () => void;
   onSubmit: (data: HabitFormSubmitData) => Promise<void>;
+  onAddExisting?: (selections: AddExistingHabitSelection[]) => Promise<void>;
 }
 
 const ORDERED_DAYS_MON_FIRST = [1, 2, 3, 4, 5, 6, 0] as const;
@@ -38,13 +66,20 @@ const ORDERED_DAYS_MON_FIRST = [1, 2, 3, 4, 5, 6, 0] as const;
 export const HabitFormModal: React.FC<HabitFormModalProps> = ({
   isOpen,
   mode,
+  initialAddTab = 'new',
   initialHabit,
   allHabits,
   sortedHabitSets,
   activeSetId,
   onClose,
   onSubmit,
+  onAddExisting,
 }) => {
+  const [addTab, setAddTab] = useState<'new' | 'existing'>('new');
+  const [librarySearch, setLibrarySearch] = useState('');
+  const [selectedExistingIds, setSelectedExistingIds] = useState<string[]>([]);
+  const [customizeExisting, setCustomizeExisting] = useState(false);
+
   const [title, setTitle] = useState('');
   const [scheduledDays, setScheduledDays] = useState<number[]>([...ALL_WEEKDAYS]);
   const [startTime, setStartTime] = useState('09:00');
@@ -62,32 +97,72 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const activeSet = useMemo(
+    () => sortedHabitSets.find((s) => s.id === activeSetId),
+    [sortedHabitSets, activeSetId]
+  );
+
+  const habitSetNameMap = useMemo(() => {
+    const map = new Map<string, HabitSet>();
+    sortedHabitSets.forEach((s) => map.set(s.id, s));
+    return map;
+  }, [sortedHabitSets]);
+
+  // Existing habits not currently in the active routine
+  const availableLibraryHabits = useMemo(() => {
+    if (mode !== 'add' || !activeSetId) return [];
+    const defaultSetId = sortedHabitSets[0]?.id;
+    return allHabits
+      .filter((h) => {
+        const ids = getHabitSetIds(h);
+        if (ids.length > 0) return !ids.includes(activeSetId);
+        return activeSetId !== defaultSetId;
+      })
+      .sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true, sensitivity: 'base' }));
+  }, [mode, allHabits, activeSetId, sortedHabitSets]);
+
+  const filteredLibraryHabits = useMemo(() => {
+    const q = librarySearch.trim().toLowerCase();
+    if (!q) return availableLibraryHabits;
+    return availableLibraryHabits.filter((h) => h.title.toLowerCase().includes(q));
+  }, [availableLibraryHabits, librarySearch]);
+
+  const singleSelectedLibraryHabit = useMemo(() => {
+    if (selectedExistingIds.length !== 1) return null;
+    return availableLibraryHabits.find((h) => h.id === selectedExistingIds[0]) || null;
+  }, [selectedExistingIds, availableLibraryHabits]);
+
   useEffect(() => {
     if (!isOpen) return;
 
     setError(null);
     setRoutineSearchQuery('');
+    setLibrarySearch('');
+    setSelectedExistingIds([]);
+    setCustomizeExisting(false);
+    setAddTab(mode === 'add' ? initialAddTab : 'new');
     setIsSubmitting(false);
 
     if (mode === 'edit' && initialHabit) {
+      const effectiveCfg = getHabitConfigForRoutine(initialHabit, activeSetId);
       setTitle(initialHabit.title);
-      setScheduledDays(initialHabit.scheduledDays || [...ALL_WEEKDAYS]);
-      setStartTime(initialHabit.startTime || '09:00');
-      setEndTime(initialHabit.endTime || '10:00');
+      setScheduledDays(effectiveCfg.scheduledDays || [...ALL_WEEKDAYS]);
+      setStartTime(effectiveCfg.startTime || '09:00');
+      setEndTime(effectiveCfg.endTime || '10:00');
       setHabitColor(getHabitColorHex(initialHabit, allHabits));
       const currentSetIds = getHabitSetIds(initialHabit);
       setHabitSetIds(currentSetIds.length > 0 ? currentSetIds : activeSetId ? [activeSetId] : []);
-      setTargetValue(initialHabit.targetValue);
-      setTargetUnit(initialHabit.targetUnit);
+      setTargetValue(effectiveCfg.targetValue);
+      setTargetUnit(effectiveCfg.targetUnit);
       setLinkUrl(initialHabit.linkChip?.url || '');
       setLinkLabel(initialHabit.linkChip?.label || '');
       setLinkIcon(initialHabit.linkChip?.icon || 'link');
 
       const hasCustom =
-        initialHabit.customSchedule && Object.keys(initialHabit.customSchedule).length > 0;
+        effectiveCfg.customSchedule && Object.keys(effectiveCfg.customSchedule).length > 0;
       setIsAdvancedSchedule(Boolean(hasCustom));
       setCustomSchedule(
-        initialHabit.customSchedule ? JSON.parse(JSON.stringify(initialHabit.customSchedule)) : {}
+        effectiveCfg.customSchedule ? JSON.parse(JSON.stringify(effectiveCfg.customSchedule)) : {}
       );
     } else {
       setTitle('');
@@ -104,11 +179,87 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
       setLinkLabel('');
       setLinkIcon('link');
     }
-  }, [isOpen, mode, initialHabit, allHabits, activeSetId]);
+  }, [isOpen, mode, initialAddTab, initialHabit, allHabits, activeSetId]);
+
+  // Seed schedule/target inputs when user selects a single existing habit to customize
+  useEffect(() => {
+    if (!singleSelectedLibraryHabit) {
+      setCustomizeExisting(false);
+      return;
+    }
+    const firstRoutineId = getHabitSetIds(singleSelectedLibraryHabit)[0];
+    const baseCfg = getHabitConfigForRoutine(singleSelectedLibraryHabit, firstRoutineId);
+    setScheduledDays(baseCfg.scheduledDays || [...ALL_WEEKDAYS]);
+    setStartTime(baseCfg.startTime || '09:00');
+    setEndTime(baseCfg.endTime || '10:00');
+    setTargetValue(baseCfg.targetValue);
+    setTargetUnit(baseCfg.targetUnit);
+    setIsAdvancedSchedule(false);
+    setCustomSchedule({});
+  }, [singleSelectedLibraryHabit]);
 
   if (!isOpen) return null;
 
   const isEdit = mode === 'edit';
+  const showLibraryToggle = !isEdit && Boolean(onAddExisting) && availableLibraryHabits.length > 0;
+  const isLibraryTab = showLibraryToggle && addTab === 'existing';
+  const isSharedAcrossRoutines =
+    isEdit && Boolean(initialHabit && getHabitSetIds(initialHabit).length > 1);
+
+  const toggleExistingSelection = (habitId: string) => {
+    setError(null);
+    setSelectedExistingIds((prev) =>
+      prev.includes(habitId) ? prev.filter((id) => id !== habitId) : [...prev, habitId]
+    );
+  };
+
+  const handleAddExistingSubmit = async () => {
+    if (!onAddExisting || selectedExistingIds.length === 0) {
+      setError('Please select at least one habit to add.');
+      return;
+    }
+
+    if (singleSelectedLibraryHabit && customizeExisting && endTime <= startTime) {
+      setError('End time must be after start time');
+      return;
+    }
+
+    try {
+      setIsSubmitting(true);
+      setError(null);
+
+      const selections: AddExistingHabitSelection[] = selectedExistingIds
+        .map((id) => availableLibraryHabits.find((h) => h.id === id))
+        .filter((h): h is DailyHabit => Boolean(h))
+        .map((habit) => {
+          if (singleSelectedLibraryHabit && habit.id === singleSelectedLibraryHabit.id && customizeExisting) {
+            return {
+              habit,
+              config: sanitizeRoutineConfig({
+                scheduledDays,
+                startTime,
+                endTime,
+                targetValue: targetValue && targetValue > 0 ? targetValue : undefined,
+                targetUnit: targetUnit?.trim() || undefined,
+              }),
+            };
+          }
+          // Default: inherit the habit's latest schedule from its first routine or base config
+          const firstRoutineId = getHabitSetIds(habit)[0];
+          return {
+            habit,
+            config: getHabitConfigForRoutine(habit, firstRoutineId),
+          };
+        });
+
+      await onAddExisting(selections);
+    } catch (err) {
+      setError('Failed to add existing habit(s). Please try again.');
+      console.error('Error adding existing habit(s):', err);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   const handleLinkUrlChange = (newUrl: string) => {
     const auto = autoDetectLinkChip(newUrl);
@@ -234,37 +385,339 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
       <div className="modal-enter w-full sm:max-w-lg h-dvh sm:h-[85vh] max-h-dvh sm:max-h-[750px] flex flex-col bg-white border border-purple-100/80 rounded-none sm:rounded-3xl shadow-[0_24px_56px_rgba(120,87,255,0.28)] overflow-hidden">
         <form onSubmit={handleFormSubmit} className="flex flex-col h-full min-h-0">
           {/* Header */}
-          <div className="flex items-center justify-between p-4 sm:p-5 border-b border-purple-100/80 bg-purple-50/50 shrink-0">
-            <h2 className="text-lg sm:text-xl font-bold text-gray-900 flex items-center gap-2">
-              {isEdit ? (
-                <>
-                  <Pencil className="w-5 h-5 text-purple-600" />
-                  Edit Habit
-                </>
-              ) : (
-                <>
-                  <Plus className="w-5 h-5 text-purple-600" />
-                  Add New Habit
-                </>
-              )}
-            </h2>
-            <button
-              type="button"
-              onClick={onClose}
-              className="h-8 w-8 rounded-full text-gray-400 hover:text-gray-700 hover:bg-white transition flex items-center justify-center"
-              aria-label="Close modal"
-            >
-              <X className="w-5 h-5" />
-            </button>
+          <div className="px-4 py-3.5 sm:px-5 sm:py-4 border-b border-purple-100/80 bg-purple-50/50 shrink-0 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-base sm:text-xl font-bold text-gray-900 flex items-center gap-2 min-w-0">
+                {isEdit ? (
+                  <>
+                    <Pencil className="w-4.5 h-4.5 sm:w-5 sm:h-5 text-purple-600 shrink-0" />
+                    <span className="truncate">Edit Habit</span>
+                  </>
+                ) : (
+                  <>
+                    <Plus className="w-5 h-5 text-purple-600 shrink-0" />
+                    <span className="truncate">Add Habit</span>
+                  </>
+                )}
+              </h2>
+              <button
+                type="button"
+                onClick={onClose}
+                className="h-8 w-8 rounded-full text-gray-400 hover:text-gray-700 hover:bg-white transition flex items-center justify-center shrink-0"
+                aria-label="Close modal"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Clean Segmented Toggle: Create New vs From Library (Add mode only) */}
+            {showLibraryToggle && (
+              <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-purple-100/80">
+                <button
+                  type="button"
+                  data-sound="switch"
+                  onClick={() => {
+                    setAddTab('new');
+                    setError(null);
+                  }}
+                  className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-bold transition-all ${
+                    addTab === 'new'
+                      ? 'bg-white text-purple-700 shadow-xs'
+                      : 'text-purple-900/65 hover:text-purple-900'
+                  }`}
+                >
+                  <Plus className="w-3.5 h-3.5 shrink-0" />
+                  <span>Create New</span>
+                </button>
+                <button
+                  type="button"
+                  data-sound="switch"
+                  onClick={() => {
+                    setAddTab('existing');
+                    setError(null);
+                  }}
+                  className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-bold transition-all ${
+                    addTab === 'existing'
+                      ? 'bg-white text-purple-700 shadow-xs'
+                      : 'text-purple-900/65 hover:text-purple-900'
+                  }`}
+                >
+                  <Library className="w-3.5 h-3.5 shrink-0" />
+                  <span>From Library</span>
+                  <span
+                    className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${
+                      addTab === 'existing'
+                        ? 'bg-purple-100 text-purple-700'
+                        : 'bg-purple-200/70 text-purple-800'
+                    }`}
+                  >
+                    {availableLibraryHabits.length}
+                  </span>
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Scrollable Form Body */}
-          <div className="flex-1 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-6 space-y-4">
+          <div className="flex-1 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 space-y-4">
             {error && (
               <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-800 text-sm">
                 {error}
               </div>
             )}
+
+            {isLibraryTab ? (
+              <div className="space-y-3.5">
+                <div className="flex items-start justify-between gap-2 rounded-2xl bg-purple-50/70 border border-purple-100 px-3.5 py-2.5">
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-purple-950">
+                      Reuse habits in{' '}
+                      <span className="text-purple-700">{activeSet?.name || 'this routine'}</span>
+                    </p>
+                    <p className="text-[11px] text-slate-600 mt-0.5">
+                      Keeps your streak &amp; heatmap continuous with its own independent schedule.
+                    </p>
+                  </div>
+                </div>
+
+                {availableLibraryHabits.length > 5 && (
+                  <div className="relative">
+                    <Search className="w-4 h-4 text-purple-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={librarySearch}
+                      onChange={(e) => setLibrarySearch(e.target.value)}
+                      placeholder="Search existing habits..."
+                      className="w-full h-9 pl-9 pr-8 rounded-xl bg-purple-50/60 border border-purple-200/80 text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 focus:bg-white focus:border-purple-500 focus:outline-none"
+                    />
+                    {librarySearch && (
+                      <button
+                        type="button"
+                        onClick={() => setLibrarySearch('')}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                        aria-label="Clear search"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {filteredLibraryHabits.length === 0 ? (
+                  <div className="py-8 text-center text-xs font-semibold text-slate-500">
+                    No matching habits found.
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {filteredLibraryHabits.map((h) => {
+                      const isSelected = selectedExistingIds.includes(h.id);
+                      const colorHex = getHabitColorHex(h, allHabits);
+                      const originSetIds = getHabitSetIds(h);
+                      const firstOriginId = originSetIds[0];
+                      const previewCfg = getHabitConfigForRoutine(h, firstOriginId);
+                      const originNames = originSetIds
+                        .map((id) => habitSetNameMap.get(id)?.name)
+                        .filter((n): n is string => Boolean(n));
+                      const streak = calculateStreak(
+                        h.completedDates || [],
+                        previewCfg.scheduledDays,
+                        previewCfg.targetValue,
+                        h.dailyProgress,
+                        h.notScheduledDates,
+                        h.dailyTargets
+                      );
+
+                      return (
+                        <button
+                          key={h.id}
+                          type="button"
+                          data-sound="switch"
+                          onClick={() => toggleExistingSelection(h.id)}
+                          className={`w-full text-left rounded-2xl border p-3 transition-all flex items-center gap-3 ${
+                            isSelected
+                              ? 'bg-purple-50/90 border-purple-400 ring-2 ring-purple-400/25 shadow-xs'
+                              : 'bg-white border-purple-100/90 hover:border-purple-300 hover:bg-purple-50/30'
+                          }`}
+                        >
+                          <div
+                            className={`w-5 h-5 rounded-lg border-2 flex items-center justify-center shrink-0 transition ${
+                              isSelected
+                                ? 'bg-purple-600 border-purple-600 text-white'
+                                : 'border-purple-200 bg-white'
+                            }`}
+                          >
+                            {isSelected && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+                          </div>
+
+                          <span
+                            className="w-2.5 h-2.5 rounded-full shrink-0"
+                            style={{ backgroundColor: colorHex }}
+                          />
+
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span className="text-sm font-bold text-slate-900 truncate">
+                                {h.title}
+                              </span>
+                              {streak > 0 && (
+                                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-orange-50 text-orange-600 text-[10px] font-extrabold shrink-0">
+                                  <Flame className="w-2.5 h-2.5" />
+                                  {streak}d
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex items-center flex-wrap gap-x-2 gap-y-0.5 mt-0.5 text-[11px] text-slate-500 font-medium">
+                              <span>
+                                {previewCfg.startTime}–{previewCfg.endTime} ·{' '}
+                                {formatScheduledDays(previewCfg.scheduledDays)}
+                              </span>
+                              {originNames.length > 0 && (
+                                <span className="text-purple-600/85 truncate max-w-[160px]">
+                                  • {originNames.slice(0, 2).join(', ')}
+                                  {originNames.length > 2 ? ` +${originNames.length - 2}` : ''}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/* Optional inline schedule override when exactly 1 habit is selected */}
+                {singleSelectedLibraryHabit && (
+                  <div className="pt-1 space-y-3">
+                    <button
+                      type="button"
+                      data-sound="switch"
+                      onClick={() => setCustomizeExisting((prev) => !prev)}
+                      className={`w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold border transition ${
+                        customizeExisting
+                          ? 'bg-purple-600 text-white border-transparent shadow-xs'
+                          : 'bg-purple-50/70 text-purple-800 border-purple-200/80 hover:bg-purple-100/70'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-1.5 truncate">
+                        <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate">
+                          Customize schedule for {activeSet?.name || 'this routine'}
+                        </span>
+                      </span>
+                      <span className="text-[11px] opacity-90 shrink-0">
+                        {customizeExisting ? 'Hide' : 'Optional'}
+                      </span>
+                    </button>
+
+                    {customizeExisting && (
+                      <div className="space-y-3 p-3.5 rounded-2xl bg-purple-50/60 border border-purple-100">
+                        <div>
+                          <div className="flex items-center justify-between mb-1.5">
+                            <span className="text-xs font-bold text-purple-900">Days</span>
+                            <div className="flex items-center gap-1.5 text-[11px] font-semibold">
+                              <button
+                                type="button"
+                                onClick={() => setScheduledDays([...ALL_WEEKDAYS])}
+                                className="text-purple-700 hover:underline"
+                              >
+                                All Days
+                              </button>
+                              <span className="text-purple-300">•</span>
+                              <button
+                                type="button"
+                                onClick={() => setScheduledDays([1, 2, 3, 4, 5])}
+                                className="text-purple-700 hover:underline"
+                              >
+                                Weekdays
+                              </button>
+                            </div>
+                          </div>
+                          <div className="grid grid-cols-7 gap-1">
+                            {WEEKDAY_SHORT_LABELS.map((day, index) => (
+                              <label key={day} className="cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={scheduledDays.includes(index)}
+                                  onChange={(e) => {
+                                    if (e.target.checked) {
+                                      setScheduledDays((prev) =>
+                                        [...prev, index].sort((a, b) => a - b)
+                                      );
+                                    } else {
+                                      setScheduledDays((prev) => prev.filter((d) => d !== index));
+                                    }
+                                  }}
+                                  className="peer sr-only"
+                                />
+                                <span className="flex min-h-[32px] items-center justify-center rounded-xl border border-purple-200 bg-white text-[10px] sm:text-xs font-medium text-purple-900 peer-checked:border-transparent peer-checked:bg-gradient-to-r peer-checked:from-purple-600 peer-checked:to-pink-500 peer-checked:text-white peer-checked:font-bold">
+                                  {day}
+                                </span>
+                              </label>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-3">
+                          <TimePickerInput
+                            value={startTime}
+                            onChange={setStartTime}
+                            label="Start Time"
+                            popoverPosition="top"
+                            align="left"
+                            required
+                            disabled={isSubmitting}
+                          />
+                          <TimePickerInput
+                            value={endTime}
+                            onChange={setEndTime}
+                            label="End Time"
+                            popoverPosition="top"
+                            align="right"
+                            required
+                            disabled={isSubmitting}
+                          />
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-3">
+                          <div>
+                            <label className="block text-[11px] font-semibold text-gray-600 mb-1">
+                              Target Value (Optional)
+                            </label>
+                            <input
+                              type="number"
+                              min="1"
+                              value={targetValue ?? ''}
+                              onChange={(e) =>
+                                setTargetValue(
+                                  e.target.value
+                                    ? Math.max(1, parseInt(e.target.value, 10))
+                                    : undefined
+                                )
+                              }
+                              placeholder="e.g. 5"
+                              className="w-full min-h-[36px] rounded-xl border border-purple-200 bg-white px-3 py-1 text-xs text-gray-800 focus:border-purple-500 focus:outline-none"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[11px] font-semibold text-gray-600 mb-1">
+                              Unit
+                            </label>
+                            <input
+                              type="text"
+                              value={targetUnit ?? ''}
+                              onChange={(e) => setTargetUnit(e.target.value)}
+                              placeholder="e.g. pages, mins"
+                              className="w-full min-h-[36px] rounded-xl border border-purple-200 bg-white px-3 py-1 text-xs text-gray-800 focus:border-purple-500 focus:outline-none"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <>
 
             {/* Habit Title */}
             <div>
@@ -454,6 +907,20 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
                   })}
               </div>
             </div>
+
+            {/* Per-routine context banner when editing a shared habit */}
+            {isSharedAcrossRoutines && activeSet && (
+              <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-purple-100/75 border border-purple-200/80 text-purple-950">
+                <span
+                  className="w-2 h-2 rounded-full shrink-0"
+                  style={{ backgroundColor: activeSet.color || '#A78BFA' }}
+                />
+                <p className="text-[11px] font-semibold truncate">
+                  Schedule &amp; goal apply to{' '}
+                  <span className="font-extrabold text-purple-800">{activeSet.name}</span> only
+                </p>
+              </div>
+            )}
 
             {/* Schedule Section */}
             <div className="p-3.5 sm:p-4 rounded-2xl bg-purple-50/60 border border-purple-100/90 space-y-2.5">
@@ -718,6 +1185,8 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
                 </div>
               </div>
             </div>
+              </>
+            )}
           </div>
 
           {/* Footer Actions */}
@@ -730,13 +1199,30 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
             >
               Cancel
             </button>
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="w-full sm:w-1/2 min-h-[42px] px-4 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-pink-500 text-white text-xs sm:text-sm font-semibold hover:from-purple-700 hover:to-pink-600 transition shadow-md shadow-purple-500/20 disabled:opacity-50"
-            >
-              {isSubmitting ? (isEdit ? 'Saving...' : 'Creating...') : isEdit ? 'Save Changes' : 'Create Habit'}
-            </button>
+            {isLibraryTab ? (
+              <button
+                type="button"
+                onClick={handleAddExistingSubmit}
+                disabled={isSubmitting || selectedExistingIds.length === 0}
+                className="w-full sm:w-1/2 min-h-[42px] px-4 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-pink-500 text-white text-xs sm:text-sm font-semibold hover:from-purple-700 hover:to-pink-600 transition shadow-md shadow-purple-500/20 disabled:opacity-50"
+              >
+                {isSubmitting
+                  ? 'Adding...'
+                  : selectedExistingIds.length > 0
+                  ? `Add ${selectedExistingIds.length} Habit${
+                      selectedExistingIds.length > 1 ? 's' : ''
+                    }`
+                  : 'Select Habit(s)'}
+              </button>
+            ) : (
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="w-full sm:w-1/2 min-h-[42px] px-4 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-pink-500 text-white text-xs sm:text-sm font-semibold hover:from-purple-700 hover:to-pink-600 transition shadow-md shadow-purple-500/20 disabled:opacity-50"
+              >
+                {isSubmitting ? (isEdit ? 'Saving...' : 'Creating...') : isEdit ? 'Save Changes' : 'Create Habit'}
+              </button>
+            )}
           </div>
         </form>
       </div>

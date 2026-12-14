@@ -19,6 +19,7 @@ interface ContributionHeatmapProps {
   targetValue?: number;
   targetUnit?: string;
   dailyProgress?: Record<string, number>;
+  dailyTargets?: Record<string, number>;
   notScheduledDates?: string[];
   onCellClick?: (dateStr: string) => void;
 }
@@ -38,6 +39,7 @@ export const ContributionHeatmap: React.FC<ContributionHeatmapProps> = React.mem
     targetValue,
     targetUnit,
     dailyProgress,
+    dailyTargets,
     notScheduledDates,
     onCellClick,
   }) => {
@@ -45,7 +47,19 @@ export const ContributionHeatmap: React.FC<ContributionHeatmapProps> = React.mem
 
     const today = useMemo(() => startOfDay(new Date()), []);
     const todayTime = today.getTime();
-    const trackingStart = useMemo(() => startOfDay(startDate), [startDate]);
+    const trackingStart = useMemo(() => {
+      let earliest = startOfDay(startDate);
+      for (const dateStr of completedDates) {
+        if (typeof dateStr === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+          const [y, m, d] = dateStr.split('-').map(Number);
+          const candidate = startOfDay(new Date(y, m - 1, d));
+          if (!isNaN(candidate.getTime()) && isBefore(candidate, earliest)) {
+            earliest = candidate;
+          }
+        }
+      }
+      return earliest;
+    }, [startDate, completedDates]);
     const trackingStartTime = trackingStart.getTime();
     const currentYear = getYear(today);
     const startYear = getYear(trackingStart);
@@ -98,6 +112,36 @@ export const ContributionHeatmap: React.FC<ContributionHeatmapProps> = React.mem
       return weeksArray;
     }, [selectedYear, currentYear, todayTime, trackingStartTime]);
 
+    const monthLabels = useMemo(() => {
+      const labels: Array<string | null> = new Array(weeks.length).fill(null);
+      let lastLabelIndex = -99;
+      let prevMonth = -1;
+
+      for (let i = 0; i < weeks.length; i++) {
+        const week = weeks[i];
+        // For the first week, anchor on the first in-range day (e.g. 27 Jul) so the starting month is shown
+        const anchorDay =
+          i === 0
+            ? week.find((d) => d.getTime() >= trackingStartTime) || week[3]
+            : week[3];
+        const month = anchorDay.getMonth();
+
+        if (month !== prevMonth) {
+          const label = format(anchorDay, 'MMM');
+          if (i - lastLabelIndex >= 2) {
+            labels[i] = label;
+            lastLabelIndex = i;
+          } else if (i + 1 < weeks.length && weeks[i + 1][3].getMonth() === month) {
+            // Shift label 1 column right to prevent colliding with the starting month label
+            labels[i + 1] = label;
+            lastLabelIndex = i + 1;
+          }
+          prevMonth = month;
+        }
+      }
+      return labels;
+    }, [weeks, trackingStartTime]);
+
     useEffect(() => {
       if (scrollRef.current) {
         scrollRef.current.scrollLeft = scrollRef.current.scrollWidth;
@@ -107,30 +151,31 @@ export const ContributionHeatmap: React.FC<ContributionHeatmapProps> = React.mem
     return (
       <div className="w-full space-y-2.5">
         {/* Instant Live Readout Bar + Year Switcher */}
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white/85 border border-purple-100/90 px-3 py-1.5 min-h-[34px]">
+        <div className="flex flex-nowrap items-center justify-between gap-2 rounded-xl bg-white/85 border border-purple-100/90 px-2.5 sm:px-3 py-1.5 min-h-[34px]">
           {hoveredDay ? (
-            <div className="flex items-center flex-wrap gap-1.5 text-[11px] sm:text-xs">
-              <span className="font-bold text-slate-800">{hoveredDay.dateLabel}</span>
+            <div className="flex items-center gap-1.5 text-[11px] sm:text-xs min-w-0">
+              <span className="font-bold text-slate-800 truncate">{hoveredDay.dateLabel}</span>
               <span
-                className={`px-2 py-0.5 rounded-md text-[10px] sm:text-[11px] font-bold ${hoveredDay.badgeClass}`}
+                className={`px-2 py-0.5 rounded-md text-[10px] sm:text-[11px] font-bold whitespace-nowrap shrink-0 ${hoveredDay.badgeClass}`}
               >
                 {hoveredDay.statusLabel}
               </span>
               {hoveredDay.editable && (
-                <span className="text-[10px] text-purple-600 font-semibold hidden sm:inline">
+                <span className="text-[10px] text-purple-600 font-semibold hidden md:inline whitespace-nowrap shrink-0">
                   • Click to edit
                 </span>
               )}
             </div>
           ) : (
-            <div className="flex items-center gap-1.5 text-[11px] text-slate-500 font-medium">
+            <div className="flex items-center gap-1.5 text-[11px] text-slate-500 font-medium min-w-0">
               <MousePointerClick className="w-3.5 h-3.5 text-purple-400 shrink-0" />
-              <span>Hover a day to inspect • Tap past days to edit</span>
+              <span className="sm:hidden truncate">Tap past days to edit</span>
+              <span className="hidden sm:inline truncate">Hover to inspect • Click past days to edit</span>
             </div>
           )}
 
           {availableYears.length > 0 && (
-            <div className="flex items-center gap-1 ml-auto">
+            <div className="flex items-center gap-1 shrink-0">
               {availableYears.map((year) => (
                 <button
                   key={year}
@@ -156,30 +201,20 @@ export const ContributionHeatmap: React.FC<ContributionHeatmapProps> = React.mem
           onMouseLeave={() => setHoveredDay(null)}
           className="flex w-full overflow-x-auto pb-2 scrollbar-thin scrollbar-thumb-purple-200 scrollbar-track-transparent"
         >
-          <div className="flex flex-col min-w-max mx-auto sm:ml-auto sm:mr-0 pl-1 pr-3 pt-1 pb-1">
+          <div className="flex flex-col min-w-max mx-auto pl-1 pr-3 pt-1 pb-1">
             {/* Month Labels */}
             <div className="flex h-5 mb-1">
               <div className="w-7 sm:w-8 flex-shrink-0" />
               <div className="inline-flex gap-1">
-                {weeks.map((week, i) => {
-                  const midWeekDay = week[3];
-                  const month = midWeekDay.getMonth();
-                  const prevMonth = i > 0 ? weeks[i - 1][3].getMonth() : -1;
-
-                  const isFirstWeekOfMonth = month !== prevMonth;
-                  const hasSpace = i + 1 < weeks.length && weeks[i + 1][3].getMonth() === month;
-                  const showLabel = isFirstWeekOfMonth && hasSpace;
-
-                  return (
-                    <div key={i} className="w-3 sm:w-3.5 relative">
-                      {showLabel && (
-                        <span className="absolute bottom-0 left-0 text-[10px] sm:text-[11px] text-slate-500 font-semibold whitespace-nowrap">
-                          {format(midWeekDay, 'MMM')}
-                        </span>
-                      )}
-                    </div>
-                  );
-                })}
+                {weeks.map((_, i) => (
+                  <div key={i} className="w-3 sm:w-3.5 relative">
+                    {monthLabels[i] && (
+                      <span className="absolute bottom-0 left-0 text-[10px] sm:text-[11px] text-slate-500 font-semibold whitespace-nowrap">
+                        {monthLabels[i]}
+                      </span>
+                    )}
+                  </div>
+                ))}
               </div>
             </div>
 
@@ -212,15 +247,16 @@ export const ContributionHeatmap: React.FC<ContributionHeatmapProps> = React.mem
                       const isToday = dayTime === todayTime;
 
                       const loggedVal = dailyProgress?.[dayStr];
+                      const dayTarget = dailyTargets?.[dayStr] ?? targetValue;
                       const hasPartialProgress =
                         !isCompleted &&
-                        targetValue !== undefined &&
-                        targetValue > 0 &&
+                        dayTarget !== undefined &&
+                        dayTarget > 0 &&
                         loggedVal !== undefined &&
                         loggedVal > 0 &&
-                        loggedVal < targetValue;
+                        loggedVal < dayTarget;
                       const partialPercent = hasPartialProgress
-                        ? Math.round((loggedVal! / targetValue!) * 100)
+                        ? Math.round((loggedVal! / dayTarget!) * 100)
                         : 0;
 
                       if (isFuture) {
@@ -245,7 +281,7 @@ export const ContributionHeatmap: React.FC<ContributionHeatmapProps> = React.mem
                       } else if (hasPartialProgress) {
                         cellClass +=
                           'bg-gradient-to-tr from-amber-400 to-purple-400 border border-purple-300/60 ';
-                        statusLabel = `Partial (${loggedVal}/${targetValue}${
+                        statusLabel = `Partial (${loggedVal}/${dayTarget}${
                           targetUnit ? ` ${targetUnit}` : ''
                         } • ${partialPercent}%)`;
                         badgeClass = 'bg-amber-100 text-amber-800';

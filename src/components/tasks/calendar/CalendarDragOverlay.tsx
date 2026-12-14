@@ -132,7 +132,7 @@ export const CalendarDropActionPopover: React.FC<CalendarDropActionPopoverProps>
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[9997]"
+      className="fixed inset-0 z-[9997] bg-slate-950/15 sm:bg-transparent"
       onPointerDown={(e) => {
         if (e.target === e.currentTarget) {
           onCancel();
@@ -145,7 +145,7 @@ export const CalendarDropActionPopover: React.FC<CalendarDropActionPopoverProps>
       <div
         ref={popoverRef}
         style={{ left: position.left, top: position.top }}
-        className="modal-enter fixed z-[9998] w-[248px] rounded-2xl bg-white/98 backdrop-blur-md border-2 border-purple-300/90 shadow-[0_20px_48px_rgba(59,7,100,0.28)] p-2.5"
+        className="modal-enter fixed z-[9998] w-[264px] rounded-2xl bg-white border-2 border-purple-200 shadow-[0_20px_50px_rgba(59,7,100,0.32)] p-3"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header: Task summary & Source -> Target date */}

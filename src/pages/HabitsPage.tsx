@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef, useDeferredValue } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Activity,
   Calendar,
@@ -8,21 +9,28 @@ import {
   ChevronDown,
   Flame,
   LayoutList,
+  Library,
   Plus,
   Search,
   SlidersHorizontal,
   Sparkles,
   Sun,
   Table2,
+  Trash2,
+  Unlink,
   X,
 } from 'lucide-react';
-import { DailyHabit, HabitSet, getHabitSetIds } from '@/types';
+import { DailyHabit, HabitSet, RoutineHabitConfig, getHabitSetIds } from '@/types';
 import { useAuth } from '@/context/AuthContext';
 import { useDataRefresh } from '@/context/DataRefreshContext';
 import {
+  addHabitToRoutine,
+  copyHabitsToRoutine,
   createDailyHabit,
   getUserDailyHabits,
   markHabitCompletedToday,
+  mergeDuplicateHabits,
+  removeHabitFromRoutine,
   unmarkHabitCompletedDate,
   updateHabitProgress,
   updateDailyHabit,
@@ -38,7 +46,10 @@ import {
 import { getTodayDateString } from '@/utils/dateUtils';
 import { getHabitColorHex } from '@/utils/colorUtils';
 import {
+  buildUpdatedRoutineConfigs,
   getHabitTimeSlotsForDay,
+  resolveHabitForRoutine,
+  sanitizeRoutineConfig,
   sortHabitsByTodaySchedule,
   timeToMinutes,
 } from '@/utils/habitSchedule';
@@ -53,7 +64,11 @@ import {
 } from '@/utils/audio';
 import { HabitTimeline } from '@/components/habits/HabitTimeline';
 import { HabitCard } from '@/components/habits/HabitCard';
-import { HabitFormModal, HabitFormSubmitData } from '@/components/habits/HabitFormModal';
+import {
+  AddExistingHabitSelection,
+  HabitFormModal,
+  HabitFormSubmitData,
+} from '@/components/habits/HabitFormModal';
 import { RoutineSelectorDropdown } from '@/components/habits/RoutineSelectorDropdown';
 import HabitsTable from '@/components/habits/HabitsTable';
 import { WeeklyScheduleModal } from '@/components/modals/WeeklyScheduleModal';
@@ -100,9 +115,11 @@ export function HabitsPage() {
   const [isOtherDaysExpanded, setIsOtherDaysExpanded] = useState(true);
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [addModalInitialTab, setAddModalInitialTab] = useState<'new' | 'existing'>('new');
   const [editingHabit, setEditingHabit] = useState<DailyHabit | null>(null);
   const [isWeeklyModalOpen, setIsWeeklyModalOpen] = useState(false);
   const [deletingHabitId, setDeletingHabitId] = useState<string | null>(null);
+  const [isDeleteActionBusy, setIsDeleteActionBusy] = useState(false);
 
   // Live clock snapshot (updates every 30s for NOW line & midnight rollover)
   const [timeSnap, setTimeSnap] = useState(getCurrentTimeSnapshot);
@@ -175,16 +192,21 @@ export function HabitsPage() {
     return habitSets.find((s) => s.id === activeSetId) || habitSets[0];
   }, [habitSets, activeSetId]);
 
+  const activeSetIdRef = useRef(activeSet?.id || activeSetId);
+  activeSetIdRef.current = activeSet?.id || activeSetId;
+
   const activeRoutineHabits = useMemo(() => {
     if (!activeSet) return habits;
     const defaultSetId = habitSets[0]?.id;
-    return habits.filter((h) => {
-      const setIds = getHabitSetIds(h);
-      if (setIds.length > 0) {
-        return setIds.includes(activeSet.id);
-      }
-      return activeSet.id === defaultSetId;
-    });
+    return habits
+      .filter((h) => {
+        const setIds = getHabitSetIds(h);
+        if (setIds.length > 0) {
+          return setIds.includes(activeSet.id);
+        }
+        return activeSet.id === defaultSetId;
+      })
+      .map((h) => resolveHabitForRoutine(h, activeSet.id));
   }, [habits, activeSet, habitSets]);
 
   // All habits scheduled for today (unfiltered by search/status, used for Hero Banner stats)
@@ -288,10 +310,26 @@ export function HabitsPage() {
     }
   };
 
-  const handleCreateSet = async (name: string, color?: string) => {
+  const handleCreateSet = async (name: string, color?: string, copyFromSetId?: string) => {
     if (!user) return;
     const newSet = await createHabitSet(user.uid, { name, color, isActive: false });
     setHabitSets((prev) => [...prev, newSet]);
+
+    if (copyFromSetId) {
+      const updatedHabits = await copyHabitsToRoutine(copyFromSetId, newSet.id, habitsRef.current);
+      if (updatedHabits.length > 0) {
+        const updatedMap = new Map(updatedHabits.map((h) => [h.id, h]));
+        setHabits((prev) => prev.map((h) => updatedMap.get(h.id) || h));
+        refreshAnalytics();
+        showToast(
+          `Created "${name}" with ${updatedHabits.length} linked habit${
+            updatedHabits.length > 1 ? 's' : ''
+          }`,
+          'success'
+        );
+        return;
+      }
+    }
     showToast('Created routine preset', 'success');
   };
 
@@ -311,7 +349,12 @@ export function HabitsPage() {
       prev
         .map((h) => {
           const ids = getHabitSetIds(h).filter((id) => id !== setId);
-          return { ...h, setIds: ids, setId: ids[0] };
+          let nextConfigs = h.routineConfigs;
+          if (h.routineConfigs && setId in h.routineConfigs) {
+            nextConfigs = { ...h.routineConfigs };
+            delete nextConfigs[setId];
+          }
+          return { ...h, setIds: ids, setId: ids[0], routineConfigs: nextConfigs };
         })
         .filter((h) => h.setIds && h.setIds.length > 0)
     );
@@ -324,9 +367,40 @@ export function HabitsPage() {
     showToast('Deleted preset and associated habits', 'success');
   };
 
+  const handleMergeDuplicateGroup = useCallback(
+    async (primary: DailyHabit, duplicates: DailyHabit[]) => {
+      if (!user || duplicates.length === 0) return;
+      const merged = await mergeDuplicateHabits(primary, duplicates);
+      const removedIds = new Set(duplicates.map((d) => d.id));
+      setHabits((prev) =>
+        sortHabitsByTodaySchedule(
+          prev.filter((h) => !removedIds.has(h.id)).map((h) => (h.id === merged.id ? merged : h)),
+          new Date().getDay()
+        )
+      );
+      playSuccessSound();
+      refreshAnalytics();
+      showToast(`Merged "${merged.title}" into 1 unified habit`, 'success');
+    },
+    [user, refreshAnalytics]
+  );
+
   const handleCreateHabitSubmit = useCallback(
     async (data: HabitFormSubmitData) => {
       if (!user) return;
+
+      const baseCfg = sanitizeRoutineConfig({
+        scheduledDays: data.scheduledDays,
+        startTime: data.startTime,
+        endTime: data.endTime,
+        customSchedule: data.customSchedule || undefined,
+        targetValue: data.targetValue,
+        targetUnit: data.targetUnit,
+      });
+      const initialRoutineConfigs: Record<string, RoutineHabitConfig> = {};
+      data.setIds.forEach((sId) => {
+        initialRoutineConfigs[sId] = baseCfg;
+      });
 
       const newHabitId = await createDailyHabit(user.uid, {
         title: data.title,
@@ -338,6 +412,7 @@ export function HabitsPage() {
         color: data.color,
         setIds: data.setIds,
         setId: data.setIds[0],
+        routineConfigs: initialRoutineConfigs,
         targetValue: data.targetValue,
         targetUnit: data.targetUnit,
         linkChip: data.linkChip,
@@ -355,6 +430,7 @@ export function HabitsPage() {
         color: data.color,
         setIds: data.setIds,
         setId: data.setIds[0],
+        routineConfigs: initialRoutineConfigs,
         targetValue: data.targetValue,
         targetUnit: data.targetUnit,
         linkChip: data.linkChip,
@@ -370,11 +446,54 @@ export function HabitsPage() {
     [user, refreshAnalytics]
   );
 
+  const handleAddExistingHabits = useCallback(
+    async (selections: AddExistingHabitSelection[]) => {
+      if (!user || !activeSetIdRef.current || selections.length === 0) return;
+      const targetSetId = activeSetIdRef.current;
+
+      const updatedList = await Promise.all(
+        selections.map((sel) => addHabitToRoutine(sel.habit, targetSetId, sel.config))
+      );
+      const updatedMap = new Map(updatedList.map((h) => [h.id, h]));
+
+      setHabits((prev) =>
+        sortHabitsByTodaySchedule(
+          prev.map((h) => updatedMap.get(h.id) || h),
+          new Date().getDay()
+        )
+      );
+      setIsAddModalOpen(false);
+      playActionSound();
+      refreshAnalytics();
+      showToast(
+        `Added ${updatedList.length} existing habit${updatedList.length > 1 ? 's' : ''} to this routine`,
+        'success'
+      );
+    },
+    [user, refreshAnalytics]
+  );
+
   const handleSaveEditSubmit = useCallback(
     async (data: HabitFormSubmitData) => {
       if (!user || !editingHabit) return;
 
       const habitId = editingHabit.id;
+      const currentSetId = activeSetIdRef.current;
+      const editedConfig: RoutineHabitConfig = {
+        scheduledDays: data.scheduledDays,
+        startTime: data.startTime,
+        endTime: data.endTime,
+        customSchedule: data.customSchedule || undefined,
+        targetValue: data.targetValue,
+        targetUnit: data.targetUnit,
+      };
+      const nextRoutineConfigs = buildUpdatedRoutineConfigs(
+        editingHabit,
+        currentSetId,
+        data.setIds,
+        editedConfig
+      );
+
       await updateDailyHabit(habitId, {
         title: data.title,
         scheduledDays: data.scheduledDays,
@@ -384,6 +503,7 @@ export function HabitsPage() {
         color: data.color,
         setIds: data.setIds,
         setId: data.setIds[0],
+        routineConfigs: nextRoutineConfigs,
         targetValue: data.targetValue ?? null,
         targetUnit: data.targetUnit ?? null,
         linkChip: data.linkChip || null,
@@ -403,6 +523,7 @@ export function HabitsPage() {
                   color: data.color,
                   setIds: data.setIds,
                   setId: data.setIds[0],
+                  routineConfigs: nextRoutineConfigs,
                   targetValue: data.targetValue,
                   targetUnit: data.targetUnit,
                   linkChip: data.linkChip,
@@ -423,8 +544,9 @@ export function HabitsPage() {
   const handleProgressChange = useCallback(
     async (habitId: string, newProgressValue: number) => {
       if (!user) return;
-      const habit = habitsRef.current.find((h) => h.id === habitId);
-      if (!habit) return;
+      const rawHabit = habitsRef.current.find((h) => h.id === habitId);
+      if (!rawHabit) return;
+      const habit = resolveHabitForRoutine(rawHabit, activeSetIdRef.current);
 
       const target = habit.targetValue && habit.targetValue > 0 ? habit.targetValue : 1;
       const previousVal = habit.dailyProgress?.[todayDate] ?? 0;
@@ -443,15 +565,24 @@ export function HabitsPage() {
         playUncheckSound();
       }
 
-      const updatedDailyProgress = { ...(habit.dailyProgress || {}), [todayDate]: val };
+      const updatedDailyProgress = { ...(rawHabit.dailyProgress || {}), [todayDate]: val };
+      const updatedDailyTargets =
+        habit.targetValue && habit.targetValue > 0
+          ? { ...(rawHabit.dailyTargets || {}), [todayDate]: habit.targetValue }
+          : rawHabit.dailyTargets;
       const updatedCompletedDates = isCompletedNow
-        ? [...new Set([...habit.completedDates, todayDate])]
-        : habit.completedDates.filter((d) => d !== todayDate);
+        ? [...new Set([...rawHabit.completedDates, todayDate])]
+        : rawHabit.completedDates.filter((d) => d !== todayDate);
 
       setHabits((prev) =>
         prev.map((h) =>
           h.id === habitId
-            ? { ...h, dailyProgress: updatedDailyProgress, completedDates: updatedCompletedDates }
+            ? {
+                ...h,
+                dailyProgress: updatedDailyProgress,
+                dailyTargets: updatedDailyTargets,
+                completedDates: updatedCompletedDates,
+              }
             : h
         )
       );
@@ -470,8 +601,9 @@ export function HabitsPage() {
   const handleToggleHabit = useCallback(
     async (habitId: string, isCompletedToday: boolean) => {
       if (!user) return;
-      const habit = habitsRef.current.find((h) => h.id === habitId);
-      if (!habit) return;
+      const rawHabit = habitsRef.current.find((h) => h.id === habitId);
+      if (!rawHabit) return;
+      const habit = resolveHabitForRoutine(rawHabit, activeSetIdRef.current);
 
       if (habit.targetValue && habit.targetValue > 0) {
         await handleProgressChange(habitId, isCompletedToday ? 0 : habit.targetValue);
@@ -484,10 +616,10 @@ export function HabitsPage() {
         playUncheckSound();
       }
 
-      const previousDates = [...habit.completedDates];
+      const previousDates = [...rawHabit.completedDates];
       const optimisticDates = isCompletedToday
-        ? habit.completedDates.filter((date) => date !== todayDate)
-        : [...habit.completedDates, todayDate];
+        ? rawHabit.completedDates.filter((date) => date !== todayDate)
+        : [...rawHabit.completedDates, todayDate];
 
       setHabits((prev) =>
         prev.map((h) => (h.id === habitId ? { ...h, completedDates: optimisticDates } : h))
@@ -512,12 +644,38 @@ export function HabitsPage() {
   );
 
   const handleEditHabit = useCallback((habitToEdit: DailyHabit) => {
-    setEditingHabit(habitToEdit);
+    const rawHabit = habitsRef.current.find((h) => h.id === habitToEdit.id) || habitToEdit;
+    setEditingHabit(rawHabit);
   }, []);
+
+  const deletingHabit = useMemo(
+    () => (deletingHabitId ? habits.find((h) => h.id === deletingHabitId) || null : null),
+    [deletingHabitId, habits]
+  );
+  const deletingHabitRoutineCount = deletingHabit ? getHabitSetIds(deletingHabit).length : 0;
+
+  const handleRemoveHabitFromActiveRoutine = async () => {
+    if (!user || !deletingHabit || !activeSet) return;
+    try {
+      setIsDeleteActionBusy(true);
+      const updated = await removeHabitFromRoutine(deletingHabit, activeSet.id);
+      setHabits((prev) => prev.map((h) => (h.id === updated.id ? updated : h)));
+      setDeletingHabitId(null);
+      playDeleteSound();
+      refreshAnalytics();
+      showToast(`Removed "${deletingHabit.title}" from ${activeSet.name}`, 'success');
+    } catch (err) {
+      showToast('Failed to remove habit from routine.', 'error');
+      console.error('Error removing habit from routine:', err);
+    } finally {
+      setIsDeleteActionBusy(false);
+    }
+  };
 
   const handleDeleteHabit = async () => {
     if (!user || !deletingHabitId) return;
     try {
+      setIsDeleteActionBusy(true);
       await deleteDailyHabit(deletingHabitId);
       setHabits((prev) => prev.filter((h) => h.id !== deletingHabitId));
       setDeletingHabitId(null);
@@ -526,17 +684,55 @@ export function HabitsPage() {
     } catch (err) {
       showToast('Failed to delete habit. Please try again.', 'error');
       console.error('Error deleting habit:', err);
+    } finally {
+      setIsDeleteActionBusy(false);
     }
   };
 
   const handleBulkDeleteHabits = async (habitIds: string[]) => {
     if (habitIds.length === 0) return;
+    const currentSetId = activeSetIdRef.current;
     try {
-      await Promise.all(habitIds.map((id) => deleteDailyHabit(id)));
-      const idSet = new Set(habitIds);
-      setHabits((prev) => prev.filter((h) => !idSet.has(h.id)));
+      const toDeleteIds: string[] = [];
+      const toUnlinkHabits: DailyHabit[] = [];
+
+      habitIds.forEach((id) => {
+        const h = habitsRef.current.find((item) => item.id === id);
+        if (!h) return;
+        const setIds = getHabitSetIds(h);
+        if (currentSetId && setIds.length > 1 && setIds.includes(currentSetId)) {
+          toUnlinkHabits.push(h);
+        } else {
+          toDeleteIds.push(id);
+        }
+      });
+
+      const [unlinkedResults] = await Promise.all([
+        currentSetId
+          ? Promise.all(toUnlinkHabits.map((h) => removeHabitFromRoutine(h, currentSetId)))
+          : Promise.resolve([] as DailyHabit[]),
+        Promise.all(toDeleteIds.map((id) => deleteDailyHabit(id))),
+      ]);
+
+      const deletedSet = new Set(toDeleteIds);
+      const unlinkedMap = new Map(unlinkedResults.map((h) => [h.id, h]));
+
+      setHabits((prev) =>
+        prev
+          .filter((h) => !deletedSet.has(h.id))
+          .map((h) => unlinkedMap.get(h.id) || h)
+      );
       playDeleteSound();
-      showToast(`Deleted ${habitIds.length} habit(s).`, 'success');
+      if (toUnlinkHabits.length > 0 && toDeleteIds.length > 0) {
+        showToast(
+          `Removed ${toUnlinkHabits.length} shared & deleted ${toDeleteIds.length} habit(s).`,
+          'success'
+        );
+      } else if (toUnlinkHabits.length > 0) {
+        showToast(`Removed ${toUnlinkHabits.length} shared habit(s) from this routine.`, 'success');
+      } else {
+        showToast(`Deleted ${toDeleteIds.length} habit(s).`, 'success');
+      }
       refreshAnalytics();
     } catch (err) {
       showToast('Bulk delete failed. Please try again.', 'error');
@@ -619,7 +815,10 @@ export function HabitsPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setIsAddModalOpen(true)}
+                  onClick={() => {
+                    setAddModalInitialTab('new');
+                    setIsAddModalOpen(true);
+                  }}
                   className="inline-flex items-center justify-center gap-1.5 px-4 py-2 sm:py-2.5 bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 text-white rounded-xl shadow-[0_8px_20px_rgba(244,63,94,0.3)] hover:shadow-[0_12px_28px_rgba(244,63,94,0.4)] hover:-translate-y-0.5 transition-all text-xs sm:text-sm font-extrabold whitespace-nowrap"
                 >
                   <Plus className="w-4 h-4 stroke-[2.5]" />
@@ -938,16 +1137,36 @@ export function HabitsPage() {
               No habits in this routine preset
             </h3>
             <p className="text-xs sm:text-sm text-gray-500 mb-4">
-              Start building better habits in this routine preset by adding one!
+              {habits.length > 0
+                ? 'Bring in habits from your library or create a new one for this routine.'
+                : 'Start building better habits in this routine preset by adding one!'}
             </p>
-            <button
-              type="button"
-              onClick={() => setIsAddModalOpen(true)}
-              className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-5 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-pink-500 text-white text-sm font-bold hover:from-purple-700 hover:to-pink-600 shadow-md transition"
-            >
-              <Plus className="w-4 h-4 stroke-[2.5]" />
-              <span>Add Habit</span>
-            </button>
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
+              {habits.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAddModalInitialTab('existing');
+                    setIsAddModalOpen(true);
+                  }}
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 py-2 rounded-xl bg-purple-100 hover:bg-purple-200 text-purple-800 text-sm font-bold transition"
+                >
+                  <Library className="w-4 h-4" />
+                  <span>Add from Library</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setAddModalInitialTab('new');
+                  setIsAddModalOpen(true);
+                }}
+                className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-5 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-pink-500 text-white text-sm font-bold hover:from-purple-700 hover:to-pink-600 shadow-md transition"
+              >
+                <Plus className="w-4 h-4 stroke-[2.5]" />
+                <span>Add New Habit</span>
+              </button>
+            </div>
           </div>
         ) : viewMode === 'table' ? (
           /* FULL-WIDTH TABLE VIEW */
@@ -1117,11 +1336,13 @@ export function HabitsPage() {
         <HabitFormModal
           isOpen={isAddModalOpen}
           mode="add"
+          initialAddTab={addModalInitialTab}
           allHabits={habits}
           sortedHabitSets={sortedHabitSets}
           activeSetId={activeSetId}
           onClose={() => setIsAddModalOpen(false)}
           onSubmit={handleCreateHabitSubmit}
+          onAddExisting={handleAddExistingHabits}
         />
         <HabitFormModal
           isOpen={Boolean(editingHabit)}
@@ -1134,16 +1355,84 @@ export function HabitsPage() {
           onSubmit={handleSaveEditSubmit}
         />
 
-        {/* Delete Confirmation Modal */}
-        <ConfirmDialog
-          isOpen={Boolean(deletingHabitId)}
-          title="Delete Habit?"
-          description="Are you sure you want to delete this habit? This action cannot be undone and all history will be lost."
-          confirmLabel="Delete"
-          tone="danger"
-          onCancel={() => setDeletingHabitId(null)}
-          onConfirm={handleDeleteHabit}
-        />
+        {/* Delete / Remove from Routine Modal */}
+        {deletingHabit && deletingHabitRoutineCount > 1 && activeSet ? (
+          createPortal(
+            <div
+              className="fixed inset-0 bg-slate-950/60 backdrop-blur-[2px] flex items-center justify-center z-[10000] p-4"
+              onClick={(e) => {
+                if (e.target === e.currentTarget && !isDeleteActionBusy) setDeletingHabitId(null);
+              }}
+            >
+              <div className="modal-enter w-full max-w-sm bg-white rounded-2xl shadow-2xl border border-purple-100 overflow-hidden p-5 space-y-4">
+                <div className="flex items-start gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center shrink-0">
+                    <Unlink className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-base font-bold text-slate-900">Remove or Delete Habit?</h3>
+                    <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                      <span className="font-bold text-slate-800">&ldquo;{deletingHabit.title}&rdquo;</span>{' '}
+                      is shared across {deletingHabitRoutineCount} routines.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <button
+                    type="button"
+                    disabled={isDeleteActionBusy}
+                    onClick={handleRemoveHabitFromActiveRoutine}
+                    className="w-full text-left p-3 rounded-xl bg-purple-50 hover:bg-purple-100 border border-purple-200 transition disabled:opacity-50"
+                  >
+                    <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-purple-900">
+                      <Unlink className="w-4 h-4 text-purple-600 shrink-0" />
+                      <span className="truncate">Remove from &ldquo;{activeSet.name}&rdquo;</span>
+                    </div>
+                    <p className="text-[11px] text-purple-700/85 mt-0.5 pl-6">
+                      Keeps history, streaks &amp; other routines intact.
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={isDeleteActionBusy}
+                    onClick={handleDeleteHabit}
+                    className="w-full text-left p-3 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 transition disabled:opacity-50"
+                  >
+                    <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-rose-700">
+                      <Trash2 className="w-4 h-4 text-rose-600 shrink-0" />
+                      <span>Delete Permanently</span>
+                    </div>
+                    <p className="text-[11px] text-rose-600/85 mt-0.5 pl-6">
+                      Erases this habit and all history from every routine.
+                    </p>
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={isDeleteActionBusy}
+                  onClick={() => setDeletingHabitId(null)}
+                  className="w-full min-h-[38px] rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>,
+            document.body
+          )
+        ) : (
+          <ConfirmDialog
+            isOpen={Boolean(deletingHabitId)}
+            title="Delete Habit?"
+            description="Are you sure you want to delete this habit? This action cannot be undone and all history will be lost."
+            confirmLabel="Delete"
+            tone="danger"
+            onCancel={() => setDeletingHabitId(null)}
+            onConfirm={handleDeleteHabit}
+          />
+        )}
 
         {/* Weekly Schedule Modal */}
         <WeeklyScheduleModal
@@ -1158,11 +1447,13 @@ export function HabitsPage() {
           isOpen={isManageSetsModalOpen}
           onClose={() => setIsManageSetsModalOpen(false)}
           habitSets={habitSets}
+          habits={habits}
           activeSetId={activeSetId}
           onSelectActiveSet={handleSelectActiveSet}
           onCreateSet={handleCreateSet}
           onUpdateSet={handleUpdateSet}
           onDeleteSet={handleDeleteSet}
+          onMergeDuplicateGroup={handleMergeDuplicateGroup}
         />
       </div>
     </div>

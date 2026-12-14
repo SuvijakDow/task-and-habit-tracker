@@ -1,4 +1,5 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Activity,
   AlertTriangle,
@@ -8,6 +9,7 @@ import {
   ChevronDown,
   Flame,
   ListChecks,
+  Minimize2,
   RefreshCw,
   Search,
   SlidersHorizontal,
@@ -31,6 +33,7 @@ import { getUserCategories } from '@/services/categoryService';
 import { getUserTaskPresets } from '@/services/taskPresetService';
 import { Category, DailyHabit, getHabitSetIds, HabitSet, Task, TaskPreset } from '@/types';
 import { getHabitColorHex } from '@/utils/colorUtils';
+import { resolveHabitForRoutine } from '@/utils/habitSchedule';
 import {
   computeHabitMetrics,
   HabitComputedMetrics,
@@ -100,6 +103,42 @@ export function AnalyticsPage() {
   const [isMobileFiltersOpen, setIsMobileFiltersOpen] = useState(false);
   const [isCleanupConfirmOpen, setIsCleanupConfirmOpen] = useState(false);
   const [isCleaningOrphans, setIsCleaningOrphans] = useState(false);
+  const [expandedHeatmapIds, setExpandedHeatmapIds] = useState<Set<string>>(() => new Set());
+  const [isDesktopTwoCol, setIsDesktopTwoCol] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(min-width: 1024px)').matches : false
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const handleChange = (e: MediaQueryListEvent) => setIsDesktopTwoCol(e.matches);
+    setIsDesktopTwoCol(mq.matches);
+    mq.addEventListener('change', handleChange);
+    return () => mq.removeEventListener('change', handleChange);
+  }, []);
+
+  const handleToggleFullHeatmap = useCallback((habitId: string) => {
+    let willExpand = false;
+    setExpandedHeatmapIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(habitId)) {
+        next.delete(habitId);
+      } else {
+        next.add(habitId);
+        willExpand = true;
+      }
+      return next;
+    });
+
+    if (willExpand) {
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => {
+          const el = document.querySelector(`[data-habit-card-id="${habitId}"]`);
+          el?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        });
+      });
+    }
+  }, []);
 
   const loadAnalytics = useCallback(
     async (showLoadingSpinner = true) => {
@@ -208,13 +247,14 @@ export function AnalyticsPage() {
       prev.map((h) =>
         h.id === targetId
           ? {
-              ...h,
-              completedDates: [],
-              notScheduledDates: [],
-              dailyProgress: {},
-              trackingStartDate: now,
-              updatedAt: now,
-            }
+            ...h,
+            completedDates: [],
+            notScheduledDates: [],
+            dailyProgress: {},
+            dailyTargets: {},
+            trackingStartDate: now,
+            updatedAt: now,
+          }
           : h
       )
     );
@@ -243,6 +283,15 @@ export function AnalyticsPage() {
     progressValue?: number
   ) => {
     const previousHabits = habits;
+    const rawTargetHabit = habits.find((h) => h.id === habitId);
+    const activeHabitSet = habitSets.find((s) => s.isActive);
+    const resolveSetId =
+      selectedSetId && selectedSetId !== 'all' ? selectedSetId : activeHabitSet?.id;
+    const resolvedTargetHabit = rawTargetHabit
+      ? resolveHabitForRoutine(rawTargetHabit, resolveSetId)
+      : undefined;
+    const effectiveTargetValue =
+      rawTargetHabit?.dailyTargets?.[dateString] ?? resolvedTargetHabit?.targetValue;
 
     setHabits((prev) =>
       prev.map((h) => {
@@ -250,29 +299,36 @@ export function AnalyticsPage() {
         let completedDates = [...(h.completedDates || [])];
         let notScheduledDates = [...(h.notScheduledDates || [])];
         const dailyProgress = { ...(h.dailyProgress || {}) };
-        const targetValue = h.targetValue;
+        const dailyTargets = { ...(h.dailyTargets || {}) };
+        const targetValue = effectiveTargetValue;
 
         if (newStatus === 'completed') {
           if (!completedDates.includes(dateString)) completedDates.push(dateString);
           notScheduledDates = notScheduledDates.filter((d) => d !== dateString);
           if (targetValue && targetValue > 0) {
             dailyProgress[dateString] = progressValue !== undefined ? progressValue : targetValue;
+            dailyTargets[dateString] = targetValue;
           }
         } else if (newStatus === 'not_scheduled') {
           completedDates = completedDates.filter((d) => d !== dateString);
           if (!notScheduledDates.includes(dateString)) notScheduledDates.push(dateString);
           delete dailyProgress[dateString];
+          delete dailyTargets[dateString];
         } else if (newStatus === 'missed') {
           completedDates = completedDates.filter((d) => d !== dateString);
           notScheduledDates = notScheduledDates.filter((d) => d !== dateString);
           delete dailyProgress[dateString];
+          delete dailyTargets[dateString];
         } else if (newStatus === 'partial') {
           completedDates = completedDates.filter((d) => d !== dateString);
           notScheduledDates = notScheduledDates.filter((d) => d !== dateString);
           const val = progressValue ?? 1;
           dailyProgress[dateString] = val;
-          if (targetValue && val >= targetValue) {
-            completedDates.push(dateString);
+          if (targetValue && targetValue > 0) {
+            dailyTargets[dateString] = targetValue;
+            if (val >= targetValue) {
+              completedDates.push(dateString);
+            }
           }
         }
 
@@ -281,6 +337,7 @@ export function AnalyticsPage() {
           completedDates,
           notScheduledDates,
           dailyProgress,
+          dailyTargets,
           updatedAt: new Date(),
         };
       })
@@ -293,7 +350,13 @@ export function AnalyticsPage() {
     }
 
     try {
-      await updateHabitDateStatus(habitId, dateString, newStatus, progressValue);
+      await updateHabitDateStatus(
+        habitId,
+        dateString,
+        newStatus,
+        progressValue,
+        effectiveTargetValue
+      );
       refreshHabits();
       showToast('Habit history status updated', 'success');
     } catch (err) {
@@ -359,15 +422,25 @@ export function AnalyticsPage() {
   };
 
   const filteredHabits = useMemo(() => {
-    if (selectedSetId === 'all' || !selectedSetId) return activeHabits;
+    const activeHabitSetId = habitSets.find((s) => s.isActive)?.id;
+    if (selectedSetId === 'all' || !selectedSetId) {
+      return activeHabits.map((h) => {
+        const setIds = getHabitSetIds(h);
+        const preferredSetId =
+          activeHabitSetId && setIds.includes(activeHabitSetId) ? activeHabitSetId : setIds[0];
+        return resolveHabitForRoutine(h, preferredSetId);
+      });
+    }
     const defaultSetId = habitSets[0]?.id;
-    return activeHabits.filter((h) => {
-      const setIds = getHabitSetIds(h);
-      if (setIds.length > 0) {
-        return setIds.includes(selectedSetId);
-      }
-      return selectedSetId === defaultSetId;
-    });
+    return activeHabits
+      .filter((h) => {
+        const setIds = getHabitSetIds(h);
+        if (setIds.length > 0) {
+          return setIds.includes(selectedSetId);
+        }
+        return selectedSetId === defaultSetId;
+      })
+      .map((h) => resolveHabitForRoutine(h, selectedSetId));
   }, [activeHabits, selectedSetId, habitSets]);
 
   // Precompute all habit metrics once per filteredHabits change
@@ -519,6 +592,16 @@ export function AnalyticsPage() {
     [habitSetById, habitSets]
   );
 
+  const visibleExpandedHeatmapCount = useMemo(
+    () => habitsToDisplay.filter((h) => expandedHeatmapIds.has(h.id)).length,
+    [habitsToDisplay, expandedHeatmapIds]
+  );
+
+  const handleCollapseAllHeatmaps = useCallback(() => {
+    setExpandedHeatmapIds(new Set());
+    playActionSound();
+  }, []);
+
   const isAllRoutinesSelected = selectedSetId === 'all';
 
   if (!user) {
@@ -621,11 +704,10 @@ export function AnalyticsPage() {
                 data-sound="switch"
                 aria-selected={activeMode === 'habits'}
                 onClick={() => setActiveMode('habits')}
-                className={`flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all ${
-                  activeMode === 'habits'
-                    ? 'bg-gradient-to-r from-purple-500 via-fuchsia-500 to-pink-500 text-white shadow-md shadow-pink-500/30'
-                    : 'text-purple-200 hover:text-white hover:bg-white/10'
-                }`}
+                className={`flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all ${activeMode === 'habits'
+                  ? 'bg-gradient-to-r from-purple-500 via-fuchsia-500 to-pink-500 text-white shadow-md shadow-pink-500/30'
+                  : 'text-purple-200 hover:text-white hover:bg-white/10'
+                  }`}
               >
                 <Activity className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 <span>Habits</span>
@@ -640,11 +722,10 @@ export function AnalyticsPage() {
                 data-sound="switch"
                 aria-selected={activeMode === 'tasks'}
                 onClick={() => setActiveMode('tasks')}
-                className={`flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all ${
-                  activeMode === 'tasks'
-                    ? 'bg-gradient-to-r from-purple-500 via-fuchsia-500 to-pink-500 text-white shadow-md shadow-pink-500/30'
-                    : 'text-purple-200 hover:text-white hover:bg-white/10'
-                }`}
+                className={`flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all ${activeMode === 'tasks'
+                  ? 'bg-gradient-to-r from-purple-500 via-fuchsia-500 to-pink-500 text-white shadow-md shadow-pink-500/30'
+                  : 'text-purple-200 hover:text-white hover:bg-white/10'
+                  }`}
               >
                 <ListChecks className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 <span>Tasks</span>
@@ -733,9 +814,8 @@ export function AnalyticsPage() {
                   Overdue
                 </div>
                 <div
-                  className={`hero-banner-stats-val text-sm sm:text-lg font-black inline-flex items-center justify-center gap-1 ${
-                    taskBannerSummary.overdueCount > 0 ? 'text-rose-300' : 'text-amber-300'
-                  }`}
+                  className={`hero-banner-stats-val text-sm sm:text-lg font-black inline-flex items-center justify-center gap-1 ${taskBannerSummary.overdueCount > 0 ? 'text-rose-300' : 'text-amber-300'
+                    }`}
                 >
                   {taskBannerSummary.overdueCount > 0 && (
                     <AlertTriangle className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-rose-300 shrink-0 hidden sm:inline" />
@@ -798,16 +878,6 @@ export function AnalyticsPage() {
               </div>
             )}
 
-            {/* Executive Overview Bento Grid */}
-            <HabitsOverviewBento
-              habits={filteredHabits}
-              allHabits={activeHabits}
-              habitSets={habitSets}
-              showRoutineLabel={isAllRoutinesSelected}
-              metricsMap={metricsMap}
-              onSelectHabit={handleSpotlightSelectHabit}
-            />
-
             {/* Streamlined Glass Toolbar (Desktop: 1 single row | Mobile: 2 slim rows + Filter drawer) */}
             <div className="glass-card p-2 sm:p-2.5 mb-4 sm:mb-5 rounded-2xl border border-purple-200/70 bg-white/95 flex flex-col gap-2 relative z-20">
               <div className="flex flex-col lg:flex-row lg:items-center gap-2">
@@ -833,11 +903,10 @@ export function AnalyticsPage() {
                     data-sound="switch"
                     onClick={() => setIsMobileFiltersOpen((prev) => !prev)}
                     aria-expanded={isMobileFiltersOpen}
-                    className={`lg:hidden h-9 px-2.5 sm:px-3 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-colors shrink-0 ${
-                      isMobileFiltersOpen || activeMobileFilterCount > 0
-                        ? 'bg-purple-600 text-white shadow-2xs'
-                        : 'bg-purple-50/80 text-purple-700 hover:bg-purple-100'
-                    }`}
+                    className={`lg:hidden h-9 px-2.5 sm:px-3 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-colors shrink-0 ${isMobileFiltersOpen || activeMobileFilterCount > 0
+                      ? 'bg-purple-600 text-white shadow-2xs'
+                      : 'bg-purple-50/80 text-purple-700 hover:bg-purple-100'
+                      }`}
                   >
                     <SlidersHorizontal className="w-3.5 h-3.5" />
                     <span>Filter</span>
@@ -855,20 +924,18 @@ export function AnalyticsPage() {
                       data-sound="switch"
                       aria-expanded={isSortOpen}
                       onClick={() => setIsSortOpen((prev) => !prev)}
-                      className={`flex h-9 w-full items-center justify-between rounded-xl px-3 text-xs sm:text-sm font-semibold transition-colors focus:outline-none ${
-                        sortBy !== 'schedule'
-                          ? 'bg-purple-100/90 text-purple-900'
-                          : 'bg-purple-50/80 hover:bg-purple-100/80 text-slate-700'
-                      }`}
+                      className={`flex h-9 w-full items-center justify-between rounded-xl px-3 text-xs sm:text-sm font-semibold transition-colors focus:outline-none ${sortBy !== 'schedule'
+                        ? 'bg-purple-100/90 text-purple-900'
+                        : 'bg-purple-50/80 hover:bg-purple-100/80 text-slate-700'
+                        }`}
                     >
                       <div className="flex items-center gap-1.5 truncate">
                         <ArrowUpDown className="h-3.5 w-3.5 text-purple-600 shrink-0" />
                         <span className="truncate font-bold">{currentSortLabel}</span>
                       </div>
                       <ChevronDown
-                        className={`ml-1.5 h-3.5 w-3.5 text-purple-500 shrink-0 transition-transform duration-200 ${
-                          isSortOpen ? 'rotate-180' : ''
-                        }`}
+                        className={`ml-1.5 h-3.5 w-3.5 text-purple-500 shrink-0 transition-transform duration-200 ${isSortOpen ? 'rotate-180' : ''
+                          }`}
                       />
                     </button>
 
@@ -886,11 +953,10 @@ export function AnalyticsPage() {
                               setSortBy(opt.value);
                               setIsSortOpen(false);
                             }}
-                            className={`w-full text-left px-3 py-2 text-xs font-semibold transition flex items-center justify-between hover:bg-purple-50 ${
-                              sortBy === opt.value
-                                ? 'bg-purple-50 text-purple-900 font-bold'
-                                : 'text-slate-700'
-                            }`}
+                            className={`w-full text-left px-3 py-2 text-xs font-semibold transition flex items-center justify-between hover:bg-purple-50 ${sortBy === opt.value
+                              ? 'bg-purple-50 text-purple-900 font-bold'
+                              : 'text-slate-700'
+                              }`}
                           >
                             <span>{opt.label}</span>
                             {sortBy === opt.value && (
@@ -912,11 +978,10 @@ export function AnalyticsPage() {
                       setTierFilter('all');
                       setSelectedHabitId(null);
                     }}
-                    className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap ${
-                      tierFilter === 'all' && !selectedHabitId
-                        ? 'bg-purple-600 text-white shadow-2xs'
-                        : 'text-slate-600 hover:bg-purple-50 hover:text-purple-900'
-                    }`}
+                    className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap ${tierFilter === 'all' && !selectedHabitId
+                      ? 'bg-purple-600 text-white shadow-2xs'
+                      : 'text-slate-600 hover:bg-purple-50 hover:text-purple-900'
+                      }`}
                   >
                     All ({filteredHabits.length})
                   </button>
@@ -928,11 +993,10 @@ export function AnalyticsPage() {
                       setSelectedHabitId(null);
                       setSearchQuery('');
                     }}
-                    className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap inline-flex items-center gap-1 ${
-                      tierFilter === 'master' && !selectedHabitId
-                        ? 'bg-gradient-to-r from-amber-500 to-pink-500 text-white shadow-2xs'
-                        : 'text-slate-600 hover:bg-amber-50 hover:text-amber-800'
-                    }`}
+                    className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap inline-flex items-center gap-1 ${tierFilter === 'master' && !selectedHabitId
+                      ? 'bg-gradient-to-r from-amber-500 to-pink-500 text-white shadow-2xs'
+                      : 'text-slate-600 hover:bg-amber-50 hover:text-amber-800'
+                      }`}
                   >
                     <Award className="w-3.5 h-3.5" />
                     <span>80%+</span>
@@ -945,11 +1009,10 @@ export function AnalyticsPage() {
                       setSelectedHabitId(null);
                       setSearchQuery('');
                     }}
-                    className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap inline-flex items-center gap-1 ${
-                      tierFilter === 'focus' && !selectedHabitId
-                        ? 'bg-rose-500 text-white shadow-2xs'
-                        : 'text-slate-600 hover:bg-rose-50 hover:text-rose-700'
-                    }`}
+                    className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap inline-flex items-center gap-1 ${tierFilter === 'focus' && !selectedHabitId
+                      ? 'bg-rose-500 text-white shadow-2xs'
+                      : 'text-slate-600 hover:bg-rose-50 hover:text-rose-700'
+                      }`}
                   >
                     <Sparkles className="w-3.5 h-3.5" />
                     <span>&lt;50%</span>
@@ -968,11 +1031,10 @@ export function AnalyticsPage() {
                       setSelectedHabitId(null);
                       setIsHabitPickerOpen(true);
                     }}
-                    className={`w-full h-9 pr-14 rounded-xl text-xs sm:text-sm placeholder:text-slate-400 focus:outline-none transition-all border ${
-                      selectedHabitId
-                        ? 'bg-purple-50/70 border-purple-300 text-purple-900 font-bold'
-                        : 'bg-slate-100/80 hover:bg-slate-100 focus:bg-white border-transparent focus:border-purple-300 text-slate-800'
-                    }`}
+                    className={`w-full h-9 pr-14 rounded-xl text-xs sm:text-sm placeholder:text-slate-400 focus:outline-none transition-all border ${selectedHabitId
+                      ? 'bg-purple-50/70 border-purple-300 text-purple-900 font-bold'
+                      : 'bg-slate-100/80 hover:bg-slate-100 focus:bg-white border-transparent focus:border-purple-300 text-slate-800'
+                      }`}
                     style={{ paddingLeft: '2.1rem' }}
                   />
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-purple-500 pointer-events-none" />
@@ -1003,9 +1065,8 @@ export function AnalyticsPage() {
                       aria-expanded={isHabitPickerOpen}
                     >
                       <ChevronDown
-                        className={`w-3.5 h-3.5 transition-transform duration-200 ${
-                          isHabitPickerOpen ? 'rotate-180' : ''
-                        }`}
+                        className={`w-3.5 h-3.5 transition-transform duration-200 ${isHabitPickerOpen ? 'rotate-180' : ''
+                          }`}
                       />
                     </button>
                   </div>
@@ -1025,11 +1086,10 @@ export function AnalyticsPage() {
                           setSearchQuery('');
                           setIsHabitPickerOpen(false);
                         }}
-                        className={`w-full text-left px-3 py-2 text-xs font-semibold transition flex items-center justify-between hover:bg-purple-50 ${
-                          !selectedHabitId && !searchQuery
-                            ? 'bg-purple-50 text-purple-900 font-bold'
-                            : 'text-slate-700'
-                        }`}
+                        className={`w-full text-left px-3 py-2 text-xs font-semibold transition flex items-center justify-between hover:bg-purple-50 ${!selectedHabitId && !searchQuery
+                          ? 'bg-purple-50 text-purple-900 font-bold'
+                          : 'text-slate-700'
+                          }`}
                       >
                         <span>Show All Habits</span>
                         {!selectedHabitId && !searchQuery && (
@@ -1053,11 +1113,10 @@ export function AnalyticsPage() {
                                 setTierFilter('all');
                                 setIsHabitPickerOpen(false);
                               }}
-                              className={`w-full text-left px-3 py-2 text-xs transition flex items-center justify-between gap-2 hover:bg-purple-50 ${
-                                isPicked
-                                  ? 'bg-purple-50 text-purple-900 font-bold'
-                                  : 'text-slate-700 font-medium'
-                              }`}
+                              className={`w-full text-left px-3 py-2 text-xs transition flex items-center justify-between gap-2 hover:bg-purple-50 ${isPicked
+                                ? 'bg-purple-50 text-purple-900 font-bold'
+                                : 'text-slate-700 font-medium'
+                                }`}
                             >
                               <div className="flex items-center gap-2 min-w-0">
                                 <span
@@ -1111,9 +1170,8 @@ export function AnalyticsPage() {
                         <span className="truncate">{currentSortLabel}</span>
                       </div>
                       <ChevronDown
-                        className={`ml-1.5 h-3.5 w-3.5 text-purple-500 shrink-0 transition-transform ${
-                          isSortOpen ? 'rotate-180' : ''
-                        }`}
+                        className={`ml-1.5 h-3.5 w-3.5 text-purple-500 shrink-0 transition-transform ${isSortOpen ? 'rotate-180' : ''
+                          }`}
                       />
                     </button>
                     {isSortOpen && (
@@ -1127,11 +1185,10 @@ export function AnalyticsPage() {
                               setSortBy(opt.value);
                               setIsSortOpen(false);
                             }}
-                            className={`w-full text-left px-3 py-2 text-xs font-semibold flex items-center justify-between hover:bg-purple-50 ${
-                              sortBy === opt.value
-                                ? 'bg-purple-50 text-purple-900 font-bold'
-                                : 'text-slate-700'
-                            }`}
+                            className={`w-full text-left px-3 py-2 text-xs font-semibold flex items-center justify-between hover:bg-purple-50 ${sortBy === opt.value
+                              ? 'bg-purple-50 text-purple-900 font-bold'
+                              : 'text-slate-700'
+                              }`}
                           >
                             <span>{opt.label}</span>
                             {sortBy === opt.value && (
@@ -1151,11 +1208,10 @@ export function AnalyticsPage() {
                         setTierFilter('all');
                         setSelectedHabitId(null);
                       }}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-bold transition whitespace-nowrap ${
-                        tierFilter === 'all' && !selectedHabitId
-                          ? 'bg-purple-600 text-white shadow-2xs'
-                          : 'text-slate-600 hover:bg-purple-50'
-                      }`}
+                      className={`px-2.5 py-1 rounded-lg text-xs font-bold transition whitespace-nowrap ${tierFilter === 'all' && !selectedHabitId
+                        ? 'bg-purple-600 text-white shadow-2xs'
+                        : 'text-slate-600 hover:bg-purple-50'
+                        }`}
                     >
                       All ({filteredHabits.length})
                     </button>
@@ -1167,11 +1223,10 @@ export function AnalyticsPage() {
                         setSelectedHabitId(null);
                         setSearchQuery('');
                       }}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-bold transition whitespace-nowrap inline-flex items-center gap-1 ${
-                        tierFilter === 'master' && !selectedHabitId
-                          ? 'bg-gradient-to-r from-amber-500 to-pink-500 text-white shadow-2xs'
-                          : 'text-slate-600 hover:bg-amber-50'
-                      }`}
+                      className={`px-2.5 py-1 rounded-lg text-xs font-bold transition whitespace-nowrap inline-flex items-center gap-1 ${tierFilter === 'master' && !selectedHabitId
+                        ? 'bg-gradient-to-r from-amber-500 to-pink-500 text-white shadow-2xs'
+                        : 'text-slate-600 hover:bg-amber-50'
+                        }`}
                     >
                       <Award className="w-3.5 h-3.5" />
                       <span>Master 80%+</span>
@@ -1184,11 +1239,10 @@ export function AnalyticsPage() {
                         setSelectedHabitId(null);
                         setSearchQuery('');
                       }}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-bold transition whitespace-nowrap inline-flex items-center gap-1 ${
-                        tierFilter === 'focus' && !selectedHabitId
-                          ? 'bg-rose-500 text-white shadow-2xs'
-                          : 'text-slate-600 hover:bg-rose-50'
-                      }`}
+                      className={`px-2.5 py-1 rounded-lg text-xs font-bold transition whitespace-nowrap inline-flex items-center gap-1 ${tierFilter === 'focus' && !selectedHabitId
+                        ? 'bg-rose-500 text-white shadow-2xs'
+                        : 'text-slate-600 hover:bg-rose-50'
+                        }`}
                     >
                       <Sparkles className="w-3.5 h-3.5" />
                       <span>Needs Focus &lt;50%</span>
@@ -1198,26 +1252,120 @@ export function AnalyticsPage() {
               )}
             </div>
 
-            {/* 2-Column Responsive Bento Grid of Habit Cards */}
+            {/* Executive Overview Bento Grid */}
+            <HabitsOverviewBento
+              habits={filteredHabits}
+              allHabits={activeHabits}
+              habitSets={habitSets}
+              showRoutineLabel={isAllRoutinesSelected}
+              metricsMap={metricsMap}
+              onSelectHabit={handleSpotlightSelectHabit}
+            />
+
+            {/* Independent 2-Column Masonry Stack on Desktop with Zero-Hole Full-Width Heatmap Expansion */}
             {habitsToDisplay.length > 0 ? (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 sm:gap-4 list-stagger">
-                {habitsToDisplay.map((habit) => (
-                  <HabitAnalyticsCard
-                    key={habit.id}
-                    habit={habit}
-                    habits={activeHabits}
-                    habitSets={habitSets}
-                    metrics={metricsMap.get(habit.id)}
-                    showRoutineBadge={isAllRoutinesSelected}
-                    forceFullSpan={habitsToDisplay.length === 1}
-                    onRequestReset={setResetTargetHabit}
-                    isResetting={isResetting}
-                    onEditHistoryDate={(h, dateStr) =>
-                      setEditingHistory({ habit: h, dateString: dateStr })
+              isDesktopTwoCol && habitsToDisplay.length > 1 ? (
+                (() => {
+                  type CardSection =
+                    | { type: 'full'; habit: DailyHabit }
+                    | { type: 'masonry'; items: DailyHabit[]; key: string };
+
+                  const sections: CardSection[] = [];
+                  let pending: DailyHabit[] = [];
+
+                  for (const habit of habitsToDisplay) {
+                    if (expandedHeatmapIds.has(habit.id)) {
+                      let carriedOrphan: DailyHabit | null = null;
+                      if (pending.length % 2 === 1) {
+                        carriedOrphan = pending.pop() || null;
+                      }
+                      if (pending.length > 0) {
+                        sections.push({
+                          type: 'masonry',
+                          items: pending,
+                          key: `masonry-${pending[0].id}`,
+                        });
+                      }
+                      sections.push({ type: 'full', habit });
+                      pending = carriedOrphan ? [carriedOrphan] : [];
+                    } else {
+                      pending.push(habit);
                     }
-                  />
-                ))}
-              </div>
+                  }
+
+                  if (pending.length > 0) {
+                    sections.push({
+                      type: 'masonry',
+                      items: pending,
+                      key: `masonry-${pending[0].id}`,
+                    });
+                  }
+
+                  const renderCard = (habit: DailyHabit) => (
+                    <HabitAnalyticsCard
+                      key={habit.id}
+                      habit={habit}
+                      habits={activeHabits}
+                      habitSets={habitSets}
+                      metrics={metricsMap.get(habit.id)}
+                      showRoutineBadge={isAllRoutinesSelected}
+                      isFullHeatmapOpen={expandedHeatmapIds.has(habit.id)}
+                      onToggleFullHeatmap={handleToggleFullHeatmap}
+                      onRequestReset={setResetTargetHabit}
+                      isResetting={isResetting}
+                      onEditHistoryDate={(h, dateStr) =>
+                        setEditingHistory({ habit: h, dateString: dateStr })
+                      }
+                    />
+                  );
+
+                  return (
+                    <div className="flex flex-col gap-4">
+                      {sections.map((section) =>
+                        section.type === 'full' ? (
+                          <div key={`full-${section.habit.id}`} className="w-full">
+                            {renderCard(section.habit)}
+                          </div>
+                        ) : (
+                          <div key={section.key} className="grid grid-cols-2 gap-4 items-start">
+                            <div className="flex flex-col gap-4 min-w-0">
+                              {section.items
+                                .filter((_, idx) => idx % 2 === 0)
+                                .map((habit) => renderCard(habit))}
+                            </div>
+                            <div className="flex flex-col gap-4 min-w-0">
+                              {section.items
+                                .filter((_, idx) => idx % 2 === 1)
+                                .map((habit) => renderCard(habit))}
+                            </div>
+                          </div>
+                        )
+                      )}
+                    </div>
+                  );
+                })()
+              ) : (
+                <div className="flex flex-col gap-3.5 sm:gap-4 list-stagger">
+                  {habitsToDisplay.map((habit) => (
+                    <HabitAnalyticsCard
+                      key={habit.id}
+                      habit={habit}
+                      habits={activeHabits}
+                      habitSets={habitSets}
+                      metrics={metricsMap.get(habit.id)}
+                      showRoutineBadge={isAllRoutinesSelected}
+                      forceFullSpan={habitsToDisplay.length === 1}
+                      isFullHeatmapOpen={expandedHeatmapIds.has(habit.id)}
+                      onToggleFullHeatmap={handleToggleFullHeatmap}
+                      onRequestReset={setResetTargetHabit}
+                      isResetting={isResetting}
+                      onEditHistoryDate={(h, dateStr) =>
+                        setEditingHistory({ habit: h, dateString: dateStr })
+                      }
+                    />
+                  ))}
+                </div>
+              )
             ) : (
               <div className="glass-card p-8 text-center text-gray-500 rounded-2xl border border-purple-100 bg-white/95">
                 <Search className="w-8 h-8 text-purple-300 mx-auto mb-2" />
@@ -1249,6 +1397,26 @@ export function AnalyticsPage() {
           onSelectPreset={setSelectedTaskPresetId}
         />
       )}
+
+      {/* Contextual Floating Collapse All Heatmaps Pill (Portaled to body so fixed stays truly pinned to viewport) */}
+      {activeMode === 'habits' &&
+        visibleExpandedHeatmapCount >= 2 &&
+        createPortal(
+          <button
+            type="button"
+            data-sound="switch"
+            onClick={handleCollapseAllHeatmaps}
+            className="fixed right-4 bottom-24 lg:bottom-6 lg:right-6 z-[9980] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#1e0b45]/95 hover:bg-purple-800 text-white text-xs font-bold shadow-[0_10px_28px_rgba(30,11,69,0.45)] border border-purple-400/35 backdrop-blur-md transition-all hover:-translate-y-0.5 active:scale-95"
+            title="Collapse all expanded heatmaps"
+          >
+            <Minimize2 className="w-3.5 h-3.5 text-pink-300 shrink-0" />
+            <span>Collapse Heatmaps</span>
+            <span className="px-1.5 py-0.5 rounded-full bg-white/15 text-[10.5px] font-black leading-none">
+              {visibleExpandedHeatmapCount}
+            </span>
+          </button>,
+          document.body
+        )}
 
       <EditHabitHistoryModal
         isOpen={editingHistory !== null}

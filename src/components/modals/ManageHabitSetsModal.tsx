@@ -1,44 +1,100 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Plus, Layers, Trash2, Edit2 } from 'lucide-react';
-import { HabitSet } from '@/types';
+import { X, Plus, Layers, Trash2, Edit2, GitMerge, ArrowLeft, CheckCircle2, Copy } from 'lucide-react';
+import { DailyHabit, HabitSet, getHabitSetIds } from '@/types';
 import { PASTEL_HABIT_COLORS } from '@/services/habitService';
+import { getHabitConfigForRoutine } from '@/utils/habitSchedule';
 
 interface ManageHabitSetsModalProps {
   isOpen: boolean;
   onClose: () => void;
   habitSets: HabitSet[];
+  habits?: DailyHabit[];
   activeSetId: string;
   onSelectActiveSet: (setId: string) => Promise<void>;
-  onCreateSet: (name: string, color?: string) => Promise<void>;
+  onCreateSet: (name: string, color?: string, copyFromSetId?: string) => Promise<void>;
   onUpdateSet: (setId: string, updates: Partial<Pick<HabitSet, 'name' | 'color'>>) => Promise<void>;
   onDeleteSet: (setId: string) => Promise<void>;
+  onMergeDuplicateGroup?: (primary: DailyHabit, duplicates: DailyHabit[]) => Promise<void>;
 }
 
 export const ManageHabitSetsModal: React.FC<ManageHabitSetsModalProps> = React.memo(({
   isOpen,
   onClose,
   habitSets,
+  habits = [],
   activeSetId,
   onSelectActiveSet,
   onCreateSet,
   onUpdateSet,
   onDeleteSet,
+  onMergeDuplicateGroup,
 }) => {
   const [newSetName, setNewSetName] = useState('');
   const [newSetColor, setNewSetColor] = useState<string>(PASTEL_HABIT_COLORS[7]); // Purple default
+  const [copyFromSetId, setCopyFromSetId] = useState<string>('');
   const [isCreating, setIsCreating] = useState(false);
+  const [isMergeView, setIsMergeView] = useState(false);
+  const [mergingKey, setMergingKey] = useState<string | null>(null);
   const [editingSetId, setEditingSetId] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
   const [editColor, setEditColor] = useState('');
   const [deletingSet, setDeletingSet] = useState<HabitSet | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const sortedHabitSets = React.useMemo(() => {
+  const sortedHabitSets = useMemo(() => {
     return [...habitSets].sort((a, b) =>
       a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })
     );
   }, [habitSets]);
+
+  const setMap = useMemo(() => {
+    const map = new Map<string, HabitSet>();
+    habitSets.forEach((s) => map.set(s.id, s));
+    return map;
+  }, [habitSets]);
+
+  const habitCountBySet = useMemo(() => {
+    const counts = new Map<string, number>();
+    habits.forEach((h) => {
+      getHabitSetIds(h).forEach((sId) => {
+        counts.set(sId, (counts.get(sId) || 0) + 1);
+      });
+    });
+    return counts;
+  }, [habits]);
+
+  // Detect habits sharing the exact same normalized name across the account
+  const duplicateGroups = useMemo(() => {
+    const byName = new Map<string, DailyHabit[]>();
+    habits.forEach((h) => {
+      const key = h.title.trim().toLowerCase();
+      if (!key) return;
+      const list = byName.get(key) || [];
+      list.push(h);
+      byName.set(key, list);
+    });
+
+    return Array.from(byName.entries())
+      .filter(([, list]) => list.length > 1)
+      .map(([key, list]) => {
+        // Prefer the habit in the active set (or the one with most completions) as primary
+        const sorted = [...list].sort((a, b) => {
+          const aInActive = getHabitSetIds(a).includes(activeSetId) ? 1 : 0;
+          const bInActive = getHabitSetIds(b).includes(activeSetId) ? 1 : 0;
+          if (bInActive !== aInActive) return bInActive - aInActive;
+          return (b.completedDates?.length || 0) - (a.completedDates?.length || 0);
+        });
+        return {
+          key,
+          title: sorted[0].title,
+          primary: sorted[0],
+          duplicates: sorted.slice(1),
+          items: sorted,
+        };
+      })
+      .sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true, sensitivity: 'base' }));
+  }, [habits, activeSetId]);
 
   if (!isOpen) return null;
 
@@ -47,13 +103,41 @@ export const ManageHabitSetsModal: React.FC<ManageHabitSetsModalProps> = React.m
     if (!newSetName.trim()) return;
     try {
       setIsSubmitting(true);
-      await onCreateSet(newSetName.trim(), newSetColor);
+      await onCreateSet(newSetName.trim(), newSetColor, copyFromSetId || undefined);
       setNewSetName('');
+      setCopyFromSetId('');
       setIsCreating(false);
     } catch (err) {
       console.error(err);
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleMergeOne = async (group: (typeof duplicateGroups)[number]) => {
+    if (!onMergeDuplicateGroup) return;
+    try {
+      setMergingKey(group.key);
+      await onMergeDuplicateGroup(group.primary, group.duplicates);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setMergingKey(null);
+    }
+  };
+
+  const handleMergeAll = async () => {
+    if (!onMergeDuplicateGroup || duplicateGroups.length === 0) return;
+    try {
+      setMergingKey('__all__');
+      for (const group of duplicateGroups) {
+        await onMergeDuplicateGroup(group.primary, group.duplicates);
+      }
+      setIsMergeView(false);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setMergingKey(null);
     }
   };
 
@@ -74,20 +158,40 @@ export const ManageHabitSetsModal: React.FC<ManageHabitSetsModalProps> = React.m
     <div className="fixed inset-0 bg-slate-950/60 flex items-center justify-center z-[10000] p-3 sm:p-4">
       <div className="modal-enter w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-purple-100 overflow-hidden flex flex-col max-h-[85vh]">
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 bg-gradient-to-r from-purple-50 via-pink-50/50 to-white shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-xl bg-purple-600 text-white flex items-center justify-center shadow-md">
-              <Layers className="w-5 h-5" />
-            </div>
-            <div>
-              <h2 className="text-base sm:text-lg font-bold text-gray-900 truncate">Manage Routines</h2>
-              <p className="text-xs text-gray-500 font-medium truncate">Organize your daily habit routines</p>
+        <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 sm:py-4 border-b border-gray-100 bg-gradient-to-r from-purple-50 via-pink-50/50 to-white shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            {isMergeView ? (
+              <button
+                type="button"
+                onClick={() => setIsMergeView(false)}
+                className="h-9 w-9 rounded-xl bg-purple-100 hover:bg-purple-200 text-purple-700 flex items-center justify-center transition shrink-0"
+                aria-label="Back to routines"
+              >
+                <ArrowLeft className="w-4.5 h-4.5" />
+              </button>
+            ) : (
+              <div className="h-10 w-10 rounded-xl bg-purple-600 text-white flex items-center justify-center shadow-md shrink-0">
+                <Layers className="w-5 h-5" />
+              </div>
+            )}
+            <div className="min-w-0">
+              <h2 className="text-base sm:text-lg font-bold text-gray-900 truncate">
+                {isMergeView ? 'Merge Duplicate Habits' : 'Manage Routines'}
+              </h2>
+              <p className="text-xs text-gray-500 font-medium truncate">
+                {isMergeView
+                  ? 'Combine matching habits while keeping each routine schedule'
+                  : 'Organize your daily habit routines'}
+              </p>
             </div>
           </div>
 
           <button
-            onClick={onClose}
-            className="h-9 w-9 rounded-lg hover:bg-gray-100 text-gray-500 hover:text-gray-700 transition flex items-center justify-center"
+            onClick={() => {
+              setIsMergeView(false);
+              onClose();
+            }}
+            className="h-9 w-9 rounded-lg hover:bg-gray-100 text-gray-500 hover:text-gray-700 transition flex items-center justify-center shrink-0"
             aria-label="Close modal"
           >
             <X className="w-5 h-5" />
@@ -96,9 +200,120 @@ export const ManageHabitSetsModal: React.FC<ManageHabitSetsModalProps> = React.m
 
         {/* Scrollable Content Area */}
         <div className="p-4 sm:p-5 overflow-y-auto flex-1 min-h-0 space-y-3 bg-slate-50/50">
-          <label className="block text-xs font-semibold uppercase tracking-wider text-gray-500 mb-1">
-            Your Routines
-          </label>
+          {isMergeView ? (
+            duplicateGroups.length === 0 ? (
+              <div className="py-10 text-center space-y-2">
+                <CheckCircle2 className="w-10 h-10 text-emerald-500 mx-auto" />
+                <p className="text-sm font-bold text-slate-800">All clean! No duplicate habit names.</p>
+                <button
+                  type="button"
+                  onClick={() => setIsMergeView(false)}
+                  className="mt-2 px-4 py-1.5 rounded-xl bg-purple-100 text-purple-700 text-xs font-bold hover:bg-purple-200 transition"
+                >
+                  Back to Routines
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2 rounded-xl bg-purple-50/90 border border-purple-200/80 px-3.5 py-2.5">
+                  <p className="text-xs font-semibold text-purple-950">
+                    {duplicateGroups.length} duplicate group{duplicateGroups.length > 1 ? 's' : ''} found
+                  </p>
+                  <button
+                    type="button"
+                    disabled={mergingKey !== null}
+                    onClick={handleMergeAll}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold shadow-xs transition disabled:opacity-50 shrink-0"
+                  >
+                    <GitMerge className="w-3.5 h-3.5" />
+                    <span>{mergingKey === '__all__' ? 'Merging...' : 'Merge All'}</span>
+                  </button>
+                </div>
+
+                {duplicateGroups.map((group) => (
+                  <div
+                    key={group.key}
+                    className="p-3.5 bg-white rounded-xl border border-purple-100 shadow-2xs space-y-2.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <h4 className="text-sm font-bold text-slate-900 truncate">{group.title}</h4>
+                        <p className="text-[11px] font-medium text-slate-500">
+                          {group.items.length} separate copies → 1 unified habit
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={mergingKey !== null}
+                        onClick={() => handleMergeOne(group)}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-purple-100 hover:bg-purple-200 text-purple-800 text-xs font-bold transition disabled:opacity-50 shrink-0"
+                      >
+                        <GitMerge className="w-3.5 h-3.5" />
+                        <span>{mergingKey === group.key ? 'Merging...' : 'Merge'}</span>
+                      </button>
+                    </div>
+
+                    <div className="space-y-1.5 pt-1 border-t border-slate-100">
+                      {group.items.map((item) => {
+                        const itemSets = getHabitSetIds(item);
+                        const primarySetId = itemSets[0];
+                        const cfg = getHabitConfigForRoutine(item, primarySetId);
+                        const setNames = itemSets
+                          .map((id) => setMap.get(id)?.name)
+                          .filter((n): n is string => Boolean(n));
+                        return (
+                          <div
+                            key={item.id}
+                            className="flex items-center justify-between gap-2 text-[11px] px-2.5 py-1.5 rounded-lg bg-slate-50 text-slate-700"
+                          >
+                            <span className="font-semibold truncate">
+                              {setNames.length > 0 ? setNames.join(', ') : 'Unassigned'} ·{' '}
+                              {cfg.startTime}–{cfg.endTime}
+                            </span>
+                            <span className="text-purple-700 font-bold shrink-0">
+                              {item.completedDates?.length || 0} done
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )
+          ) : (
+            <>
+              {/* Subtle Duplicate Merge Callout (Only shown when duplicates actually exist) */}
+              {onMergeDuplicateGroup && duplicateGroups.length > 0 && (
+                <div className="flex items-center justify-between gap-2.5 p-3 rounded-xl bg-amber-50/90 border border-amber-200/90">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                      <GitMerge className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-amber-950 truncate">
+                        {duplicateGroups.length} duplicate habit name
+                        {duplicateGroups.length > 1 ? 's' : ''} found
+                      </p>
+                      <p className="text-[11px] text-amber-800/85 truncate">
+                        Merge to unify streaks &amp; heatmaps
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    data-sound="switch"
+                    onClick={() => setIsMergeView(true)}
+                    className="px-2.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition shadow-2xs shrink-0"
+                  >
+                    Merge
+                  </button>
+                </div>
+              )}
+
+              <label className="block text-xs font-semibold uppercase tracking-wider text-gray-500 mb-1">
+                Your Routines
+              </label>
 
           {/* List of Habit Sets */}
           <div className="space-y-2.5">
@@ -223,9 +438,12 @@ export const ManageHabitSetsModal: React.FC<ManageHabitSetsModalProps> = React.m
               );
             })}
           </div>
+            </>
+          )}
         </div>
 
         {/* Sticky Pinned Creation Footer */}
+        {!isMergeView && (
         <div className="p-4 sm:p-5 border-t border-purple-100 bg-purple-50/50 shrink-0">
           {isCreating ? (
             <form onSubmit={handleCreate} className="space-y-3">
@@ -238,7 +456,36 @@ export const ManageHabitSetsModal: React.FC<ManageHabitSetsModalProps> = React.m
                 className="w-full px-3 py-2 text-sm rounded-lg border border-purple-200 focus:border-purple-500 focus:outline-none bg-white"
                 autoFocus
               />
-              <div className="flex items-center gap-1.5">
+              {sortedHabitSets.length > 0 && habits.length > 0 && (
+                <div className="space-y-1">
+                  <label className="flex items-center gap-1.5 text-[11px] font-semibold text-purple-900">
+                    <Copy className="w-3.5 h-3.5 text-purple-600" />
+                    <span>Bring habits from existing routine (Optional)</span>
+                  </label>
+                  <select
+                    value={copyFromSetId}
+                    onChange={(e) => setCopyFromSetId(e.target.value)}
+                    className="w-full px-3 py-2 text-xs font-semibold rounded-lg border border-purple-200 bg-white text-slate-700 focus:border-purple-500 focus:outline-none"
+                  >
+                    <option value="">Start empty (add habits later)</option>
+                    {sortedHabitSets.map((s) => {
+                      const count = habitCountBySet.get(s.id) || 0;
+                      if (count === 0) return null;
+                      return (
+                        <option key={s.id} value={s.id}>
+                          {s.name} ({count} habit{count > 1 ? 's' : ''})
+                        </option>
+                      );
+                    })}
+                  </select>
+                  {copyFromSetId && (
+                    <p className="text-[10.5px] text-purple-700 font-medium">
+                      Links existing habits with independent schedules — keeps streaks continuous.
+                    </p>
+                  )}
+                </div>
+              )}
+              <div className="flex items-center gap-1.5 flex-wrap">
                 <span className="text-xs text-gray-500 font-medium mr-1">Color:</span>
                 {PASTEL_HABIT_COLORS.map((c) => (
                   <button
@@ -255,7 +502,10 @@ export const ManageHabitSetsModal: React.FC<ManageHabitSetsModalProps> = React.m
               <div className="flex items-center justify-end gap-2 pt-1">
                 <button
                   type="button"
-                  onClick={() => setIsCreating(false)}
+                  onClick={() => {
+                    setIsCreating(false);
+                    setCopyFromSetId('');
+                  }}
                   className="px-3 py-1.5 text-xs rounded-lg text-gray-600 hover:bg-gray-200/60"
                 >
                   Cancel
@@ -281,6 +531,7 @@ export const ManageHabitSetsModal: React.FC<ManageHabitSetsModalProps> = React.m
             </button>
           )}
         </div>
+        )}
       </div>
 
       {/* Delete Confirmation Modal */}

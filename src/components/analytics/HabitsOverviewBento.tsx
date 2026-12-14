@@ -111,7 +111,8 @@ export const HabitsOverviewBento: React.FC<HabitsOverviewBentoProps> = React.mem
           : ids
               .map((id) => habitSets.find((s) => s.id === id)?.name)
               .filter((name): name is string => Boolean(name));
-      return names.length > 0 ? names.join(', ') : null;
+      if (names.length === 0) return null;
+      return names.length > 1 ? `${names[0]} +${names.length - 1}` : names[0];
     };
 
     const activeTrendPoint = hoveredTrendIdx !== null ? trend14[hoveredTrendIdx] : null;
@@ -123,15 +124,15 @@ export const HabitsOverviewBento: React.FC<HabitsOverviewBentoProps> = React.mem
     return (
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-4 mb-5">
         {/* 1. 14-Day Momentum Trend */}
-        <div className="lg:col-span-5 glass-card p-4 sm:p-5 rounded-2xl border border-purple-200/75 bg-white/95 flex flex-col justify-between">
+        <div className="lg:col-span-4 glass-card p-4 sm:p-5 rounded-2xl border border-purple-200/75 bg-white/95 flex flex-col justify-between">
           <div className="flex items-start justify-between gap-2 mb-3">
             <div className="min-w-0">
               <h2 className="text-sm sm:text-base font-extrabold text-slate-900 flex items-center gap-1.5">
                 <Activity className="w-4 h-4 text-purple-600 shrink-0" />
                 <span>14-Day Momentum</span>
               </h2>
-              <p className="text-[11px] text-slate-500 font-medium mt-0.5">
-                Daily completion rate across this routine
+              <p className="text-[11px] text-slate-500 font-medium mt-0.5 truncate">
+                Daily completion rate
               </p>
             </div>
 
@@ -227,8 +228,8 @@ export const HabitsOverviewBento: React.FC<HabitsOverviewBentoProps> = React.mem
                 <CalendarDays className="w-4 h-4 text-fuchsia-600 shrink-0" />
                 <span>Weekday Rhythm</span>
               </h2>
-              <p className="text-[11px] text-slate-500 font-medium mt-0.5">
-                Consistency by day of week (last 90d)
+              <p className="text-[11px] text-slate-500 font-medium mt-0.5 truncate">
+                By day of week (last 90d)
               </p>
             </div>
             {bestWeekday && (
@@ -306,7 +307,7 @@ export const HabitsOverviewBento: React.FC<HabitsOverviewBentoProps> = React.mem
         </div>
 
         {/* 3. Today's Pace & Habit Spotlight */}
-        <div className="lg:col-span-3 glass-card p-4 sm:p-5 rounded-2xl border border-purple-200/75 bg-white/95 flex flex-col justify-between gap-3">
+        <div className="lg:col-span-4 glass-card p-4 sm:p-5 rounded-2xl border border-purple-200/75 bg-white/95 flex flex-col justify-between gap-3">
           {/* Today's Pace */}
           <div>
             <div className="flex items-center justify-between gap-2 mb-1.5">
@@ -348,16 +349,16 @@ export const HabitsOverviewBento: React.FC<HabitsOverviewBentoProps> = React.mem
                   <div className="w-7 h-7 rounded-lg bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
                     <Crown className="w-3.5 h-3.5" />
                   </div>
-                  <div className="min-w-0">
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-amber-700/90 flex items-center gap-1">
-                      <span>Top Performer</span>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-amber-700/90 flex items-center gap-1 min-w-0">
+                      <span className="whitespace-nowrap shrink-0">Top Performer</span>
                       {getRoutineText(topPerformer.habit) && (
-                        <span className="normal-case tracking-normal text-amber-800/70 truncate">
+                        <span className="normal-case tracking-normal text-amber-800/70 truncate min-w-0">
                           · {getRoutineText(topPerformer.habit)}
                         </span>
                       )}
                     </div>
-                    <div className="text-xs font-extrabold text-slate-900 truncate group-hover:text-purple-700 transition-colors flex items-center gap-1.5">
+                    <div className="text-xs font-extrabold text-slate-900 truncate group-hover:text-purple-700 transition-colors flex items-center gap-1.5 mt-0.5">
                       <span
                         className="w-2 h-2 rounded-full shrink-0"
                         style={{ backgroundColor: getHabitColorHex(topPerformer.habit, allHabits) }}
@@ -367,10 +368,10 @@ export const HabitsOverviewBento: React.FC<HabitsOverviewBentoProps> = React.mem
                   </div>
                 </div>
                 <div className="shrink-0 text-right">
-                  <div className="text-xs font-black text-amber-700">
+                  <div className="text-xs font-black text-amber-700 leading-tight">
                     {topPerformer.metrics.consistency}%
                   </div>
-                  <div className="text-[10px] font-bold text-orange-600 inline-flex items-center gap-0.5">
+                  <div className="text-[10px] font-bold text-orange-600 inline-flex items-center gap-0.5 mt-0.5">
                     <Flame className="w-2.5 h-2.5" />
                     {topPerformer.metrics.streak}d
                   </div>
@@ -384,20 +385,20 @@ export const HabitsOverviewBento: React.FC<HabitsOverviewBentoProps> = React.mem
                 onClick={() => onSelectHabit?.(needsAttention.habit.id)}
                 className="w-full text-left p-2.5 rounded-xl bg-rose-50/65 hover:bg-rose-50 border border-rose-200/75 transition flex items-center justify-between gap-2 group"
               >
-                <div className="min-w-0 flex items-center gap-2">
+                <div className="min-w-0 flex items-center gap-2 flex-1">
                   <div className="w-7 h-7 rounded-lg bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
                     <AlertCircle className="w-3.5 h-3.5" />
                   </div>
-                  <div className="min-w-0">
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-rose-700/90 flex items-center gap-1">
-                      <span>Needs Focus</span>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-rose-700/90 flex items-center gap-1 min-w-0">
+                      <span className="whitespace-nowrap shrink-0">Needs Focus</span>
                       {getRoutineText(needsAttention.habit) && (
-                        <span className="normal-case tracking-normal text-rose-800/70 truncate">
+                        <span className="normal-case tracking-normal text-rose-800/70 truncate min-w-0">
                           · {getRoutineText(needsAttention.habit)}
                         </span>
                       )}
                     </div>
-                    <div className="text-xs font-extrabold text-slate-900 truncate group-hover:text-purple-700 transition-colors flex items-center gap-1.5">
+                    <div className="text-xs font-extrabold text-slate-900 truncate group-hover:text-purple-700 transition-colors flex items-center gap-1.5 mt-0.5">
                       <span
                         className="w-2 h-2 rounded-full shrink-0"
                         style={{ backgroundColor: getHabitColorHex(needsAttention.habit, allHabits) }}
@@ -407,11 +408,12 @@ export const HabitsOverviewBento: React.FC<HabitsOverviewBentoProps> = React.mem
                   </div>
                 </div>
                 <div className="shrink-0 text-right">
-                  <div className="text-xs font-black text-rose-600">
+                  <div className="text-xs font-black text-rose-600 leading-tight">
                     {needsAttention.metrics.consistency}%
                   </div>
-                  <div className="text-[10px] font-bold text-slate-500">
-                    {needsAttention.metrics.streak}d streak
+                  <div className="text-[10px] font-bold text-slate-500 inline-flex items-center gap-0.5 mt-0.5">
+                    <Flame className="w-2.5 h-2.5 text-slate-400" />
+                    {needsAttention.metrics.streak}d
                   </div>
                 </div>
               </button>

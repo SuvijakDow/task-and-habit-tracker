@@ -213,11 +213,18 @@ export const deleteHabitSet = async (setId: string, userId?: string): Promise<vo
           if (remaining.length === 0) {
             await deleteDoc(d.ref);
           } else {
-            await updateDoc(d.ref, {
+            const rawData = d.data();
+            const updates: Record<string, any> = {
               setIds: remaining,
               setId: remaining[0],
               updatedAt: Timestamp.now(),
-            });
+            };
+            if (rawData.routineConfigs && typeof rawData.routineConfigs === 'object') {
+              const nextConfigs = { ...rawData.routineConfigs };
+              delete nextConfigs[setId];
+              updates.routineConfigs = nextConfigs;
+            }
+            await updateDoc(d.ref, updates);
           }
         })
       );

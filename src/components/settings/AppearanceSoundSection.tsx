@@ -374,7 +374,9 @@ export const AppearanceSoundSection: React.FC<AppearanceSoundSectionProps> = ({
                     </span>
                   )}
                 </div>
-                <p className="text-[11px] text-slate-500 leading-tight">{sound.description}</p>
+                <p className="text-[11px] text-slate-500 leading-tight truncate w-full">
+                  {sound.description}
+                </p>
               </button>
             );
           })}

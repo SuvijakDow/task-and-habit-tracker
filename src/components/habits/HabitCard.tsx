@@ -53,7 +53,8 @@ export const HabitCard = React.memo(function HabitCard({
         habit.scheduledDays,
         habit.targetValue,
         habit.dailyProgress,
-        habit.notScheduledDates
+        habit.notScheduledDates,
+        habit.dailyTargets
       ),
     [
       habit.completedDates,
@@ -61,6 +62,7 @@ export const HabitCard = React.memo(function HabitCard({
       habit.targetValue,
       habit.dailyProgress,
       habit.notScheduledDates,
+      habit.dailyTargets,
     ]
   );
 
