@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import { Check, ImagePlus, Mail, Upload, User } from 'lucide-react';
 import { normalizeProfilePhotoURL } from '@/services/userService';
+import { useLanguage } from '@/context/LanguageContext';
 
 interface ProfileSectionProps {
   displayName: string;
@@ -27,6 +28,7 @@ export const ProfileSection: React.FC<ProfileSectionProps> = ({
   onUploadFile,
   disabled,
 }) => {
+  const { t, pick } = useLanguage();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -60,7 +62,7 @@ export const ProfileSection: React.FC<ProfileSectionProps> = ({
 
         <div className="min-w-0 flex-1">
           <h3 className="text-base font-bold text-slate-900 truncate">
-            {displayName.trim() || 'Your Profile'}
+            {displayName.trim() || pick('Your Profile', 'โปรไฟล์ของคุณ')}
           </h3>
           {email && (
             <p className="text-xs text-slate-500 flex items-center gap-1.5 mt-0.5 truncate">
@@ -76,11 +78,11 @@ export const ProfileSection: React.FC<ProfileSectionProps> = ({
               className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-purple-200 text-purple-700 font-semibold rounded-xl hover:bg-purple-50 hover:border-purple-300 transition-colors disabled:opacity-50 text-xs shadow-2xs"
             >
               <Upload size={13} />
-              <span>{isUploading ? 'Uploading...' : 'Upload Photo'}</span>
+              <span>{isUploading ? t.settings.uploading : t.settings.uploadPhoto}</span>
             </button>
             {isCustomUpload && (
               <span className="text-[11px] font-semibold text-purple-600 bg-purple-100/80 px-2 py-0.5 rounded-lg">
-                Custom Photo
+                {pick('Custom Photo', 'รูปที่อัปโหลด')}
               </span>
             )}
           </div>
@@ -102,14 +104,14 @@ export const ProfileSection: React.FC<ProfileSectionProps> = ({
           className="flex items-center gap-1.5 text-xs font-bold text-slate-700 uppercase tracking-wider"
         >
           <User className="w-3.5 h-3.5 text-purple-600" />
-          <span>Display Name</span>
+          <span>{t.settings.displayName}</span>
         </label>
         <input
           id="settings-displayName"
           type="text"
           value={displayName}
           onChange={(e) => onDisplayNameChange(e.target.value)}
-          placeholder="Your display name"
+          placeholder={t.auth.yourName}
           disabled={disabled}
           className="w-full min-h-[42px] px-3.5 py-2 bg-slate-50/70 border border-purple-200/80 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-purple-400/40 focus:border-purple-500 disabled:opacity-50 transition-all text-sm font-semibold text-slate-900 placeholder-slate-400"
         />
@@ -119,10 +121,10 @@ export const ProfileSection: React.FC<ProfileSectionProps> = ({
       <div className="p-4 rounded-2xl bg-white border border-purple-200/80 shadow-xs space-y-3">
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">
-            Choose an Avatar
+            {t.settings.orChooseAvatar}
           </span>
           <span className="text-[11px] text-slate-400 font-medium">
-            JPG, PNG, WebP · Max 5MB
+            {pick('JPG, PNG, WebP · Max 5MB', 'JPG, PNG, WebP · สูงสุด 5MB')}
           </span>
         </div>
 

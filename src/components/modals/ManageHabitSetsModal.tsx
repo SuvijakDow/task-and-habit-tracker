@@ -4,6 +4,7 @@ import { X, Plus, Layers, Trash2, Edit2, GitMerge, ArrowLeft, CheckCircle2, Copy
 import { DailyHabit, HabitSet, getHabitSetIds } from '@/types';
 import { PASTEL_HABIT_COLORS } from '@/services/habitService';
 import { getHabitConfigForRoutine } from '@/utils/habitSchedule';
+import { useLanguage } from '@/context/LanguageContext';
 
 interface ManageHabitSetsModalProps {
   isOpen: boolean;
@@ -30,6 +31,7 @@ export const ManageHabitSetsModal: React.FC<ManageHabitSetsModalProps> = React.m
   onDeleteSet,
   onMergeDuplicateGroup,
 }) => {
+  const { t, pick } = useLanguage();
   const [newSetName, setNewSetName] = useState('');
   const [newSetColor, setNewSetColor] = useState<string>(PASTEL_HABIT_COLORS[7]); // Purple default
   const [copyFromSetId, setCopyFromSetId] = useState<string>('');
@@ -176,12 +178,12 @@ export const ManageHabitSetsModal: React.FC<ManageHabitSetsModalProps> = React.m
             )}
             <div className="min-w-0">
               <h2 className="text-base sm:text-lg font-bold text-gray-900 truncate">
-                {isMergeView ? 'Merge Duplicate Habits' : 'Manage Routines'}
+                {isMergeView ? t.habits.mergeDuplicatesTitle : t.habits.manageRoutines}
               </h2>
               <p className="text-xs text-gray-500 font-medium truncate">
                 {isMergeView
-                  ? 'Combine matching habits while keeping each routine schedule'
-                  : 'Organize your daily habit routines'}
+                  ? t.habits.mergeDuplicatesSub
+                  : pick('Organize your daily habit routines', 'จัดกลุ่ม Routine ประจำวัน เช่น ช่วงเรียน ปิดเทอม')}
               </p>
             </div>
           </div>
@@ -204,20 +206,23 @@ export const ManageHabitSetsModal: React.FC<ManageHabitSetsModalProps> = React.m
             duplicateGroups.length === 0 ? (
               <div className="py-10 text-center space-y-2">
                 <CheckCircle2 className="w-10 h-10 text-emerald-500 mx-auto" />
-                <p className="text-sm font-bold text-slate-800">All clean! No duplicate habit names.</p>
+                <p className="text-sm font-bold text-slate-800">{pick('All clean! No duplicate habit names.', 'เรียบร้อย! ไม่มีกิจวัตรที่ชื่อซ้ำกันแล้ว')}</p>
                 <button
                   type="button"
                   onClick={() => setIsMergeView(false)}
                   className="mt-2 px-4 py-1.5 rounded-xl bg-purple-100 text-purple-700 text-xs font-bold hover:bg-purple-200 transition"
                 >
-                  Back to Routines
+                  {t.habits.backToRoutines}
                 </button>
               </div>
             ) : (
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-2 rounded-xl bg-purple-50/90 border border-purple-200/80 px-3.5 py-2.5">
                   <p className="text-xs font-semibold text-purple-950">
-                    {duplicateGroups.length} duplicate group{duplicateGroups.length > 1 ? 's' : ''} found
+                    {pick(
+                      `${duplicateGroups.length} duplicate group${duplicateGroups.length > 1 ? 's' : ''} found`,
+                      `พบกิจวัตรชื่อซ้ำ ${duplicateGroups.length} กลุ่ม`
+                    )}
                   </p>
                   <button
                     type="button"
@@ -226,7 +231,7 @@ export const ManageHabitSetsModal: React.FC<ManageHabitSetsModalProps> = React.m
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold shadow-xs transition disabled:opacity-50 shrink-0"
                   >
                     <GitMerge className="w-3.5 h-3.5" />
-                    <span>{mergingKey === '__all__' ? 'Merging...' : 'Merge All'}</span>
+                    <span>{mergingKey === '__all__' ? t.habits.merging : t.habits.mergeAll}</span>
                   </button>
                 </div>
 
@@ -239,7 +244,7 @@ export const ManageHabitSetsModal: React.FC<ManageHabitSetsModalProps> = React.m
                       <div className="min-w-0">
                         <h4 className="text-sm font-bold text-slate-900 truncate">{group.title}</h4>
                         <p className="text-[11px] font-medium text-slate-500">
-                          {group.items.length} separate copies → 1 unified habit
+                          {pick(`${group.items.length} separate copies → 1 unified habit`, `รวม ${group.items.length} รายการ → 1 กิจวัตรหลัก`)}
                         </p>
                       </div>
                       <button
@@ -249,7 +254,7 @@ export const ManageHabitSetsModal: React.FC<ManageHabitSetsModalProps> = React.m
                         className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-purple-100 hover:bg-purple-200 text-purple-800 text-xs font-bold transition disabled:opacity-50 shrink-0"
                       >
                         <GitMerge className="w-3.5 h-3.5" />
-                        <span>{mergingKey === group.key ? 'Merging...' : 'Merge'}</span>
+                        <span>{mergingKey === group.key ? t.habits.merging : t.habits.merge}</span>
                       </button>
                     </div>
 
@@ -267,11 +272,11 @@ export const ManageHabitSetsModal: React.FC<ManageHabitSetsModalProps> = React.m
                             className="flex items-center justify-between gap-2 text-[11px] px-2.5 py-1.5 rounded-lg bg-slate-50 text-slate-700"
                           >
                             <span className="font-semibold truncate">
-                              {setNames.length > 0 ? setNames.join(', ') : 'Unassigned'} ·{' '}
+                              {setNames.length > 0 ? setNames.join(', ') : pick('Unassigned', 'ไม่ระบุ')} ·{' '}
                               {cfg.startTime}–{cfg.endTime}
                             </span>
                             <span className="text-purple-700 font-bold shrink-0">
-                              {item.completedDates?.length || 0} done
+                              {item.completedDates?.length || 0} {t.common.done}
                             </span>
                           </div>
                         );
@@ -292,11 +297,13 @@ export const ManageHabitSetsModal: React.FC<ManageHabitSetsModalProps> = React.m
                     </div>
                     <div className="min-w-0">
                       <p className="text-xs font-bold text-amber-950 truncate">
-                        {duplicateGroups.length} duplicate habit name
-                        {duplicateGroups.length > 1 ? 's' : ''} found
+                        {pick(
+                          `${duplicateGroups.length} duplicate habit name${duplicateGroups.length > 1 ? 's' : ''} found`,
+                          `พบกิจวัตรชื่อซ้ำ ${duplicateGroups.length} รายการ`
+                        )}
                       </p>
                       <p className="text-[11px] text-amber-800/85 truncate">
-                        Merge to unify streaks &amp; heatmaps
+                        {pick('Merge to unify streaks & heatmaps', 'รวมเพื่อให้ Streak และ Heatmap ต่อเนื่องกัน')}
                       </p>
                     </div>
                   </div>
@@ -306,13 +313,13 @@ export const ManageHabitSetsModal: React.FC<ManageHabitSetsModalProps> = React.m
                     onClick={() => setIsMergeView(true)}
                     className="px-2.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition shadow-2xs shrink-0"
                   >
-                    Merge
+                    {t.habits.merge}
                   </button>
                 </div>
               )}
 
               <label className="block text-xs font-semibold uppercase tracking-wider text-gray-500 mb-1">
-                Your Routines
+                {pick('Your Routines', 'Routine ของคุณ')}
               </label>
 
           {/* List of Habit Sets */}
@@ -335,7 +342,7 @@ export const ManageHabitSetsModal: React.FC<ManageHabitSetsModalProps> = React.m
                       autoFocus
                     />
                     <div className="flex items-center gap-1.5">
-                      <span className="text-xs text-gray-500 font-medium mr-1">Color:</span>
+                      <span className="text-xs text-gray-500 font-medium mr-1">{pick('Color:', 'สี:')}</span>
                       {PASTEL_HABIT_COLORS.map((c) => (
                         <button
                           key={c}
@@ -354,7 +361,7 @@ export const ManageHabitSetsModal: React.FC<ManageHabitSetsModalProps> = React.m
                         onClick={() => setEditingSetId(null)}
                         className="px-3 py-1 text-xs rounded-lg text-gray-600 hover:bg-gray-100"
                       >
-                        Cancel
+                        {t.common.cancel}
                       </button>
                       <button
                         type="button"
@@ -362,7 +369,7 @@ export const ManageHabitSetsModal: React.FC<ManageHabitSetsModalProps> = React.m
                         onClick={() => handleSaveEdit(set.id)}
                         className="px-3 py-1 text-xs font-semibold rounded-lg bg-purple-600 text-white hover:bg-purple-700 disabled:opacity-50"
                       >
-                        Save
+                        {t.common.save}
                       </button>
                     </div>
                   </div>
@@ -390,7 +397,7 @@ export const ManageHabitSetsModal: React.FC<ManageHabitSetsModalProps> = React.m
                         </span>
                         {isActive && (
                           <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-purple-600 text-white shadow-2xs">
-                            Active
+                            {t.common.active}
                           </span>
                         )}
                       </div>
@@ -405,7 +412,7 @@ export const ManageHabitSetsModal: React.FC<ManageHabitSetsModalProps> = React.m
                         onClick={() => onSelectActiveSet(set.id)}
                         className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-purple-100 text-purple-700 hover:bg-purple-200 transition"
                       >
-                        Activate
+                        {t.common.activate}
                       </button>
                     )}
 
@@ -447,12 +454,12 @@ export const ManageHabitSetsModal: React.FC<ManageHabitSetsModalProps> = React.m
         <div className="p-4 sm:p-5 border-t border-purple-100 bg-purple-50/50 shrink-0">
           {isCreating ? (
             <form onSubmit={handleCreate} className="space-y-3">
-              <h3 className="text-xs font-bold text-purple-900 uppercase tracking-wider">Create New Routine</h3>
+              <h3 className="text-xs font-bold text-purple-900 uppercase tracking-wider">{pick('Create New Routine', 'สร้าง Routine ใหม่')}</h3>
               <input
                 type="text"
                 value={newSetName}
                 onChange={(e) => setNewSetName(e.target.value)}
-                placeholder="e.g. Vacation, Semester"
+                placeholder={pick('e.g. Vacation, Semester', 'เช่น ปิดเทอม, เทอม 2569/1')}
                 className="w-full px-3 py-2 text-sm rounded-lg border border-purple-200 focus:border-purple-500 focus:outline-none bg-white"
                 autoFocus
               />
@@ -460,33 +467,36 @@ export const ManageHabitSetsModal: React.FC<ManageHabitSetsModalProps> = React.m
                 <div className="space-y-1">
                   <label className="flex items-center gap-1.5 text-[11px] font-semibold text-purple-900">
                     <Copy className="w-3.5 h-3.5 text-purple-600" />
-                    <span>Bring habits from existing routine (Optional)</span>
+                    <span>{t.habits.bringHabitsFrom} ({t.common.optional})</span>
                   </label>
                   <select
                     value={copyFromSetId}
                     onChange={(e) => setCopyFromSetId(e.target.value)}
                     className="w-full px-3 py-2 text-xs font-semibold rounded-lg border border-purple-200 bg-white text-slate-700 focus:border-purple-500 focus:outline-none"
                   >
-                    <option value="">Start empty (add habits later)</option>
+                    <option value="">{t.habits.startEmpty}</option>
                     {sortedHabitSets.map((s) => {
                       const count = habitCountBySet.get(s.id) || 0;
                       if (count === 0) return null;
                       return (
                         <option key={s.id} value={s.id}>
-                          {s.name} ({count} habit{count > 1 ? 's' : ''})
+                          {s.name} ({pick(`${count} habit${count > 1 ? 's' : ''}`, `${count} กิจวัตร`)})
                         </option>
                       );
                     })}
                   </select>
                   {copyFromSetId && (
                     <p className="text-[10.5px] text-purple-700 font-medium">
-                      Links existing habits with independent schedules — keeps streaks continuous.
+                      {pick(
+                        'Links existing habits with independent schedules — keeps streaks continuous.',
+                        'เชื่อมกิจวัตรเดิมโดยตั้งเวลาแยกอิสระได้ — Streak และ Heatmap ต่อเนื่องตลอด'
+                      )}
                     </p>
                   )}
                 </div>
               )}
               <div className="flex items-center gap-1.5 flex-wrap">
-                <span className="text-xs text-gray-500 font-medium mr-1">Color:</span>
+                <span className="text-xs text-gray-500 font-medium mr-1">{pick('Color:', 'สี:')}</span>
                 {PASTEL_HABIT_COLORS.map((c) => (
                   <button
                     key={c}
@@ -508,7 +518,7 @@ export const ManageHabitSetsModal: React.FC<ManageHabitSetsModalProps> = React.m
                   }}
                   className="px-3 py-1.5 text-xs rounded-lg text-gray-600 hover:bg-gray-200/60"
                 >
-                  Cancel
+                  {t.common.cancel}
                 </button>
                 <button
                   type="submit"
@@ -516,7 +526,7 @@ export const ManageHabitSetsModal: React.FC<ManageHabitSetsModalProps> = React.m
                   className="inline-flex items-center gap-1 px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-purple-600 hover:bg-purple-700 text-white disabled:opacity-50 transition shadow-xs"
                 >
                   <Plus className="w-4 h-4" />
-                  <span>Create Routine</span>
+                  <span>{pick('Create Routine', 'สร้าง Routine')}</span>
                 </button>
               </div>
             </form>
@@ -527,7 +537,7 @@ export const ManageHabitSetsModal: React.FC<ManageHabitSetsModalProps> = React.m
               className="w-full py-2.5 border-2 border-dashed border-purple-200 hover:border-purple-400 rounded-xl text-purple-600 font-bold text-xs flex items-center justify-center gap-2 hover:bg-purple-50/50 transition truncate"
             >
               <Plus className="w-4 h-4 flex-shrink-0" />
-              <span className="truncate">Create New Routine</span>
+              <span className="truncate">{pick('Create New Routine', 'สร้าง Routine ใหม่')}</span>
             </button>
           )}
         </div>
@@ -543,8 +553,13 @@ export const ManageHabitSetsModal: React.FC<ManageHabitSetsModalProps> = React.m
                 <Trash2 className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="font-bold text-gray-900 text-base">Delete Routine?</h3>
-                <p className="text-xs text-gray-500">"{deletingSet.name}" will be removed. Habits in this routine will move to default routine.</p>
+                <h3 className="font-bold text-gray-900 text-base">{pick('Delete Routine?', 'ลบ Routine นี้ไหม?')}</h3>
+                <p className="text-xs text-gray-500">
+                  {pick(
+                    `"${deletingSet.name}" will be removed. Habits only in this routine will be deleted.`,
+                    `"${deletingSet.name}" จะถูกลบออก กิจวัตรที่ใช้เฉพาะใน Routine นี้จะถูกลบไปด้วย`
+                  )}
+                </p>
               </div>
             </div>
             <div className="flex items-center justify-end gap-2 pt-2">
@@ -554,7 +569,7 @@ export const ManageHabitSetsModal: React.FC<ManageHabitSetsModalProps> = React.m
                 onClick={() => setDeletingSet(null)}
                 className="px-3.5 py-2 text-xs font-medium text-gray-600 hover:bg-gray-100 rounded-xl"
               >
-                Cancel
+                {t.common.cancel}
               </button>
               <button
                 type="button"
@@ -570,7 +585,7 @@ export const ManageHabitSetsModal: React.FC<ManageHabitSetsModalProps> = React.m
                 }}
                 className="px-4 py-2 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-xl shadow-xs disabled:opacity-50 disabled:cursor-not-allowed transition-all"
               >
-                {isSubmitting ? 'Deleting...' : 'Delete Routine'}
+                {isSubmitting ? t.common.deleting : pick('Delete Routine', 'ลบ Routine')}
               </button>
             </div>
           </div>

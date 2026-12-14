@@ -1,11 +1,12 @@
 import React from 'react';
-import { format } from 'date-fns';
 import { Check, CheckCircle2, CornerDownRight, GripVertical, Pencil, Plus, Sparkles, Star, Trash2 } from 'lucide-react';
 import { Task } from '@/types';
 import { getDeadlineStatus } from '@/utils/dateUtils';
 import { hexToRgba } from '@/utils/colorUtils';
 import { TaskSmartChip } from '@/components/tasks/TaskSmartChip';
 import { CalendarDeadlineItem, NearbyDeadlineDay } from './calendarTypes';
+import { useLanguage } from '@/context/LanguageContext';
+import { formatDayMonth, formatDayMonthYear, formatWeekdayDayMonth, formatWeekdayDayMonthYear } from '@/i18n';
 
 interface CalendarDayInspectorProps {
   selectedDate: Date;
@@ -38,7 +39,8 @@ export const CalendarDayInspector: React.FC<CalendarDayInspectorProps> = ({
   onAddTaskForDate,
   onStartItemDrag,
 }) => {
-  const selectedDateStatus = getDeadlineStatus(selectedDate);
+  const { lang, t, pick } = useLanguage();
+  const selectedDateStatus = getDeadlineStatus(selectedDate, lang);
 
   return (
     <div className="flex-1 lg:flex-none w-full lg:w-80 xl:w-96 border-t-2 lg:border-t-0 lg:border-l-2 border-purple-300/75 bg-white flex flex-col lg:min-h-0 lg:overflow-hidden shrink-0">
@@ -57,7 +59,7 @@ export const CalendarDayInspector: React.FC<CalendarDayInspectorProps> = ({
         <div className="min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <h3 className="text-sm sm:text-base font-extrabold text-gray-900 truncate">
-              {format(selectedDate, 'EEE, d MMM yyyy')}
+              {formatWeekdayDayMonthYear(selectedDate, lang)}
             </h3>
             {selectedDateStatus && (
               <span
@@ -70,17 +72,18 @@ export const CalendarDayInspector: React.FC<CalendarDayInspectorProps> = ({
                 }`}
               >
                 {selectedDateStatus.type === 'overdue'
-                  ? `${Math.abs(selectedDateStatus.diffDays)}d ago`
+                  ? pick(`${Math.abs(selectedDateStatus.diffDays)}d ago`, `${Math.abs(selectedDateStatus.diffDays)} วันที่แล้ว`)
                   : selectedDateStatus.text}
               </span>
             )}
           </div>
           <p className="text-[11px] text-gray-600 font-semibold mt-0.5">
             {selectedDayItems.length === 0
-              ? 'No deadlines scheduled'
-              : `${selectedDayItems.filter((i) => !i.isCompleted).length} pending · ${
-                  selectedDayItems.filter((i) => i.isCompleted).length
-                } completed`}
+              ? t.calendar.noDeadlinesOnDay
+              : pick(
+                  `${selectedDayItems.filter((i) => !i.isCompleted).length} pending · ${selectedDayItems.filter((i) => i.isCompleted).length} completed`,
+                  `ค้างอยู่ ${selectedDayItems.filter((i) => !i.isCompleted).length} · เสร็จแล้ว ${selectedDayItems.filter((i) => i.isCompleted).length}`
+                )}
           </p>
         </div>
 
@@ -88,10 +91,10 @@ export const CalendarDayInspector: React.FC<CalendarDayInspectorProps> = ({
           type="button"
           onClick={() => onAddTaskForDate(selectedDateKey)}
           className="inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 text-white text-xs font-bold shadow-sm transition shrink-0"
-          title={`Add task due ${format(selectedDate, 'd MMM yyyy')}`}
+          title={pick(`Add task due ${formatDayMonthYear(selectedDate, lang)}`, `เพิ่มงานสำหรับวันที่ ${formatDayMonthYear(selectedDate, lang)}`)}
         >
           <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
-          <span>Add</span>
+          <span>{t.common.add}</span>
         </button>
       </div>
 
@@ -102,9 +105,12 @@ export const CalendarDayInspector: React.FC<CalendarDayInspectorProps> = ({
             <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-500 text-white shadow-sm flex items-center justify-center mx-auto mb-2.5">
               <Sparkles className="w-5 h-5" />
             </div>
-            <p className="text-xs sm:text-sm font-extrabold text-emerald-950">Clear schedule!</p>
+            <p className="text-xs sm:text-sm font-extrabold text-emerald-950">{pick('Clear schedule!', 'วันนี้ตารางโล่ง!')}</p>
             <p className="text-[11px] sm:text-xs text-emerald-700/80 font-medium mt-0.5 mb-3">
-              No tasks or subtasks due on {format(selectedDate, 'd MMM')}.
+              {pick(
+                `No tasks or subtasks due on ${formatDayMonth(selectedDate, lang)}.`,
+                `ไม่มีงานหรืองานย่อยครบกำหนดวันที่ ${formatDayMonth(selectedDate, lang)}`
+              )}
             </p>
             <button
               type="button"
@@ -112,7 +118,7 @@ export const CalendarDayInspector: React.FC<CalendarDayInspectorProps> = ({
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white hover:bg-emerald-50 text-emerald-700 border border-emerald-300 text-xs font-bold shadow-2xs transition"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>Schedule a task</span>
+              <span>{t.calendar.addTaskOnDay}</span>
             </button>
           </div>
         ) : (
@@ -134,7 +140,7 @@ export const CalendarDayInspector: React.FC<CalendarDayInspectorProps> = ({
                   borderLeftWidth: '4px',
                   borderLeftColor: item.isCompleted ? '#10b981' : item.categoryColor,
                 }}
-                title="Hold & drag onto a calendar date to move or duplicate"
+                title={pick('Hold & drag onto a calendar date to move or duplicate', 'กดค้างแล้วลากไปวางบนวันที่อื่นเพื่อย้ายหรือคัดลอก')}
               >
                 <div className="flex items-start gap-2.5">
                   <button
@@ -225,7 +231,7 @@ export const CalendarDayInspector: React.FC<CalendarDayInspectorProps> = ({
 
                       {item.type === 'subtask' && (
                         <span className="inline-flex items-center text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-purple-50 text-purple-700 border border-purple-200/80">
-                          Subtask
+                          {t.calendar.subtask}
                         </span>
                       )}
 
@@ -254,7 +260,7 @@ export const CalendarDayInspector: React.FC<CalendarDayInspectorProps> = ({
         {nearbyDeadlineDays.length > 0 && (
           <div className="pt-3 mt-2 border-t border-purple-200">
             <div className="text-[10px] font-bold uppercase tracking-wider text-purple-900/60 mb-2">
-              Nearby Deadlines (±7 days)
+              {pick('Nearby Deadlines (±7 days)', 'วันที่มีงานใกล้เคียง (±7 วัน)')}
             </div>
             <div className="flex flex-wrap gap-1.5">
               {nearbyDeadlineDays.map((nd) => {
@@ -275,7 +281,7 @@ export const CalendarDayInspector: React.FC<CalendarDayInspectorProps> = ({
                         : 'bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100'
                     }`}
                   >
-                    <span>{format(nd.date, 'EEE d MMM')}</span>
+                    <span>{formatWeekdayDayMonth(nd.date, lang)}</span>
                     <span
                       className={`px-1.5 py-0.2 rounded-full text-[10px] font-extrabold ${
                         isOverdueNear

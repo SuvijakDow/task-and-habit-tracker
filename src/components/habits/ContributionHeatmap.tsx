@@ -11,6 +11,8 @@ import {
   getYear,
 } from 'date-fns';
 import { MousePointerClick } from 'lucide-react';
+import { useLanguage } from '@/context/LanguageContext';
+import { MONTH_SHORT_BY_LANG, WEEKDAY_SHORT_BY_LANG, formatWeekdayDayMonthYear } from '@/i18n';
 
 interface ContributionHeatmapProps {
   startDate: Date;
@@ -45,6 +47,8 @@ export const ContributionHeatmap: React.FC<ContributionHeatmapProps> = React.mem
     highlightToday = true,
     onCellClick,
   }) => {
+    const { lang, t } = useLanguage();
+    const weekdayShort = WEEKDAY_SHORT_BY_LANG[lang];
     const scrollRef = useRef<HTMLDivElement>(null);
 
     const today = useMemo(() => startOfDay(new Date()), []);
@@ -129,7 +133,7 @@ export const ContributionHeatmap: React.FC<ContributionHeatmapProps> = React.mem
         const month = anchorDay.getMonth();
 
         if (month !== prevMonth) {
-          const label = format(anchorDay, 'MMM');
+          const label = MONTH_SHORT_BY_LANG[lang][month];
           if (i - lastLabelIndex >= 2) {
             labels[i] = label;
             lastLabelIndex = i;
@@ -142,7 +146,7 @@ export const ContributionHeatmap: React.FC<ContributionHeatmapProps> = React.mem
         }
       }
       return labels;
-    }, [weeks, trackingStartTime]);
+    }, [weeks, trackingStartTime, lang]);
 
     useEffect(() => {
       if (scrollRef.current) {
@@ -164,15 +168,15 @@ export const ContributionHeatmap: React.FC<ContributionHeatmapProps> = React.mem
               </span>
               {hoveredDay.editable && (
                 <span className="text-[10px] text-purple-600 font-semibold hidden md:inline whitespace-nowrap shrink-0">
-                  • Click to edit
+                  • {t.analytics.clickToEdit}
                 </span>
               )}
             </div>
           ) : (
             <div className="flex items-center gap-1.5 text-[11px] text-slate-500 font-medium min-w-0">
               <MousePointerClick className="w-3.5 h-3.5 text-purple-400 shrink-0" />
-              <span className="sm:hidden truncate">Tap past days to edit</span>
-              <span className="hidden sm:inline truncate">Hover to inspect • Click past days to edit</span>
+              <span className="sm:hidden truncate">{t.analytics.tapPastDays}</span>
+              <span className="hidden sm:inline truncate">{t.analytics.hoverToInspect}</span>
             </div>
           )}
 
@@ -223,13 +227,13 @@ export const ContributionHeatmap: React.FC<ContributionHeatmapProps> = React.mem
             <div className="flex">
               {/* Day of Week Labels */}
               <div className="w-7 sm:w-8 flex-shrink-0 flex flex-col gap-1 pr-2 text-[9px] sm:text-[10px] text-slate-400 font-semibold">
-                <span className="h-3 sm:h-3.5 leading-none flex items-center">Sun</span>
-                <span className="h-3 sm:h-3.5 leading-none flex items-center opacity-0">Mon</span>
-                <span className="h-3 sm:h-3.5 leading-none flex items-center">Tue</span>
-                <span className="h-3 sm:h-3.5 leading-none flex items-center opacity-0">Wed</span>
-                <span className="h-3 sm:h-3.5 leading-none flex items-center">Thu</span>
-                <span className="h-3 sm:h-3.5 leading-none flex items-center opacity-0">Fri</span>
-                <span className="h-3 sm:h-3.5 leading-none flex items-center">Sat</span>
+                <span className="h-3 sm:h-3.5 leading-none flex items-center">{weekdayShort[0]}</span>
+                <span className="h-3 sm:h-3.5 leading-none flex items-center opacity-0">{weekdayShort[1]}</span>
+                <span className="h-3 sm:h-3.5 leading-none flex items-center">{weekdayShort[2]}</span>
+                <span className="h-3 sm:h-3.5 leading-none flex items-center opacity-0">{weekdayShort[3]}</span>
+                <span className="h-3 sm:h-3.5 leading-none flex items-center">{weekdayShort[4]}</span>
+                <span className="h-3 sm:h-3.5 leading-none flex items-center opacity-0">{weekdayShort[5]}</span>
+                <span className="h-3 sm:h-3.5 leading-none flex items-center">{weekdayShort[6]}</span>
               </div>
 
               {/* Heatmap Grid */}
@@ -278,26 +282,26 @@ export const ContributionHeatmap: React.FC<ContributionHeatmapProps> = React.mem
                       if (isCompleted) {
                         cellClass +=
                           'bg-gradient-to-tr from-purple-600 to-fuchsia-400 shadow-2xs shadow-purple-500/20 ';
-                        statusLabel = 'Completed';
+                        statusLabel = t.analytics.statusCompleted;
                         badgeClass = 'bg-purple-100 text-purple-800';
                       } else if (hasPartialProgress) {
                         cellClass +=
                           'bg-gradient-to-tr from-amber-400 to-purple-400 border border-purple-300/60 ';
-                        statusLabel = `Partial (${loggedVal}/${dayTarget}${
+                        statusLabel = `${t.analytics.partial} (${loggedVal}/${dayTarget}${
                           targetUnit ? ` ${targetUnit}` : ''
                         } • ${partialPercent}%)`;
                         badgeClass = 'bg-amber-100 text-amber-800';
                       } else if (isBeforeStart || isExplicitlyNotScheduled || !isScheduled) {
                         cellClass += 'bg-transparent border border-dashed border-slate-300 ';
-                        statusLabel = 'Not Scheduled';
+                        statusLabel = t.analytics.statusNotScheduled;
                         badgeClass = 'bg-slate-100 text-slate-600';
                       } else if (isPast) {
                         cellClass += 'bg-rose-50/90 border border-rose-200 ';
-                        statusLabel = 'Missed';
+                        statusLabel = t.analytics.missed;
                         badgeClass = 'bg-rose-100 text-rose-700';
                       } else {
                         cellClass += 'bg-slate-100 border border-slate-300 ';
-                        statusLabel = 'Today (In Progress)';
+                        statusLabel = t.analytics.todayInProgress;
                         badgeClass = 'bg-amber-100 text-amber-900';
                       }
 
@@ -309,7 +313,7 @@ export const ContributionHeatmap: React.FC<ContributionHeatmapProps> = React.mem
                           'cursor-pointer hover:ring-2 hover:ring-purple-500 hover:scale-125 hover:z-10 ';
                       }
 
-                      const dateLabel = format(day, 'EEE, d MMM yyyy');
+                      const dateLabel = formatWeekdayDayMonthYear(day, lang);
                       const info: HoveredDayInfo = {
                         dateLabel,
                         statusLabel,
@@ -346,23 +350,23 @@ export const ContributionHeatmap: React.FC<ContributionHeatmapProps> = React.mem
         <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3 pt-0.5 text-[9.5px] sm:text-[11px] text-slate-500 font-semibold">
           <div className="flex items-center gap-1">
             <div className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-[3px] bg-transparent border border-dashed border-slate-300" />
-            <span>Off</span>
+            <span>{t.analytics.off}</span>
           </div>
           <div className="flex items-center gap-1">
             <div className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-[3px] bg-slate-100 border border-slate-300 ring-1 ring-amber-400" />
-            <span>Today</span>
+            <span>{t.analytics.today}</span>
           </div>
           <div className="flex items-center gap-1">
             <div className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-[3px] bg-gradient-to-tr from-amber-400 to-purple-400 border border-purple-300/60" />
-            <span>Partial</span>
+            <span>{t.analytics.partial}</span>
           </div>
           <div className="flex items-center gap-1">
             <div className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-[3px] bg-rose-50/90 border border-rose-200" />
-            <span>Missed</span>
+            <span>{t.analytics.missed}</span>
           </div>
           <div className="flex items-center gap-1">
             <div className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-[3px] bg-gradient-to-tr from-purple-600 to-fuchsia-400 shadow-2xs" />
-            <span>Done</span>
+            <span>{t.common.done}</span>
           </div>
         </div>
       </div>

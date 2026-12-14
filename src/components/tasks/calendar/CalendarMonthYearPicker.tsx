@@ -1,21 +1,8 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-
-const MONTH_SHORT_LABELS = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-] as const;
+import { MONTH_SHORT_BY_LANG } from '@/i18n';
+import { useLanguage } from '@/context/LanguageContext';
 
 interface CalendarMonthYearPickerProps {
   isOpen: boolean;
@@ -38,6 +25,8 @@ export const CalendarMonthYearPicker: React.FC<CalendarMonthYearPickerProps> = (
   onJumpToday,
   onClose,
 }) => {
+  const { lang, pick } = useLanguage();
+  const monthLabels = MONTH_SHORT_BY_LANG[lang];
   const popoverRef = useRef<HTMLDivElement | null>(null);
   const [viewYear, setViewYear] = useState(() => currentDate.getFullYear());
   const [pickingYearGrid, setPickingYearGrid] = useState(false);
@@ -107,7 +96,7 @@ export const CalendarMonthYearPicker: React.FC<CalendarMonthYearPickerProps> = (
       <div
         ref={popoverRef}
         style={{ left: position.left, top: position.top }}
-        className="modal-enter fixed z-[9997] w-[276px] rounded-2xl bg-white/98 backdrop-blur-md border-2 border-purple-300/90 shadow-[0_22px_50px_rgba(59,7,100,0.32)] p-3 select-none"
+        className="modal-enter fixed z-[9997] w-[276px] rounded-2xl bg-white border-2 border-purple-300/90 shadow-[0_22px_50px_rgba(59,7,100,0.32)] p-3 select-none"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Year Bar */}
@@ -199,7 +188,7 @@ export const CalendarMonthYearPicker: React.FC<CalendarMonthYearPickerProps> = (
           </div>
         ) : (
           <div className="grid grid-cols-3 gap-1.5">
-            {MONTH_SHORT_LABELS.map((label, monthIdx) => {
+            {monthLabels.map((label, monthIdx) => {
               const isSelected = viewYear === activeYear && monthIdx === activeMonthIndex;
               const isCurrentRealMonth = viewYear === todayYear && monthIdx === todayMonthIndex;
               const ymKey = `${viewYear}-${String(monthIdx + 1).padStart(2, '0')}`;
@@ -240,7 +229,7 @@ export const CalendarMonthYearPicker: React.FC<CalendarMonthYearPickerProps> = (
         <div className="mt-2.5 pt-2 border-t border-purple-100 flex items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-gray-500">
             <span className="w-1.5 h-1.5 rounded-full bg-pink-500 inline-block" />
-            Has deadlines
+            {pick('Has deadlines', 'มีงานครบกำหนด')}
           </span>
           <button
             type="button"
@@ -250,7 +239,7 @@ export const CalendarMonthYearPicker: React.FC<CalendarMonthYearPickerProps> = (
             }}
             className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300/80 transition"
           >
-            This Month
+            {pick('This Month', 'เดือนนี้')}
           </button>
         </div>
       </div>

@@ -6,6 +6,8 @@ import { WEEKDAY_STYLES } from '@/constants/calendar';
 import { formatToDateString } from '@/utils/dateUtils';
 import { hexToRgba } from '@/utils/colorUtils';
 import { CalendarDeadlineItem } from './calendarTypes';
+import { useLanguage } from '@/context/LanguageContext';
+import { MONTH_SHORT_BY_LANG, WEEKDAY_FULL_BY_LANG, WEEKDAY_SHORT_BY_LANG, formatDayMonth, formatDayMonthYear } from '@/i18n';
 
 interface CalendarWeekViewProps {
   weekDays: Date[];
@@ -46,6 +48,7 @@ export const CalendarWeekView: React.FC<CalendarWeekViewProps> = ({
   swipeContainerRef,
   swipeTrackRef,
 }) => {
+  const { lang, t, pick } = useLanguage();
   const mobileDaySectionRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
   return (
@@ -92,7 +95,7 @@ export const CalendarWeekView: React.FC<CalendarWeekViewProps> = ({
                     isSelected ? 'text-pink-100' : isToday ? 'text-amber-800' : dayStyle.label
                   }`}
                 >
-                  {format(day, 'EEE')}
+                  {WEEKDAY_SHORT_BY_LANG[lang][day.getDay()]}
                 </span>
                 <span className="text-xs font-extrabold mt-0.5">{format(day, 'd')}</span>
                 <span
@@ -173,11 +176,13 @@ export const CalendarWeekView: React.FC<CalendarWeekViewProps> = ({
                           : 'text-gray-900'
                       }`}
                     >
-                      {format(day, 'EEEE, d MMM')}
+                      {lang === 'th'
+                        ? `วัน${WEEKDAY_FULL_BY_LANG.th[day.getDay()]}ที่ ${formatDayMonth(day, 'th')}`
+                        : `${WEEKDAY_FULL_BY_LANG.en[day.getDay()]}, ${formatDayMonth(day, 'en')}`}
                     </span>
                     {isToday && (
                       <span className="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-amber-400 text-purple-950">
-                        Today
+                        {t.calendar.today}
                       </span>
                     )}
                     {pendingCount > 0 && (
@@ -190,7 +195,7 @@ export const CalendarWeekView: React.FC<CalendarWeekViewProps> = ({
                             : 'bg-purple-100 text-purple-800 border-purple-300'
                         }`}
                       >
-                        {pendingCount} pending
+                        {pick(`${pendingCount} pending`, `ค้าง ${pendingCount}`)}
                       </span>
                     )}
                   </div>
@@ -202,7 +207,7 @@ export const CalendarWeekView: React.FC<CalendarWeekViewProps> = ({
                         ? 'bg-white/20 hover:bg-white/30 text-white border-white/30'
                         : 'bg-white hover:bg-purple-100 text-purple-700 border-purple-300'
                     }`}
-                    title={`Add task for ${format(day, 'd MMM')}`}
+                    title={pick(`Add task for ${formatDayMonth(day, lang)}`, `เพิ่มงานสำหรับวันที่ ${formatDayMonth(day, lang)}`)}
                   >
                     <Plus className="w-3.5 h-3.5" />
                   </button>
@@ -357,7 +362,7 @@ export const CalendarWeekView: React.FC<CalendarWeekViewProps> = ({
                           : dayStyle.label
                       }`}
                     >
-                      {format(day, 'EEE')}
+                      {WEEKDAY_SHORT_BY_LANG[lang][day.getDay()]}
                     </span>
                     <button
                       type="button"
@@ -367,7 +372,7 @@ export const CalendarWeekView: React.FC<CalendarWeekViewProps> = ({
                           ? 'bg-white/20 hover:bg-white/35 text-white border-white/30'
                           : 'bg-white hover:bg-purple-600 hover:text-white text-purple-700 border-purple-300'
                       }`}
-                      title={`Add task on ${format(day, 'd MMM yyyy')}`}
+                      title={pick(`Add task on ${formatDayMonthYear(day, lang)}`, `เพิ่มงานวันที่ ${formatDayMonthYear(day, lang)}`)}
                     >
                       <Plus className="w-3 h-3 stroke-[2.5]" />
                     </button>
@@ -387,7 +392,7 @@ export const CalendarWeekView: React.FC<CalendarWeekViewProps> = ({
                           isToday ? 'text-pink-100' : 'text-gray-500'
                         }`}
                       >
-                        {format(day, 'MMM')}
+                        {MONTH_SHORT_BY_LANG[lang][day.getMonth()]}
                       </span>
                     </div>
 
@@ -421,7 +426,7 @@ export const CalendarWeekView: React.FC<CalendarWeekViewProps> = ({
                 <div className="flex-1 min-h-0 overflow-y-auto p-1.5 xl:p-2 space-y-1.5 xl:space-y-2 bg-purple-50/20">
                   {items.length === 0 ? (
                     <div className="h-full min-h-[120px] flex flex-col items-center justify-center text-center px-2 opacity-60">
-                      <span className="text-xs font-medium text-gray-400">No deadlines</span>
+                      <span className="text-xs font-medium text-gray-400">{pick('No deadlines', 'ไม่มีงานครบกำหนด')}</span>
                     </div>
                   ) : (
                     items.map((item) => {
@@ -485,7 +490,7 @@ export const CalendarWeekView: React.FC<CalendarWeekViewProps> = ({
                                   onEditTask(item.parentTask);
                                 }
                               }}
-                              title="Click to edit, or hold & drag to another day"
+                              title={pick('Click to edit, or hold & drag to another day', 'คลิกเพื่อแก้ไข หรือกดค้างแล้วลากไปวันอื่น')}
                             >
                               {item.type === 'subtask' && (
                                 <div className="flex items-center gap-0.5 text-[9px] font-bold text-purple-600 truncate mb-0.5">
@@ -541,7 +546,7 @@ export const CalendarWeekView: React.FC<CalendarWeekViewProps> = ({
                 {isDropTarget && (
                   <div className="pointer-events-none absolute inset-x-2 bottom-2 flex justify-center">
                     <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold tracking-wide bg-gradient-to-r from-purple-600 to-pink-500 text-white shadow-md">
-                      {isPendingDropTarget ? 'Move / Copy' : 'Drop here'}
+                      {isPendingDropTarget ? t.calendar.moveOrCopy : t.calendar.dropHere}
                     </span>
                   </div>
                 )}

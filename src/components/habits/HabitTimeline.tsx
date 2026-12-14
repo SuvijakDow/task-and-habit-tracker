@@ -1,11 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import { CalendarClock, Check, Clock, RotateCcw } from 'lucide-react';
 import { DailyHabit } from '@/types';
-import {
-  WEEKDAY_FULL_LABELS,
-  WEEKDAY_SHORT_LABELS,
-  WEEKDAY_STYLES,
-} from '@/constants/calendar';
+import { WEEKDAY_STYLES } from '@/constants/calendar';
+import { WEEKDAY_FULL_BY_LANG, WEEKDAY_SHORT_BY_LANG } from '@/i18n';
+import { useLanguage } from '@/context/LanguageContext';
 import { hexToRgba } from '@/utils/colorUtils';
 import { getHabitTimeSlotsForDay, timeToMinutes } from '@/utils/habitSchedule';
 
@@ -48,6 +46,9 @@ export const HabitTimeline: React.FC<HabitTimelineProps> = React.memo(
     onEditHabit,
     className = '',
   }) => {
+    const { lang, t, pick } = useLanguage();
+    const weekdayShort = WEEKDAY_SHORT_BY_LANG[lang];
+    const weekdayFull = WEEKDAY_FULL_BY_LANG[lang];
     const [selectedDay, setSelectedDay] = useState<number>(todayDayIndex);
     const isViewingToday = selectedDay === todayDayIndex;
 
@@ -194,18 +195,23 @@ export const HabitTimeline: React.FC<HabitTimelineProps> = React.memo(
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
                 <h3 className="text-sm sm:text-base font-extrabold text-slate-900 truncate">
-                  {WEEKDAY_FULL_LABELS[selectedDay]}&apos;s Timeline
+                  {lang === 'th'
+                    ? `${t.habits.timelineTitle}วัน${weekdayFull[selectedDay]}`
+                    : `${weekdayFull[selectedDay]}'s ${t.habits.timelineTitle}`}
                 </h3>
                 {isViewingToday && (
                   <span className="px-1.5 py-0.5 rounded-md bg-amber-100 border border-amber-300/80 text-amber-900 text-[10px] font-black uppercase tracking-wider shrink-0">
-                    Today
+                    {t.common.today}
                   </span>
                 )}
               </div>
               <p className="text-[11px] text-slate-500 font-medium">
                 {sortedSlots.length === 0
-                  ? 'Free schedule'
-                  : `${sortedSlots.length} ${sortedSlots.length === 1 ? 'block' : 'blocks'} scheduled`}
+                  ? pick('Free schedule', 'ตารางว่าง')
+                  : pick(
+                      `${sortedSlots.length} ${sortedSlots.length === 1 ? 'block' : 'blocks'} scheduled`,
+                      `มี ${sortedSlots.length} ช่วงเวลา`
+                    )}
                 {isViewingToday && (
                   <span className="text-purple-600 font-semibold">
                     {' '}
@@ -222,17 +228,17 @@ export const HabitTimeline: React.FC<HabitTimelineProps> = React.memo(
               data-sound="switch"
               onClick={() => setSelectedDay(todayDayIndex)}
               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold transition shadow-2xs shrink-0"
-              title="Jump back to Today"
+              title={pick('Jump back to Today', 'กลับไปวันนี้')}
             >
               <RotateCcw className="w-3 h-3" />
-              <span>Today</span>
+              <span>{t.common.today}</span>
             </button>
           )}
         </div>
 
         {/* 7-Day Interactive Pill Strip (Sun - Sat) */}
         <div className="grid grid-cols-7 gap-1 bg-purple-50/60 p-1 rounded-xl border border-purple-100/90">
-          {WEEKDAY_SHORT_LABELS.map((label, dayIdx) => {
+          {weekdayShort.map((label, dayIdx) => {
             const isSelected = dayIdx === selectedDay;
             const isToday = dayIdx === todayDayIndex;
             const count = slotCountsByDay[dayIdx];
@@ -272,10 +278,15 @@ export const HabitTimeline: React.FC<HabitTimelineProps> = React.memo(
           <div className="py-10 px-4 text-center rounded-2xl bg-purple-50/40 border border-dashed border-purple-200/90">
             <Clock className="w-8 h-8 text-purple-300 mx-auto mb-2" />
             <p className="text-xs sm:text-sm font-bold text-slate-700">
-              No habits scheduled for {isViewingToday ? 'today' : WEEKDAY_FULL_LABELS[selectedDay]}
+              {isViewingToday
+                ? pick('No habits scheduled for today', 'ไม่มีกิจวัตรที่ตั้งไว้สำหรับวันนี้')
+                : pick(
+                    `No habits scheduled for ${weekdayFull[selectedDay]}`,
+                    `ไม่มีกิจวัตรในวัน${weekdayFull[selectedDay]}`
+                  )}
             </p>
             <p className="text-[11px] text-slate-500 mt-0.5">
-              Tap another day above or add a habit to fill your timeline.
+              {t.habits.noScheduledOnDaySub}
             </p>
           </div>
         ) : (
@@ -356,7 +367,10 @@ export const HabitTimeline: React.FC<HabitTimelineProps> = React.memo(
                             onEditHabit?.(habit);
                           }
                         }}
-                        title={`${habit.title} (${item.startTime}–${item.endTime}) • Click to edit`}
+                        title={pick(
+                          `${habit.title} (${item.startTime}–${item.endTime}) • Click to edit`,
+                          `${habit.title} (${item.startTime}–${item.endTime}) • คลิกเพื่อแก้ไข`
+                        )}
                         className={`w-full h-full rounded-xl border border-l-4 px-2.5 py-1 flex items-center justify-between gap-1.5 cursor-pointer transition-all hover:shadow-md overflow-hidden ${
                           isNow
                             ? 'ring-2 ring-pink-400/80 shadow-sm'
@@ -439,8 +453,10 @@ export const HabitTimeline: React.FC<HabitTimelineProps> = React.memo(
 
         {/* Subtle footer tip */}
         <p className="text-[10.5px] text-slate-400 font-medium flex items-center justify-between px-0.5">
-          <span>Click any block to edit schedule</span>
-          {isViewingToday && onToggleCompletion && <span>Tap ✓ to check off</span>}
+          <span>{pick('Click any block to edit schedule', 'แตะที่บล็อกเพื่อแก้ไขเวลา')}</span>
+          {isViewingToday && onToggleCompletion && (
+            <span>{pick('Tap ✓ to check off', 'แตะ ✓ เพื่อเช็กเสร็จ')}</span>
+          )}
         </p>
       </div>
     );

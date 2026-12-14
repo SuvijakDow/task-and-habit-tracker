@@ -21,6 +21,8 @@ import {
 import { Category, Task, TaskPreset } from '@/types';
 import { useAuth } from '@/context/AuthContext';
 import { useDataRefresh } from '@/context/DataRefreshContext';
+import { useLanguage } from '@/context/LanguageContext';
+import { formatShortDueDateLocalized } from '@/i18n';
 import {
   createTask,
   getUserTasks,
@@ -61,7 +63,6 @@ import {
 } from '@/utils/audio';
 import { buildCategoryMap, getCategoryErrorMessage } from '@/utils/categoryUtils';
 import {
-  formatShortDueDateDisplay,
   formatToDateString,
   parseToDate,
   toLocalDate,
@@ -79,6 +80,7 @@ const COMPLETED_LIST_BATCH_SIZE = 20;
 
 export function TasksPage() {
   const { user, loading: authLoading } = useAuth();
+  const { lang, t, pick } = useLanguage();
   const {
     registerRefreshTasks,
     registerRefreshTaskPresets,
@@ -410,7 +412,10 @@ export function TasksPage() {
       
       // Only show toast after successful save
       if (isTaskNowComplete && !wasAlreadyComplete) {
-        showToast('All subtasks completed! Task marked as done 🎉', 'success');
+        showToast(
+          pick('All subtasks completed! Task marked as done 🎉', 'ทำงานย่อยครบแล้ว! ทำเครื่องหมายงานเสร็จสิ้น 🎉'),
+          'success'
+        );
       }
     } catch (err) {
       console.error('Error toggling subtask:', err);
@@ -460,7 +465,10 @@ export function TasksPage() {
     try {
       await updateTask(taskId, { dueDate: targetDate });
       showToast(
-        `Moved "${currentTask.title}" to ${formatShortDueDateDisplay(targetDate)}`,
+        pick(
+          `Moved "${currentTask.title}" to ${formatShortDueDateLocalized(targetDate, lang)}`,
+          `ย้าย "${currentTask.title}" ไปวันที่ ${formatShortDueDateLocalized(targetDate, lang)}`
+        ),
         'success'
       );
     } catch (err) {
@@ -527,7 +535,10 @@ export function TasksPage() {
           prev.map((t) => (t.id === tempId ? { ...t, id: createdId } : t))
         );
         showToast(
-          `Duplicated "${duplicateTitle}" to ${formatShortDueDateDisplay(targetDate)}`,
+          pick(
+            `Duplicated "${duplicateTitle}" to ${formatShortDueDateLocalized(targetDate, lang)}`,
+            `คัดลอก "${duplicateTitle}" ไปวันที่ ${formatShortDueDateLocalized(targetDate, lang)}`
+          ),
           'success'
         );
       } catch (err) {
@@ -557,7 +568,10 @@ export function TasksPage() {
       try {
         await updateTask(taskId, { subtasks: updatedSubtasks });
         showToast(
-          `Moved "${sourceSubtask.title}" to ${formatShortDueDateDisplay(parseToDate(targetDateKey))}`,
+          pick(
+            `Moved "${sourceSubtask.title}" to ${formatShortDueDateLocalized(parseToDate(targetDateKey), lang)}`,
+            `ย้าย "${sourceSubtask.title}" ไปวันที่ ${formatShortDueDateLocalized(parseToDate(targetDateKey), lang)}`
+          ),
           'success'
         );
       } catch (err) {
@@ -615,7 +629,10 @@ export function TasksPage() {
           ...(shouldReopenParent ? { isCompleted: false } : {}),
         });
         showToast(
-          `Duplicated "${duplicateTitle}" to ${formatShortDueDateDisplay(parseToDate(targetDateKey))}`,
+          pick(
+            `Duplicated "${duplicateTitle}" to ${formatShortDueDateLocalized(parseToDate(targetDateKey), lang)}`,
+            `คัดลอก "${duplicateTitle}" ไปวันที่ ${formatShortDueDateLocalized(parseToDate(targetDateKey), lang)}`
+          ),
           'success'
         );
       } catch (err) {
@@ -675,8 +692,8 @@ export function TasksPage() {
 
       showToast(
         isCompleted
-          ? `Marked ${taskIds.length} task(s) as completed.`
-          : `Moved ${taskIds.length} task(s) back to pending.`,
+          ? pick(`Marked ${taskIds.length} task(s) as completed.`, `ทำเครื่องหมายเสร็จแล้ว ${taskIds.length} งาน`)
+          : pick(`Moved ${taskIds.length} task(s) back to pending.`, `ย้าย ${taskIds.length} งานกลับไปค้างอยู่`),
         'success'
       );
     } catch (err) {
@@ -694,7 +711,7 @@ export function TasksPage() {
       const idSet = new Set(taskIds);
       setTasks((prev) => prev.filter((task) => !idSet.has(task.id)));
       playDeleteSound();
-      showToast(`Deleted ${taskIds.length} task(s).`, 'success');
+      showToast(pick(`Deleted ${taskIds.length} task(s).`, `ลบ ${taskIds.length} งานเรียบร้อย`), 'success');
     } catch (err) {
       showToast('Bulk delete failed. Please try again.', 'error');
       console.error('Error bulk deleting tasks:', err);
@@ -709,7 +726,10 @@ export function TasksPage() {
       await duplicateTask(user.uid, task);
       await loadTasks();
       playActionSound();
-      showToast(`Duplicated "${task.title}" successfully.`, 'success');
+      showToast(
+        pick(`Duplicated "${task.title}" successfully.`, `คัดลอก "${task.title}" เรียบร้อย`),
+        'success'
+      );
     } catch (err) {
       showToast('Could not duplicate task. Please try again.', 'error');
       console.error('Error duplicating task:', err);
@@ -726,7 +746,10 @@ export function TasksPage() {
       await Promise.all(tasksToDuplicate.map((task) => duplicateTask(user.uid, task)));
       await loadTasks();
       playActionSound();
-      showToast(`Duplicated ${tasksToDuplicate.length} task(s).`, 'success');
+      showToast(
+        pick(`Duplicated ${tasksToDuplicate.length} task(s).`, `คัดลอก ${tasksToDuplicate.length} งานเรียบร้อย`),
+        'success'
+      );
     } catch (err) {
       showToast('Bulk duplicate failed. Please try again.', 'error');
       console.error('Error bulk duplicating tasks:', err);
@@ -789,10 +812,13 @@ export function TasksPage() {
     setEditingTask(null);
     if (isCompleted && !wasCompleted) {
       playSuccessSound();
-      showToast('All subtasks completed! Task marked as done 🎉', 'success');
+      showToast(
+        pick('All subtasks completed! Task marked as done 🎉', 'ทำงานย่อยครบแล้ว! ทำเครื่องหมายงานเสร็จสิ้น 🎉'),
+        'success'
+      );
     } else if (!isCompleted && wasCompleted) {
       playUncheckSound();
-      showToast('Task moved back to pending.', 'info');
+      showToast(pick('Task moved back to pending.', 'ย้ายงานกลับไปสถานะค้างอยู่แล้ว'), 'info');
     } else {
       playActionSound();
     }
@@ -809,7 +835,9 @@ export function TasksPage() {
       setTasks((prev) => prev.filter((t) => t.id !== taskId));
       playDeleteSound();
       showToast(
-        targetTask ? `Deleted "${targetTask.title}"` : 'Task deleted.',
+        targetTask
+          ? pick(`Deleted "${targetTask.title}"`, `ลบ "${targetTask.title}" แล้ว`)
+          : pick('Task deleted.', 'ลบงานแล้ว'),
         'success'
       );
     } catch (err) {
@@ -841,7 +869,10 @@ export function TasksPage() {
 
       try {
         await updateTask(taskId, { subtasks: updatedSubtasks, isCompleted: nextIsCompleted });
-        showToast(`Deleted subtask "${targetSubtask.title}"`, 'success');
+        showToast(
+          pick(`Deleted subtask "${targetSubtask.title}"`, `ลบงานย่อย "${targetSubtask.title}" แล้ว`),
+          'success'
+        );
       } catch (err) {
         console.error('Error deleting subtask:', err);
         showToast('Could not delete subtask. Please try again.', 'error');
@@ -877,7 +908,7 @@ export function TasksPage() {
           <div className="flex justify-center mb-3">
             <div className="w-8 h-8 border-4 border-purple-200 border-t-purple-600 rounded-full animate-spin"></div>
           </div>
-          <p className="text-gray-600">Loading your account...</p>
+          <p className="text-gray-600">{t.common.loadingAccount}</p>
         </div>
       </div>
     );
@@ -887,8 +918,8 @@ export function TasksPage() {
     return (
       <div className="flex items-center justify-center min-h-screen bg-gray-50">
         <div className="text-center">
-          <h1 className="text-3xl font-bold text-gray-900 mb-4">Please Sign In</h1>
-          <p className="text-gray-600">You need to be logged in to access tasks.</p>
+          <h1 className="text-3xl font-bold text-gray-900 mb-4">{t.common.pleaseSignIn}</h1>
+          <p className="text-gray-600">{pick('You need to be logged in to access tasks.', 'กรุณาเข้าสู่ระบบเพื่อใช้งานรายการงาน')}</p>
         </div>
       </div>
     );
@@ -943,13 +974,13 @@ export function TasksPage() {
     if (!user) return;
     const preset = await createTaskPreset(user.uid, name, color);
     setPresets((previous) => [...previous, preset]);
-    showToast('Created task preset.', 'success');
+    showToast(pick('Created period.', 'สร้าง Period เรียบร้อย'), 'success');
   };
 
   const handleUpdatePreset = async (presetId: string, updates: Partial<Pick<TaskPreset, 'name' | 'color'>>) => {
     await updateTaskPreset(presetId, updates);
     setPresets((previous) => previous.map((preset) => preset.id === presetId ? { ...preset, ...updates } : preset));
-    showToast('Updated task preset.', 'success');
+    showToast(pick('Updated period.', 'อัปเดต Period เรียบร้อย'), 'success');
   };
 
   const handleDeletePreset = async (presetId: string) => {
@@ -964,7 +995,7 @@ export function TasksPage() {
       setTasks((previous) => previous.filter((task) => !tasksInPreset.some((deletedTask) => deletedTask.id === task.id)));
       setPresets((previous) => previous.filter((preset) => preset.id !== presetId));
       if (presetId === activePresetId) await handleActivatePreset(fallback.id);
-      showToast('Deleted task preset and its tasks.', 'success');
+      showToast(pick('Deleted period and its tasks.', 'ลบ Period และงานภายในเรียบร้อย'), 'success');
     } catch (err) {
       console.error('Error deleting task preset:', err);
       showToast('Could not delete task preset.', 'error');
@@ -1088,12 +1119,12 @@ export function TasksPage() {
                 </div>
                 <div className="min-w-0 flex items-center gap-2 flex-wrap">
                   <h1 className="hero-banner-title text-lg sm:text-2xl font-black text-white tracking-tight">
-                    Task Hub
+                    {t.tasks.hubTitle}
                   </h1>
                   {isAllCaughtUp && (
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-400/25 border border-emerald-300/45 text-emerald-200 text-[10.5px] font-extrabold">
                       <Sparkles className="w-3 h-3 text-emerald-300" />
-                      All Caught Up!
+                      {t.tasks.allCaughtUp}
                     </span>
                   )}
                 </div>
@@ -1104,20 +1135,20 @@ export function TasksPage() {
                   type="button"
                   onClick={() => setIsCalendarModalOpen(true)}
                   className="inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-2 sm:py-2.5 bg-white/15 hover:bg-white/25 text-white border border-white/20 rounded-xl backdrop-blur-md transition-all text-[11px] sm:text-sm font-bold whitespace-nowrap shadow-2xs min-w-0"
-                  title="Deadline Calendar"
+                  title={t.calendar.title}
                 >
                   <CalendarDays className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-pink-200 shrink-0" />
-                  <span className="truncate">Calendar</span>
+                  <span className="truncate">{t.tasks.calendar}</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setIsCategoriesModalOpen(true)}
                   className="inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-2 sm:py-2.5 bg-white/15 hover:bg-white/25 text-white border border-white/20 rounded-xl backdrop-blur-md transition-all text-[11px] sm:text-sm font-bold whitespace-nowrap shadow-2xs min-w-0"
-                  title="Manage Categories"
+                  title={t.tasks.categories}
                 >
                   <FolderTree className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-purple-200 shrink-0" />
-                  <span className="truncate">Categories</span>
+                  <span className="truncate">{t.tasks.categories}</span>
                 </button>
 
                 <button
@@ -1126,7 +1157,7 @@ export function TasksPage() {
                   className="inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2.5 sm:px-4 py-2 sm:py-2.5 bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 text-white rounded-xl shadow-[0_8px_20px_rgba(244,63,94,0.3)] hover:shadow-[0_12px_28px_rgba(244,63,94,0.4)] hover:-translate-y-0.5 transition-all text-[11px] sm:text-sm font-extrabold whitespace-nowrap min-w-0"
                 >
                   <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[2.5] shrink-0" />
-                  <span className="truncate">Add Task</span>
+                  <span className="truncate">{t.tasks.addTask}</span>
                 </button>
               </div>
             </div>
@@ -1136,7 +1167,7 @@ export function TasksPage() {
               <div className="grid grid-cols-4 gap-1.5 sm:gap-2 text-center">
                 <div className="px-1 min-w-0">
                   <div className="text-[9.5px] sm:text-[11px] text-purple-200 uppercase font-bold tracking-wider truncate">
-                    Pending
+                    {t.tasks.pending}
                   </div>
                   <div className="hero-banner-stats-val text-sm sm:text-lg font-black text-amber-300">
                     {periodIncompleteCount}
@@ -1144,7 +1175,7 @@ export function TasksPage() {
                 </div>
                 <div className="px-1 border-l border-white/15 min-w-0">
                   <div className="text-[9.5px] sm:text-[11px] text-purple-200 uppercase font-bold tracking-wider truncate">
-                    Done
+                    {t.tasks.done}
                   </div>
                   <div className="hero-banner-stats-val text-sm sm:text-lg font-black text-emerald-300 inline-flex items-center justify-center gap-1">
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-300 hidden sm:inline shrink-0" />
@@ -1153,7 +1184,7 @@ export function TasksPage() {
                 </div>
                 <div className="px-1 border-l border-white/15 min-w-0">
                   <div className="text-[9.5px] sm:text-[11px] text-purple-200 uppercase font-bold tracking-wider truncate">
-                    Overdue
+                    {t.tasks.overdue}
                   </div>
                   <div
                     className={`hero-banner-stats-val text-sm sm:text-lg font-black inline-flex items-center justify-center gap-1 ${
@@ -1168,7 +1199,7 @@ export function TasksPage() {
                 </div>
                 <div className="px-1 border-l border-white/15 min-w-0">
                   <div className="text-[9.5px] sm:text-[11px] text-purple-200 uppercase font-bold tracking-wider truncate">
-                    Progress
+                    {t.tasks.progress}
                   </div>
                   <div className="hero-banner-stats-val text-sm sm:text-lg font-black text-pink-300">
                     {periodProgressPct}%
@@ -1211,7 +1242,7 @@ export function TasksPage() {
                   aria-label="List view"
                 >
                   <LayoutList className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">List</span>
+                  <span className="hidden sm:inline">{t.common.list}</span>
                 </button>
                 <button
                   type="button"
@@ -1226,7 +1257,7 @@ export function TasksPage() {
                   aria-label="Table view"
                 >
                   <Table2 className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Table</span>
+                  <span className="hidden sm:inline">{t.common.table}</span>
                 </button>
               </div>
 
@@ -1258,7 +1289,7 @@ export function TasksPage() {
                 {isPresetDropdownOpen && (
                   <div className="modal-enter absolute left-0 top-full z-[120] mt-1.5 w-60 rounded-2xl border border-purple-200 bg-white py-1.5 shadow-[0_16px_36px_rgba(88,28,135,0.22)]">
                     <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                      Switch Period
+                      {t.tasks.selectPeriod}
                     </div>
                     <div className="max-h-56 overflow-y-auto">
                       {sortedPresets.map((preset) => {
@@ -1282,7 +1313,7 @@ export function TasksPage() {
                             </div>
                             {isActive && (
                               <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700 shrink-0">
-                                Active
+                                {t.common.active}
                               </span>
                             )}
                           </button>
@@ -1299,7 +1330,7 @@ export function TasksPage() {
                         className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-bold text-purple-700 hover:bg-purple-50 transition-colors"
                       >
                         <Settings2 className="h-3.5 w-3.5 text-purple-600 shrink-0" />
-                        <span>Manage Periods</span>
+                        <span>{t.tasks.managePeriods}</span>
                       </button>
                     </div>
                   </div>
@@ -1327,7 +1358,7 @@ export function TasksPage() {
                     aria-label="Search tasks"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search tasks, subtasks, links..."
+                    placeholder={t.tasks.searchPlaceholder}
                     className="w-full h-9 pr-8 rounded-xl bg-slate-100/80 hover:bg-slate-100 focus:bg-white border border-transparent focus:border-purple-300 text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none transition-all"
                     style={{ paddingLeft: '2.1rem' }}
                   />
@@ -1357,7 +1388,7 @@ export function TasksPage() {
                   }`}
                 >
                   <SlidersHorizontal className="w-3.5 h-3.5" />
-                  <span>Filter</span>
+                  <span>{t.common.filter}</span>
                   {activeDrawerFilterCount > 0 && (
                     <span className="px-1.5 py-0.5 rounded-full bg-white/25 text-[10px] leading-none font-black">
                       {activeDrawerFilterCount}
@@ -1382,7 +1413,7 @@ export function TasksPage() {
                   onClick={handleClearFilters}
                   className="text-xs font-bold text-purple-600 hover:text-purple-800 whitespace-nowrap shrink-0 px-1.5"
                 >
-                  Reset
+                  {t.common.reset}
                 </button>
               )}
             </div>
@@ -1404,7 +1435,7 @@ export function TasksPage() {
                     onClick={handleClearFilters}
                     className="h-9 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold shrink-0"
                   >
-                    Reset
+                    {t.common.reset}
                   </button>
                 )}
               </div>
@@ -1439,14 +1470,14 @@ export function TasksPage() {
           </div>
         ) : loadError && tasks.length === 0 ? (
           <div className="glass-card p-5 sm:p-8 md:p-12 text-center">
-            <h2 className="text-lg sm:text-xl font-semibold text-gray-800 mb-2">Tasks unavailable</h2>
+            <h2 className="text-lg sm:text-xl font-semibold text-gray-800 mb-2">{pick('Tasks unavailable', 'โหลดงานไม่สำเร็จ')}</h2>
             <p className="text-gray-600 mb-5">{loadError}</p>
             <button
               type="button"
               onClick={retryLoadData}
               className="inline-flex items-center justify-center min-h-[44px] px-5 py-2.5 rounded-lg bg-gradient-to-r from-purple-600 to-pink-500 text-white font-semibold hover:from-purple-700 hover:to-pink-600 transition"
             >
-              Retry
+              {t.common.retry}
             </button>
           </div>
         ) : visibleTasks.length === 0 ? (
@@ -1454,15 +1485,15 @@ export function TasksPage() {
             <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-purple-600 via-fuchsia-600 to-pink-500 text-white flex items-center justify-center mx-auto mb-3.5 shadow-md shadow-purple-500/25">
               <ClipboardList className="w-7 h-7 stroke-[2.2] text-white drop-shadow-xs" />
             </div>
-            <h2 className="text-lg sm:text-xl font-black text-gray-900 mb-1.5 tracking-tight">No tasks yet</h2>
-            <p className="text-xs sm:text-sm text-gray-600 mb-5 font-medium max-w-sm mx-auto">Add your first task to start planning your week.</p>
+            <h2 className="text-lg sm:text-xl font-black text-gray-900 mb-1.5 tracking-tight">{t.tasks.noTasksInPeriod}</h2>
+            <p className="text-xs sm:text-sm text-gray-600 mb-5 font-medium max-w-sm mx-auto">{t.tasks.noTasksInPeriodDesc}</p>
             <button
               type="button"
               onClick={() => handleOpenAddModal()}
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-pink-500 hover:from-purple-700 hover:to-pink-600 text-white font-bold text-xs sm:text-sm shadow-md hover:shadow-lg transition-all hover:scale-[1.02]"
             >
               <Plus className="w-4 h-4 stroke-[2.5]" />
-              <span>Add first task</span>
+              <span>{t.tasks.addTask}</span>
             </button>
           </div>
         ) : (
@@ -1499,10 +1530,10 @@ export function TasksPage() {
                         <Search className="w-6 h-6" />
                       </div>
                       <h3 className="text-base sm:text-lg font-bold text-gray-900 mb-1">
-                        No tasks match your filters
+                        {t.tasks.noTasksMatch}
                       </h3>
                       <p className="text-xs sm:text-sm text-gray-500 mb-4">
-                        Try adjusting your search terms or clearing the selected filters.
+                        {pick('Try adjusting your search terms or clearing the selected filters.', 'ลองเปลี่ยนคำค้นหาหรือล้างตัวกรองที่เลือกไว้')}
                       </p>
                       <button
                         type="button"
@@ -1510,7 +1541,7 @@ export function TasksPage() {
                         className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-semibold text-xs sm:text-sm shadow-xs transition"
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
-                        <span>Reset filters</span>
+                        <span>{t.common.resetFilters}</span>
                       </button>
                     </div>
                   ) : (
@@ -1520,7 +1551,7 @@ export function TasksPage() {
                         <div className="flex items-center justify-between mb-3 px-1 gap-2">
                           <h2 className="text-sm sm:text-base md:text-lg font-extrabold text-pink-950 flex items-center gap-2">
                             <ListTodo className="w-4.5 h-4.5 sm:w-5 sm:h-5 text-pink-600" />
-                            <span>Pending Tasks</span>
+                            <span>{t.tasks.pendingTasks}</span>
                             <span className="px-2 py-0.5 text-xs font-bold rounded-full bg-pink-100/90 text-pink-800 border border-pink-200/90">
                               {incompleteTasks.length}
                             </span>
@@ -1532,7 +1563,7 @@ export function TasksPage() {
                             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-pink-50 hover:bg-pink-100 text-pink-700 border border-pink-200/90 text-xs font-bold transition shadow-2xs"
                           >
                             <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
-                            <span>Add</span>
+                            <span>{t.common.add}</span>
                           </button>
                         </div>
 
@@ -1543,10 +1574,10 @@ export function TasksPage() {
                                 <Search className="w-5 h-5" />
                               </div>
                               <h3 className="text-sm sm:text-base font-bold text-gray-900 mb-1">
-                                No pending tasks match your filters
+                                {pick('No pending tasks match your filters', 'ไม่มีงานค้างที่ตรงกับตัวกรอง')}
                               </h3>
                               <p className="text-xs text-gray-500 font-medium mb-3">
-                                There are no incomplete tasks matching the current filters.
+                                {pick('There are no incomplete tasks matching the current filters.', 'ไม่มีงานที่ยังไม่เสร็จตรงตามเงื่อนไขที่เลือก')}
                               </p>
                               <button
                                 type="button"
@@ -1554,7 +1585,7 @@ export function TasksPage() {
                                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-50 border border-purple-200 text-purple-700 hover:bg-purple-100 text-xs font-bold transition"
                               >
                                 <RotateCcw className="w-3 h-3" />
-                                <span>Clear filters</span>
+                                <span>{t.common.resetFilters}</span>
                               </button>
                             </div>
                           ) : (
@@ -1563,10 +1594,10 @@ export function TasksPage() {
                                 <Sparkles className="w-6 h-6 text-white" />
                               </div>
                               <h3 className="text-base sm:text-lg font-extrabold text-emerald-950 mb-1">
-                                All caught up! 🎉
+                                {t.tasks.allCaughtUp} 🎉
                               </h3>
                               <p className="text-xs sm:text-sm text-emerald-700/90 font-medium">
-                                No pending tasks. Great job, everything is complete.
+                                {t.tasks.allDoneCongrats}
                               </p>
                             </div>
                           )
@@ -1601,15 +1632,13 @@ export function TasksPage() {
                                       className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white hover:bg-pink-50 text-pink-800 border border-pink-200/90 text-xs sm:text-sm font-bold shadow-2xs transition"
                                     >
                                       <span>
-                                        Show{' '}
-                                        {Math.min(
-                                          PENDING_LIST_BATCH_SIZE,
-                                          incompleteTasks.length - visiblePendingCount
-                                        )}{' '}
-                                        more
+                                        {pick(
+                                          `Show ${Math.min(PENDING_LIST_BATCH_SIZE, incompleteTasks.length - visiblePendingCount)} more`,
+                                          `แสดงเพิ่มอีก ${Math.min(PENDING_LIST_BATCH_SIZE, incompleteTasks.length - visiblePendingCount)} งาน`
+                                        )}
                                       </span>
                                       <span className="text-pink-500 font-semibold">
-                                        ({incompleteTasks.length - visiblePendingCount} left)
+                                        ({incompleteTasks.length - visiblePendingCount} {t.common.left})
                                       </span>
                                     </button>
                                     <button
@@ -1617,7 +1646,7 @@ export function TasksPage() {
                                       onClick={() => setVisiblePendingCount(incompleteTasks.length)}
                                       className="inline-flex items-center px-3.5 py-2 rounded-xl bg-pink-50/80 hover:bg-pink-100 text-pink-700 border border-pink-200/80 text-xs sm:text-sm font-semibold transition"
                                     >
-                                      Show all ({incompleteTasks.length})
+                                      {pick(`Show all (${incompleteTasks.length})`, `แสดงทั้งหมด (${incompleteTasks.length})`)}
                                     </button>
                                   </>
                                 ) : (
@@ -1626,7 +1655,7 @@ export function TasksPage() {
                                     onClick={() => setVisiblePendingCount(PENDING_LIST_BATCH_SIZE)}
                                     className="inline-flex items-center px-3.5 py-1.5 rounded-xl bg-white/90 hover:bg-pink-50 text-pink-700 border border-pink-200/80 text-xs font-semibold shadow-2xs transition"
                                   >
-                                    Show less
+                                    {pick('Show less', 'ย่อรายการ')}
                                   </button>
                                 )}
                               </div>
@@ -1647,7 +1676,7 @@ export function TasksPage() {
                               aria-expanded={isCompletedExpanded}
                             >
                               <CheckCircle2 className="w-4.5 h-4.5 sm:w-5 sm:h-5 text-emerald-600 shrink-0" />
-                              <span>Completed Tasks</span>
+                              <span>{t.tasks.completedTasks}</span>
                               <span className="px-2 py-0.5 text-xs font-bold rounded-full bg-purple-100/90 text-purple-800 border border-purple-200/90">
                                 {completedTasks.length}
                               </span>
@@ -1660,8 +1689,10 @@ export function TasksPage() {
 
                             {isCompletedExpanded && completedTasks.length > COMPLETED_LIST_BATCH_SIZE && (
                               <span className="text-[11px] sm:text-xs font-semibold text-purple-700/75 whitespace-nowrap">
-                                Showing {Math.min(visibleCompletedCount, completedTasks.length)} of{' '}
-                                {completedTasks.length}
+                                {pick(
+                                  `Showing ${Math.min(visibleCompletedCount, completedTasks.length)} of ${completedTasks.length}`,
+                                  `แสดง ${Math.min(visibleCompletedCount, completedTasks.length)} จาก ${completedTasks.length}`
+                                )}
                               </span>
                             )}
                           </div>
@@ -1700,15 +1731,13 @@ export function TasksPage() {
                                         className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white hover:bg-purple-50 text-purple-800 border border-purple-200/90 text-xs sm:text-sm font-bold shadow-2xs transition"
                                       >
                                         <span>
-                                          Show{' '}
-                                          {Math.min(
-                                            COMPLETED_LIST_BATCH_SIZE,
-                                            completedTasks.length - visibleCompletedCount
-                                          )}{' '}
-                                          more
+                                          {pick(
+                                            `Show ${Math.min(COMPLETED_LIST_BATCH_SIZE, completedTasks.length - visibleCompletedCount)} more`,
+                                            `แสดงเพิ่มอีก ${Math.min(COMPLETED_LIST_BATCH_SIZE, completedTasks.length - visibleCompletedCount)} งาน`
+                                          )}
                                         </span>
                                         <span className="text-purple-500 font-semibold">
-                                          ({completedTasks.length - visibleCompletedCount} left)
+                                          ({completedTasks.length - visibleCompletedCount} {t.common.left})
                                         </span>
                                       </button>
                                       <button
@@ -1718,7 +1747,7 @@ export function TasksPage() {
                                         }
                                         className="inline-flex items-center px-3.5 py-2 rounded-xl bg-purple-50/90 hover:bg-purple-100 text-purple-700 border border-purple-200/80 text-xs sm:text-sm font-semibold transition"
                                       >
-                                        Show all ({completedTasks.length})
+                                        {pick(`Show all (${completedTasks.length})`, `แสดงทั้งหมด (${completedTasks.length})`)}
                                       </button>
                                     </>
                                   ) : (
@@ -1729,7 +1758,7 @@ export function TasksPage() {
                                       }
                                       className="inline-flex items-center px-3.5 py-1.5 rounded-xl bg-white/90 hover:bg-purple-50 text-purple-700 border border-purple-200/80 text-xs font-semibold shadow-2xs transition"
                                     >
-                                      Show less
+                                      {pick('Show less', 'ย่อรายการ')}
                                     </button>
                                   )}
                                 </div>
@@ -1784,9 +1813,9 @@ export function TasksPage() {
         {/* Delete Confirmation Modal */}
         <ConfirmDialog
           isOpen={Boolean(deletingTaskId)}
-          title="Delete Task?"
-          description="Are you sure you want to delete this task? This action cannot be undone."
-          confirmLabel="Delete"
+          title={t.tasks.deleteTaskTitle}
+          description={t.tasks.deleteTaskDesc}
+          confirmLabel={t.common.delete}
           tone="danger"
           onCancel={handleCancelDelete}
           onConfirm={handleConfirmDelete}

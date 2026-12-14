@@ -40,6 +40,8 @@ import { CalendarDragGhost, CalendarDropActionPopover } from './CalendarDragOver
 import { CalendarMonthYearPicker } from './CalendarMonthYearPicker';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { playSwitchSound } from '@/utils/audio';
+import { useLanguage } from '@/context/LanguageContext';
+import { formatDayMonth, formatDayMonthYear, formatMonthYear } from '@/i18n';
 
 interface TaskCalendarModalProps {
   isOpen: boolean;
@@ -82,6 +84,7 @@ export const TaskCalendarModal: React.FC<TaskCalendarModalProps> = ({
   onDuplicateSubtaskToDate,
   togglingTaskId,
 }) => {
+  const { lang, t, pick } = useLanguage();
   const [viewMode, setViewMode] = useState<'month' | 'week'>('month');
   const [anchorDate, setAnchorDate] = useState<Date>(() => new Date());
   const [selectedDate, setSelectedDate] = useState<Date>(() => new Date());
@@ -425,18 +428,18 @@ export const TaskCalendarModal: React.FC<TaskCalendarModalProps> = ({
 
   const headerDateLabel = useMemo(() => {
     if (viewMode === 'month') {
-      return format(anchorDate, 'MMMM yyyy');
+      return formatMonthYear(anchorDate, lang);
     }
     const first = weekDays[0];
     const last = weekDays[6];
     if (first.getMonth() === last.getMonth()) {
-      return `${format(first, 'd')} – ${format(last, 'd MMM yyyy')}`;
+      return `${format(first, 'd')} – ${formatDayMonthYear(last, lang)}`;
     }
     if (first.getFullYear() === last.getFullYear()) {
-      return `${format(first, 'd MMM')} – ${format(last, 'd MMM yyyy')}`;
+      return `${formatDayMonth(first, lang)} – ${formatDayMonthYear(last, lang)}`;
     }
-    return `${format(first, 'd MMM yyyy')} – ${format(last, 'd MMM yyyy')}`;
-  }, [viewMode, anchorDate, weekDays]);
+    return `${formatDayMonthYear(first, lang)} – ${formatDayMonthYear(last, lang)}`;
+  }, [viewMode, anchorDate, weekDays, lang]);
 
   if (!isOpen) return null;
 
@@ -466,13 +469,13 @@ export const TaskCalendarModal: React.FC<TaskCalendarModalProps> = ({
                 </div>
                 <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
                   <h2 className="text-sm sm:text-base font-black text-white tracking-tight leading-none truncate">
-                    Deadline Calendar
+                    {t.calendar.title}
                   </h2>
                   <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/15 text-amber-300 border border-white/20 leading-none shrink-0">
-                    <span>{periodSummary.pending} pending</span>
+                    <span>{pick(`${periodSummary.pending} pending`, `ค้าง ${periodSummary.pending}`)}</span>
                     {!hideCompleted && periodSummary.completed > 0 && (
                       <span className="text-emerald-300 font-semibold">
-                        · {periodSummary.completed} done
+                        · {pick(`${periodSummary.completed} done`, `เสร็จ ${periodSummary.completed}`)}
                       </span>
                     )}
                   </span>
@@ -504,8 +507,8 @@ export const TaskCalendarModal: React.FC<TaskCalendarModalProps> = ({
                     data-sound="switch"
                     onClick={handlePrev}
                     className="h-7 w-8 sm:h-7 sm:w-7 rounded-md text-purple-100 hover:text-white hover:bg-white/20 flex items-center justify-center transition shrink-0"
-                    title={viewMode === 'month' ? 'Previous month' : 'Previous week'}
-                    aria-label={viewMode === 'month' ? 'Previous month' : 'Previous week'}
+                    title={viewMode === 'month' ? t.calendar.prevMonth : t.calendar.prevWeek}
+                    aria-label={viewMode === 'month' ? t.calendar.prevMonth : t.calendar.prevWeek}
                   >
                     <ChevronLeft className="w-3.5 h-3.5" />
                   </button>
@@ -516,7 +519,7 @@ export const TaskCalendarModal: React.FC<TaskCalendarModalProps> = ({
                     className={`flex-1 sm:flex-none h-7 px-2 rounded-md text-xs font-extrabold text-white min-w-[116px] sm:min-w-[138px] inline-flex items-center justify-center gap-1 transition select-none leading-none ${
                       isMonthPickerOpen ? 'bg-white/25' : 'hover:bg-white/20'
                     }`}
-                    title="Click to jump to any month or year"
+                    title={t.calendar.jumpToMonthYear}
                     aria-expanded={isMonthPickerOpen}
                     aria-haspopup="dialog"
                   >
@@ -532,8 +535,8 @@ export const TaskCalendarModal: React.FC<TaskCalendarModalProps> = ({
                     data-sound="switch"
                     onClick={handleNext}
                     className="h-7 w-8 sm:h-7 sm:w-7 rounded-md text-purple-100 hover:text-white hover:bg-white/20 flex items-center justify-center transition shrink-0"
-                    title={viewMode === 'month' ? 'Next month' : 'Next week'}
-                    aria-label={viewMode === 'month' ? 'Next month' : 'Next week'}
+                    title={viewMode === 'month' ? t.calendar.nextMonth : t.calendar.nextWeek}
+                    aria-label={viewMode === 'month' ? t.calendar.nextMonth : t.calendar.nextWeek}
                   >
                     <ChevronRight className="w-3.5 h-3.5" />
                   </button>
@@ -549,7 +552,7 @@ export const TaskCalendarModal: React.FC<TaskCalendarModalProps> = ({
                       : 'bg-white/15 text-white border-white/25 hover:bg-white/25'
                   }`}
                 >
-                  Today
+                  {t.calendar.today}
                 </button>
               </div>
 
@@ -564,14 +567,14 @@ export const TaskCalendarModal: React.FC<TaskCalendarModalProps> = ({
                       ? 'bg-pink-500 text-white border-pink-400'
                       : 'bg-white/15 text-purple-100 border-white/25 hover:bg-white/25 hover:text-white'
                   }`}
-                  title={hideCompleted ? 'Showing pending only' : 'Showing all tasks (including completed)'}
+                  title={hideCompleted ? pick('Showing pending only', 'แสดงเฉพาะงานที่ยังค้างอยู่') : pick('Showing all tasks (including completed)', 'แสดงงานทั้งหมด (รวมที่เสร็จแล้ว)')}
                 >
                   {hideCompleted ? (
                     <EyeOff className="w-3.5 h-3.5 shrink-0" />
                   ) : (
                     <Eye className="w-3.5 h-3.5 text-pink-200 shrink-0" />
                   )}
-                  <span>{hideCompleted ? 'Pending' : 'All'}</span>
+                  <span>{hideCompleted ? t.tasks.pending : t.calendar.all}</span>
                 </button>
 
                 {hasMultiplePresets && (
@@ -584,10 +587,10 @@ export const TaskCalendarModal: React.FC<TaskCalendarModalProps> = ({
                         ? 'bg-pink-500 text-white border-pink-400'
                         : 'bg-white/15 text-purple-100 border-white/25 hover:bg-white/25 hover:text-white'
                     }`}
-                    title="Switch between current period and all periods"
+                    title={pick('Switch between current period and all periods', 'สลับระหว่าง Period ปัจจุบันกับทั้งหมด')}
                   >
                     <Layers className={`w-3.5 h-3.5 shrink-0 ${scopeAllPresets ? 'text-white' : 'text-amber-200'}`} />
-                    <span>{scopeAllPresets ? 'All Periods' : 'Period'}</span>
+                    <span>{scopeAllPresets ? t.calendar.allPeriods : t.tasks.period}</span>
                   </button>
                 )}
 
@@ -603,7 +606,7 @@ export const TaskCalendarModal: React.FC<TaskCalendarModalProps> = ({
                     }`}
                   >
                     <LayoutGrid className="w-3.5 h-3.5 shrink-0" />
-                    <span>Month</span>
+                    <span>{t.calendar.month}</span>
                   </button>
                   <button
                     type="button"
@@ -619,7 +622,7 @@ export const TaskCalendarModal: React.FC<TaskCalendarModalProps> = ({
                     }`}
                   >
                     <Columns3 className="w-3.5 h-3.5 shrink-0" />
-                    <span>Week</span>
+                    <span>{t.calendar.week}</span>
                   </button>
                 </div>
 
@@ -720,23 +723,25 @@ export const TaskCalendarModal: React.FC<TaskCalendarModalProps> = ({
       />
       <ConfirmDialog
         isOpen={Boolean(deletingItem)}
-        title={deletingItem?.type === 'subtask' ? 'Delete Subtask?' : 'Delete Task?'}
+        title={deletingItem?.type === 'subtask' ? pick('Delete Subtask?', 'ลบงานย่อยนี้ไหม?') : t.tasks.deleteTaskTitle}
         description={
           deletingItem?.type === 'subtask' ? (
             <>
-              Remove subtask <span className="font-bold text-gray-900">"{deletingItem.title}"</span>{' '}
-              from <span className="font-semibold text-purple-800">"{deletingItem.parentTask.title}"</span>?
+              {pick('Remove subtask ', 'ลบงานย่อย ')}
+              <span className="font-bold text-gray-900">"{deletingItem.title}"</span>{' '}
+              {pick('from ', 'ออกจาก ')}
+              <span className="font-semibold text-purple-800">"{deletingItem.parentTask.title}"</span>?
             </>
           ) : (
             <>
-              Are you sure you want to delete{' '}
-              <span className="font-bold text-gray-900">"{deletingItem?.title}"</span>? This action
-              cannot be undone.
+              {pick('Are you sure you want to delete ', 'ต้องการลบงาน ')}
+              <span className="font-bold text-gray-900">"{deletingItem?.title}"</span>
+              {pick('? This action cannot be undone.', ' ใช่ไหม? เมื่อลบแล้วจะกู้คืนไม่ได้')}
             </>
           )
         }
-        confirmLabel="Delete"
-        loadingLabel="Deleting..."
+        confirmLabel={t.common.delete}
+        loadingLabel={t.common.deleting}
         isLoading={isDeletingItem}
         tone="danger"
         onCancel={() => {

@@ -1,5 +1,6 @@
 import React from 'react';
 import { AlertTriangle } from 'lucide-react';
+import { useLanguage } from '@/context/LanguageContext';
 
 interface DeleteAccountDialogProps {
   isOpen: boolean;
@@ -28,6 +29,7 @@ export const DeleteAccountDialog: React.FC<DeleteAccountDialogProps> = ({
   onCancel,
   onConfirm,
 }) => {
+  const { t, pick } = useLanguage();
   if (!isOpen) return null;
 
   const canDelete =
@@ -43,9 +45,14 @@ export const DeleteAccountDialog: React.FC<DeleteAccountDialogProps> = ({
             <AlertTriangle size={20} />
           </div>
           <div>
-            <h3 className="text-lg font-bold text-gray-900">Delete your account?</h3>
+            <h3 className="text-lg font-bold text-gray-900">
+              {pick('Delete your account?', 'ยืนยันลบบัญชีถาวร?')}
+            </h3>
             <p className="mt-1 text-sm text-gray-600">
-              This cannot be undone. All of your stored data will be permanently removed.
+              {pick(
+                'This cannot be undone. All of your stored data will be permanently removed.',
+                'ไม่สามารถย้อนกลับได้ ข้อมูลทั้งหมดในบัญชีของคุณจะถูกลบอย่างถาวร'
+              )}
             </p>
           </div>
         </div>
@@ -60,7 +67,7 @@ export const DeleteAccountDialog: React.FC<DeleteAccountDialogProps> = ({
           {usesPasswordProvider && (
             <div>
               <label htmlFor="delete-password" className="mb-1 block text-sm font-semibold text-gray-700">
-                Password
+                {t.auth.password}
               </label>
               <input
                 id="delete-password"
@@ -78,7 +85,14 @@ export const DeleteAccountDialog: React.FC<DeleteAccountDialogProps> = ({
               htmlFor="delete-confirmation"
               className="mb-1 block text-sm font-semibold text-gray-700"
             >
-              Type <span className="font-bold text-rose-600">{deleteConfirmName}</span> to confirm
+              {pick(
+                <>
+                  Type <span className="font-bold text-rose-600">{deleteConfirmName}</span> to confirm
+                </>,
+                <>
+                  พิมพ์ <span className="font-bold text-rose-600">{deleteConfirmName}</span> เพื่อยืนยัน
+                </>
+              )}
             </label>
             <input
               id="delete-confirmation"
@@ -99,7 +113,7 @@ export const DeleteAccountDialog: React.FC<DeleteAccountDialogProps> = ({
             disabled={isDeleting}
             className="rounded-xl px-4 py-2 text-sm font-semibold text-gray-600 hover:bg-gray-100 disabled:opacity-50"
           >
-            Cancel
+            {t.common.cancel}
           </button>
           <button
             type="button"
@@ -107,7 +121,7 @@ export const DeleteAccountDialog: React.FC<DeleteAccountDialogProps> = ({
             disabled={!canDelete}
             className="rounded-xl bg-rose-600 px-4 py-2 text-sm font-bold text-white hover:bg-rose-700 disabled:opacity-50 transition"
           >
-            {isDeleting ? 'Deleting...' : 'Delete Permanently'}
+            {isDeleting ? t.common.deleting : t.settings.deleteAccountBtn}
           </button>
         </div>
       </div>

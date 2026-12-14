@@ -2,6 +2,7 @@ import { memo, useEffect, useState } from 'react';
 import { AlertTriangle, CalendarClock, ChevronDown, FolderTree, Star } from 'lucide-react';
 import { Category } from '@/types';
 import { QuickFilter } from '@/utils/taskUtils';
+import { useLanguage } from '@/context/LanguageContext';
 
 export interface QuickFilterCounts {
   all: number;
@@ -24,6 +25,7 @@ export const CategoryFilterDropdown = memo(function CategoryFilterDropdown({
   onCategoryFilterChange,
   className = '',
 }: CategoryFilterDropdownProps) {
+  const { t, pick } = useLanguage();
   const [isCategoryOpen, setIsCategoryOpen] = useState(false);
 
   useEffect(() => {
@@ -64,7 +66,7 @@ export const CategoryFilterDropdown = memo(function CategoryFilterDropdown({
             <FolderTree className="w-3.5 h-3.5 text-purple-600 shrink-0" />
           )}
           <span className="truncate font-bold">
-            {selectedCategory ? selectedCategory.name : 'All Categories'}
+            {selectedCategory ? selectedCategory.name : t.tasks.allCategories}
           </span>
         </div>
         <ChevronDown
@@ -77,7 +79,7 @@ export const CategoryFilterDropdown = memo(function CategoryFilterDropdown({
       {isCategoryOpen && (
         <div className="modal-enter absolute left-0 top-full z-[120] mt-1.5 w-56 max-h-64 overflow-y-auto rounded-2xl border border-purple-200 bg-white py-1.5 shadow-[0_16px_36px_rgba(88,28,135,0.22)]">
           <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-            Filter by Category
+            {pick('Filter by Category', 'กรองตามหมวดหมู่')}
           </div>
           <button
             type="button"
@@ -90,7 +92,7 @@ export const CategoryFilterDropdown = memo(function CategoryFilterDropdown({
               categoryFilter === 'all' ? 'bg-purple-50 text-purple-900 font-bold' : 'text-slate-700'
             }`}
           >
-            <span>All Categories</span>
+            <span>{t.tasks.allCategories}</span>
             {categoryFilter === 'all' && <span className="w-1.5 h-1.5 rounded-full bg-purple-600" />}
           </button>
           {categories.map((cat) => {
@@ -136,6 +138,7 @@ export const TaskQuickFilterPills = memo(function TaskQuickFilterPills({
   onQuickFilterChange,
   counts,
 }: TaskQuickFilterPillsProps) {
+  const { t } = useLanguage();
   return (
     <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
       <button
@@ -148,7 +151,7 @@ export const TaskQuickFilterPills = memo(function TaskQuickFilterPills({
             : 'text-slate-600 hover:bg-purple-50 hover:text-purple-900'
         }`}
       >
-        All{counts ? ` (${counts.all})` : ''}
+        {t.tasks.filterAll}{counts ? ` (${counts.all})` : ''}
       </button>
 
       <button
@@ -164,7 +167,7 @@ export const TaskQuickFilterPills = memo(function TaskQuickFilterPills({
         }`}
       >
         <AlertTriangle className="w-3 h-3 shrink-0" />
-        <span>Overdue{counts ? ` (${counts.overdue})` : ''}</span>
+        <span>{t.tasks.filterOverdue}{counts ? ` (${counts.overdue})` : ''}</span>
       </button>
 
       <button
@@ -179,7 +182,7 @@ export const TaskQuickFilterPills = memo(function TaskQuickFilterPills({
             : 'text-slate-500 hover:bg-amber-50 hover:text-amber-800'
         }`}
       >
-        Today{counts ? ` (${counts.today})` : ''}
+        {t.tasks.filterToday}{counts ? ` (${counts.today})` : ''}
       </button>
 
       <button
@@ -193,7 +196,7 @@ export const TaskQuickFilterPills = memo(function TaskQuickFilterPills({
         }`}
       >
         <CalendarClock className="w-3 h-3 shrink-0" />
-        <span>7 Days{counts ? ` (${counts.week})` : ''}</span>
+        <span>{t.tasks.filter7Days}{counts ? ` (${counts.week})` : ''}</span>
       </button>
 
       <button
@@ -211,7 +214,7 @@ export const TaskQuickFilterPills = memo(function TaskQuickFilterPills({
             quickFilter === 'starred' ? 'fill-amber-950 text-amber-950' : 'text-amber-500'
           }`}
         />
-        <span>Starred{counts ? ` (${counts.starred})` : ''}</span>
+        <span>{t.tasks.filterStarred}{counts ? ` (${counts.starred})` : ''}</span>
       </button>
     </div>
   );

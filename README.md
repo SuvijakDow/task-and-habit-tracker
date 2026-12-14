@@ -17,7 +17,7 @@ A fast, modular productivity web application for managing period-based tasks, da
 | 📋 **Task Hub** | Period-based tasks, subtask deadlines, interactive **Deadline Calendar**, sticky 7-day focus radar, Link Smart Chips |
 | 🔄 **Daily Habits** | Split Checklist + live **`NOW` Timeline**, shared lifetime habits with **per-routine schedules**, weekly timetable export |
 | 📊 **Analytics** | Dual-mode (`Habits \| Tasks`) Bento dashboard, 14-day momentum, weekday rhythm, editable **Contribution Heatmaps** |
-| 🎨 **Experience** | Thai-tuned typography, 4 Web Audio sound themes, Gradient / Solid mode, **Standalone PWA**, JSON Backup v2.3 |
+| 🎨 **Experience** | **Thai / English (`EN \| ไทย`)** switcher, Thai-tuned typography, 4 sound themes, **Standalone PWA**, JSON Backup v2.4 |
 
 ---
 
@@ -39,10 +39,11 @@ A fast, modular productivity web application for managing period-based tasks, da
 - ✏️ **Editable History** — GitHub-style contribution heatmap with clickable past cells (`Completed`, `Partial`, `Not Scheduled`, `Missed`) and instant optimistic updates.
 
 ### 🎨 Customization, Audio & PWA
+- 🌐 **Thai / English Localization (`EN / ไทย`)** — Instant live-preview language switching in Settings (plus quick toggle on the login screen), natural Thai + loanword phrasing, AD-year dates, and cloud sync across devices.
 - 🧭 **Unified Sticky Navbar & Floating Mobile Dock** — Single-bar Desktop header with `1`/`2`/`3` tab shortcuts and a floating glass pill dock on Mobile/iPad.
 - 🔤 **Thai-Optimized Typography & Themes** — 11 curated Thai/English fonts (incl. *IBM Plex Sans Thai*, *Bai Jamjuree*, *Prompt*, *Kanit*) with **Font Weight** & **Letter Spacing** tuning, live preview, and **Gradient / Solid Color** modes.
 - 🔊 **Tactile Sound Engine** — 4 Web Audio themes (*Soft Bubble*, *Crisp Minimal*, *Playful Chime*, *Muted*) with volume slider and GPU click-spark effects.
-- 📱 **Installable PWA & JSON Backup v2.3** — Fullscreen standalone PWA for iPadOS/iOS & Android, plus full JSON **Export / Replace / Merge** backups synced across all modules.
+- 📱 **Installable PWA & JSON Backup v2.4** — Fullscreen standalone PWA for iPadOS/iOS & Android, plus full JSON **Export / Replace / Merge** backups covering all tasks, routines, habits, and Settings (profile, language, typography, theme & audio).
 
 <details>
 <summary>⌨️ <b>Keyboard Shortcuts & Calendar Color Guide</b></summary>
@@ -130,7 +131,12 @@ src/
 │   └── defaults.ts                     # Default category/preset names & weekday constants
 ├── context/
 │   ├── AuthContext.tsx                 # Firebase Auth state & user profile synchronization
-│   └── DataRefreshContext.tsx          # Cross-page refresh coordination
+│   ├── DataRefreshContext.tsx          # Cross-page refresh coordination
+│   └── LanguageContext.tsx             # Reactive Thai/English language provider & useLanguage() hook
+├── i18n/
+│   ├── types.ts                        # Strongly-typed translation dictionary schema
+│   ├── en.ts / th.ts                   # English & natural Thai UI dictionaries
+│   └── index.ts                        # Language persistence & localized AD-year date formatters
 ├── types/
 │   └── index.ts                        # Shared domain interfaces (Task, DailyHabit, Category, etc.)
 ├── utils/
@@ -163,7 +169,7 @@ src/
 │   ├── settings/                       # SettingsModal, ProfileSection, AppearanceSoundSection, DataDangerZoneTab, ImportBackupDialog, DeleteAccountDialog
 │   └── modals/                         # CategoriesModal, TaskFormModal, ManageTaskPresetsModal, ManageHabitSetsModal, WeeklyScheduleModal, EditHabitHistoryModal
 ├── pages/
-│   ├── AuthPage.tsx                    # Split-panel authentication shell & Settings/Sign Out modals
+│   ├── AuthPage.tsx                    # Minimal split-panel login with live product visual preview & EN/ไทย toggle
 │   ├── MainPage.tsx                    # Unified Sticky Top Bar, Mobile Floating Dock & lazy-loaded tab router
 │   ├── TasksPage.tsx                   # Task Hub Split Focus orchestrator with progressive rendering
 │   ├── HabitsPage.tsx                  # Daily Habits Split Workspace (Checklist, Sticky Timeline & Table)

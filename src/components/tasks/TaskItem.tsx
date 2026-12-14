@@ -11,11 +11,9 @@ import {
   Trash2,
 } from 'lucide-react';
 import { Category, Task } from '@/types';
-import {
-  formatDueDateDisplay,
-  formatShortDueDateDisplay,
-  getDeadlineStatus,
-} from '@/utils/dateUtils';
+import { getDeadlineStatus } from '@/utils/dateUtils';
+import { formatDayMonthYear, formatShortDueDateLocalized } from '@/i18n';
+import { useLanguage } from '@/context/LanguageContext';
 import {
   getEarliestIncompleteSubtask,
   getEffectiveTaskDueDate,
@@ -51,6 +49,7 @@ export const TaskItem = React.memo(function TaskItem({
   onDuplicate,
   isToggling,
 }: TaskItemProps) {
+  const { lang, t, pick } = useLanguage();
   const [isExpanded, setIsExpanded] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const mobileMenuRef = useRef<HTMLDivElement>(null);
@@ -80,8 +79,8 @@ export const TaskItem = React.memo(function TaskItem({
     totalSubtasks > 0 ? Math.round((completedSubtasks / totalSubtasks) * 100) : 0;
 
   const effectiveDueDate = getEffectiveTaskDueDate(task);
-  const effectiveDeadlineStatus = getDeadlineStatus(effectiveDueDate);
-  const mainDeadlineStatus = task.dueDate ? getDeadlineStatus(task.dueDate) : null;
+  const effectiveDeadlineStatus = getDeadlineStatus(effectiveDueDate, lang);
+  const mainDeadlineStatus = task.dueDate ? getDeadlineStatus(task.dueDate, lang) : null;
   const deadlineType =
     !task.isCompleted && effectiveDeadlineStatus ? effectiveDeadlineStatus.type : 'normal';
 
@@ -114,7 +113,7 @@ export const TaskItem = React.memo(function TaskItem({
         <div className="absolute inset-0 bg-white/75 backdrop-blur-[2px] rounded-2xl flex items-center justify-center z-20">
           <div className="flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-white shadow-sm border border-purple-100">
             <div className="w-4 h-4 border-2 border-purple-200 border-t-purple-600 rounded-full animate-spin" />
-            <span className="text-xs font-bold text-purple-700">Updating...</span>
+            <span className="text-xs font-bold text-purple-700">{pick('Updating...', 'กำลังอัปเดต...')}</span>
           </div>
         </div>
       )}
@@ -184,8 +183,8 @@ export const TaskItem = React.memo(function TaskItem({
                     ? 'bg-amber-100/90 text-amber-500 border border-amber-300/90'
                     : 'text-slate-300 hover:text-amber-500 hover:bg-amber-50'
                 }`}
-                title={task.isStarred ? 'Unstar task' : 'Star task'}
-                aria-label={task.isStarred ? `Unstar ${task.title}` : `Star ${task.title}`}
+                title={task.isStarred ? t.tasks.unstarTask : t.tasks.starTask}
+                aria-label={task.isStarred ? `${t.tasks.unstarTask} ${task.title}` : `${t.tasks.starTask} ${task.title}`}
               >
                 <Star
                   className={`w-3.5 h-3.5 sm:w-4 sm:h-4 transition-transform duration-150 ${
@@ -201,8 +200,8 @@ export const TaskItem = React.memo(function TaskItem({
                 type="button"
                 onClick={() => onEdit(task)}
                 className="h-7 w-7 rounded-xl text-slate-400 hover:text-purple-700 hover:bg-purple-50 transition flex items-center justify-center"
-                title="Edit task"
-                aria-label={`Edit ${task.title}`}
+                title={t.tasks.editTask}
+                aria-label={`${t.common.edit} ${task.title}`}
               >
                 <Pencil className="w-3.5 h-3.5" />
               </button>
@@ -210,8 +209,8 @@ export const TaskItem = React.memo(function TaskItem({
                 type="button"
                 onClick={() => onDuplicate(task)}
                 className="h-7 w-7 rounded-xl text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition flex items-center justify-center"
-                title="Duplicate task"
-                aria-label={`Duplicate ${task.title}`}
+                title={t.tasks.duplicateTask}
+                aria-label={`${t.tasks.duplicateTask} ${task.title}`}
               >
                 <Copy className="w-3.5 h-3.5" />
               </button>
@@ -219,8 +218,8 @@ export const TaskItem = React.memo(function TaskItem({
                 type="button"
                 onClick={() => onDelete(task.id)}
                 className="h-7 w-7 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition flex items-center justify-center"
-                title="Delete task"
-                aria-label={`Delete ${task.title}`}
+                title={t.common.delete}
+                aria-label={`${t.common.delete} ${task.title}`}
               >
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
@@ -249,7 +248,7 @@ export const TaskItem = React.memo(function TaskItem({
                     className="w-full px-3 py-2 text-left flex items-center gap-2 text-slate-700 hover:bg-purple-50 hover:text-purple-700 font-semibold transition-colors"
                   >
                     <Pencil className="w-3.5 h-3.5 text-purple-600" />
-                    <span>Edit</span>
+                    <span>{t.common.edit}</span>
                   </button>
                   <button
                     type="button"
@@ -260,7 +259,7 @@ export const TaskItem = React.memo(function TaskItem({
                     className="w-full px-3 py-2 text-left flex items-center gap-2 text-slate-700 hover:bg-purple-50 hover:text-purple-700 font-semibold transition-colors"
                   >
                     <Copy className="w-3.5 h-3.5 text-indigo-500" />
-                    <span>Duplicate</span>
+                    <span>{t.calendar.duplicate}</span>
                   </button>
                   <button
                     type="button"
@@ -271,7 +270,7 @@ export const TaskItem = React.memo(function TaskItem({
                     className="w-full px-3 py-2 text-left flex items-center gap-2 text-rose-600 hover:bg-rose-50 font-semibold transition-colors border-t border-slate-100"
                   >
                     <Trash2 className="w-3.5 h-3.5 text-rose-500" />
-                    <span>Delete</span>
+                    <span>{t.common.delete}</span>
                   </button>
                 </div>
               )}
@@ -297,21 +296,24 @@ export const TaskItem = React.memo(function TaskItem({
             (task.isCompleted ? (
               <span
                 className="inline-flex items-center gap-1 text-[10.5px] sm:text-xs font-semibold px-2 py-0.5 rounded-lg bg-slate-100/90 text-slate-500 border border-slate-200/80 whitespace-nowrap shrink-0"
-                title={`Completed • Due was ${formatDueDateDisplay(task.dueDate)}`}
+                title={pick(
+                  `Completed • Due was ${formatDayMonthYear(task.dueDate, lang)}`,
+                  `เสร็จแล้ว • กำหนดส่ง ${formatDayMonthYear(task.dueDate, lang)}`
+                )}
               >
                 <CalendarDays className="w-3 h-3 text-slate-400 shrink-0" />
-                <span>{formatShortDueDateDisplay(task.dueDate)}</span>
+                <span>{formatShortDueDateLocalized(task.dueDate, lang)}</span>
               </span>
             ) : mainDeadlineStatus ? (
               <span
                 className={`inline-flex items-center gap-1 text-[10.5px] sm:text-xs font-bold px-2 py-0.5 rounded-lg border whitespace-nowrap shrink-0 ${mainDeadlineStatus.className}`}
-                title={`${formatDueDateDisplay(task.dueDate)} • ${mainDeadlineStatus.text}`}
+                title={`${formatDayMonthYear(task.dueDate, lang)} • ${mainDeadlineStatus.text}`}
               >
                 <CalendarDays className="w-3 h-3 shrink-0 opacity-85" />
                 <span>
                   {mainDeadlineStatus.type === 'today'
-                    ? 'Due today'
-                    : `${formatShortDueDateDisplay(task.dueDate)} · ${mainDeadlineStatus.shortText}`}
+                    ? t.tasks.dueToday
+                    : `${formatShortDueDateLocalized(task.dueDate, lang)} · ${mainDeadlineStatus.shortText}`}
                 </span>
               </span>
             ) : null)}
@@ -367,7 +369,7 @@ export const TaskItem = React.memo(function TaskItem({
             <div className="flex items-center justify-between text-xs font-bold text-purple-900 px-0.5 pb-1.5 border-b border-purple-200/70">
               <span className="flex items-center gap-1.5">
                 <ListChecks className="w-3.5 h-3.5 text-purple-700" />
-                <span>Subtasks Progress</span>
+                <span>{pick('Subtasks Progress', 'ความคืบหน้างานย่อย')}</span>
               </span>
               <span className="font-extrabold text-purple-700 bg-white border border-purple-200 px-2 py-0.5 rounded-full text-[10.5px]">
                 {completedSubtasks}/{totalSubtasks} ({progressPercent}%)

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ChevronDown, Layers, Settings2 } from 'lucide-react';
 import { HabitSet } from '@/types';
 import { DEFAULT_PRESET_COLOR } from '@/constants/defaults';
+import { useLanguage } from '@/context/LanguageContext';
 
 interface RoutineSelectorDropdownProps {
   habitSets: HabitSet[];
@@ -21,13 +22,17 @@ export const RoutineSelectorDropdown: React.FC<RoutineSelectorDropdownProps> = (
   selectedSetId,
   onSelect,
   includeAllOption = false,
-  allOptionLabel = 'All Routines',
-  headerLabel = 'Switch Routine',
+  allOptionLabel,
+  headerLabel,
   showActivePill = true,
   onManage,
-  manageLabel = 'Manage Routines',
+  manageLabel,
   className = '',
 }) => {
+  const { t } = useLanguage();
+  const resolvedAllLabel = allOptionLabel ?? t.habits.allRoutines;
+  const resolvedHeaderLabel = headerLabel ?? t.habits.selectRoutine;
+  const resolvedManageLabel = manageLabel ?? t.habits.manageRoutines;
   const [isOpen, setIsOpen] = useState(false);
 
   useEffect(() => {
@@ -45,7 +50,7 @@ export const RoutineSelectorDropdown: React.FC<RoutineSelectorDropdownProps> = (
   const selectedSet = habitSets.find((s) => s.id === selectedSetId);
   const displayName =
     includeAllOption && selectedSetId === 'all'
-      ? allOptionLabel
+      ? resolvedAllLabel
       : selectedSet?.name || habitSets[0]?.name || 'General';
   const dotColor =
     includeAllOption && selectedSetId === 'all'
@@ -79,7 +84,7 @@ export const RoutineSelectorDropdown: React.FC<RoutineSelectorDropdownProps> = (
       {isOpen && (
         <div className="modal-enter absolute left-0 top-full z-[120] mt-1.5 w-60 rounded-2xl border border-purple-200 bg-white py-1.5 shadow-[0_16px_36px_rgba(88,28,135,0.22)]">
           <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-            {headerLabel}
+            {resolvedHeaderLabel}
           </div>
 
           <div className="max-h-56 overflow-y-auto">
@@ -97,7 +102,7 @@ export const RoutineSelectorDropdown: React.FC<RoutineSelectorDropdownProps> = (
               >
                 <div className="flex items-center gap-2 truncate">
                   <span className="h-2.5 w-2.5 flex-shrink-0 rounded-full bg-purple-600" />
-                  <span className="truncate">{allOptionLabel}</span>
+                  <span className="truncate">{resolvedAllLabel}</span>
                 </div>
               </button>
             )}
@@ -126,7 +131,7 @@ export const RoutineSelectorDropdown: React.FC<RoutineSelectorDropdownProps> = (
                   </div>
                   {showActivePill && set.isActive && (
                     <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700 shrink-0">
-                      Active
+                      {t.common.active}
                     </span>
                   )}
                 </button>
@@ -145,7 +150,7 @@ export const RoutineSelectorDropdown: React.FC<RoutineSelectorDropdownProps> = (
                 className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-bold text-purple-700 hover:bg-purple-50 transition-colors"
               >
                 <Settings2 className="h-3.5 w-3.5 text-purple-600 shrink-0" />
-                <span>{manageLabel}</span>
+                <span>{resolvedManageLabel}</span>
               </button>
             </div>
           )}

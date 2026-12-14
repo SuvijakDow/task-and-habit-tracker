@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import { ShieldAlert, Upload } from 'lucide-react';
 import { BackupImportMode } from '@/services/backupService';
 import { showToast } from '@/components/ui/Toast';
+import { useLanguage } from '@/context/LanguageContext';
 
 interface ImportBackupDialogProps {
   isOpen: boolean;
@@ -20,6 +21,7 @@ export const ImportBackupDialog: React.FC<ImportBackupDialogProps> = ({
   onImportFile,
   onClose,
 }) => {
+  const { t, pick } = useLanguage();
   const [isDraggingOver, setIsDraggingOver] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -65,11 +67,13 @@ export const ImportBackupDialog: React.FC<ImportBackupDialogProps> = ({
       <div className="modal-enter w-full max-w-lg rounded-2xl border border-blue-200 bg-white p-5 shadow-2xl space-y-4">
         <div className="flex items-center gap-3 text-blue-700 font-bold">
           <Upload size={20} />
-          <span>Import Data Backup</span>
+          <span>{pick('Import Data Backup', 'นำเข้าไฟล์ Backup')}</span>
         </div>
 
         <div className="space-y-2">
-          <p className="text-sm font-semibold text-gray-700">Import Mode:</p>
+          <p className="text-sm font-semibold text-gray-700">
+            {pick('Import Mode:', 'โหมดการนำเข้า:')}
+          </p>
           <div className="flex gap-3">
             <button
               type="button"
@@ -80,8 +84,10 @@ export const ImportBackupDialog: React.FC<ImportBackupDialogProps> = ({
                   : 'border-gray-200 bg-gray-50 text-gray-600 hover:border-gray-300'
               }`}
             >
-              <div className="font-bold mb-1">Replace</div>
-              <div className="text-xs font-normal">Delete existing data</div>
+              <div className="font-bold mb-1">{pick('Replace', 'แทนที่ทั้งหมด')}</div>
+              <div className="text-xs font-normal">
+                {pick('Delete existing data', 'ล้างข้อมูลเดิมก่อน')}
+              </div>
             </button>
             <button
               type="button"
@@ -92,8 +98,10 @@ export const ImportBackupDialog: React.FC<ImportBackupDialogProps> = ({
                   : 'border-gray-200 bg-gray-50 text-gray-600 hover:border-gray-300'
               }`}
             >
-              <div className="font-bold mb-1">Merge</div>
-              <div className="text-xs font-normal">Add to existing data</div>
+              <div className="font-bold mb-1">{pick('Merge', 'รวมกับข้อมูลเดิม')}</div>
+              <div className="text-xs font-normal">
+                {pick('Add to existing data', 'เพิ่มและรวมไม่ให้ซ้ำ')}
+              </div>
             </button>
           </div>
         </div>
@@ -115,11 +123,19 @@ export const ImportBackupDialog: React.FC<ImportBackupDialogProps> = ({
                   importMode === 'replace' ? 'text-rose-900' : 'text-blue-900'
                 }`}
               >
-                {importMode === 'replace' ? 'Warning:' : 'Merge Info:'}
+                {importMode === 'replace'
+                  ? pick('Warning:', 'คำเตือน:')
+                  : pick('Merge Info:', 'ข้อมูลการรวม:')}
               </span>{' '}
               {importMode === 'replace'
-                ? 'This will delete all your existing data and replace it with the backup file. This action cannot be undone.'
-                : 'This will merge backup data into your existing data. Matching routines and periods will be merged directly, existing items will be updated without duplicates, and any new items will be added.'}
+                ? pick(
+                    'This will delete all your existing data and replace it with the backup file. This action cannot be undone.',
+                    'ระบบจะลบข้อมูลเดิมทั้งหมดแล้วแทนที่ด้วยไฟล์ Backup นี้ การดำเนินการนี้ไม่สามารถย้อนกลับได้'
+                  )
+                : pick(
+                    'This will merge backup data into your existing data. Matching routines and periods will be merged directly without duplicates.',
+                    'ระบบจะรวมข้อมูลเข้ากับของเดิมโดยอัตโนมัติ Routine และ Period ที่ตรงกันจะถูกผสานเข้าด้วยกันโดยไม่สร้างซ้ำ'
+                  )}
             </span>
           </p>
         </div>
@@ -141,27 +157,33 @@ export const ImportBackupDialog: React.FC<ImportBackupDialogProps> = ({
               <div className="animate-spin mx-auto mb-2">
                 <Upload size={32} className="text-blue-500" />
               </div>
-              <p className="text-sm font-semibold text-blue-700">Importing backup file...</p>
-              <p className="text-xs text-gray-500 mt-1">Please wait while we restore your data</p>
+              <p className="text-sm font-semibold text-blue-700">
+                {pick('Importing backup file...', 'กำลังนำเข้าไฟล์ Backup...')}
+              </p>
+              <p className="text-xs text-gray-500 mt-1">
+                {pick('Please wait while we restore your data', 'รอสักครู่ กำลังกู้คืนข้อมูลของคุณ')}
+              </p>
             </div>
           ) : isDraggingOver ? (
             <div className="w-full">
               <Upload size={32} className="mx-auto text-blue-500 mb-2" />
-              <p className="text-sm font-semibold text-blue-700">Drop your backup file here</p>
+              <p className="text-sm font-semibold text-blue-700">
+                {pick('Drop your backup file here', 'วางไฟล์ Backup ที่นี่')}
+              </p>
             </div>
           ) : (
             <div className="w-full">
               <Upload size={32} className="mx-auto text-gray-400 mb-2" />
               <p className="text-sm font-medium text-gray-600 mb-2">
-                Drag and drop your backup file here
+                {pick('Drag and drop your backup file here', 'ลากไฟล์ Backup (.json) มาวางที่นี่')}
               </p>
-              <p className="text-xs text-gray-500">or</p>
+              <p className="text-xs text-gray-500">{pick('or', 'หรือ')}</p>
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 className="mt-2 px-4 py-2 bg-blue-600 text-white text-sm font-semibold rounded-lg hover:bg-blue-700 transition-all"
               >
-                Select File
+                {pick('Select File', 'เลือกไฟล์')}
               </button>
             </div>
           )}
@@ -183,7 +205,7 @@ export const ImportBackupDialog: React.FC<ImportBackupDialogProps> = ({
             disabled={isImporting}
             className="px-3.5 py-1.5 rounded-xl text-xs font-semibold text-gray-600 hover:bg-gray-100"
           >
-            Cancel
+            {t.common.cancel}
           </button>
         </div>
       </div>

@@ -17,6 +17,8 @@ import {
   calculateWeekdayPerformance,
   HabitComputedMetrics,
 } from '@/utils/habitStats';
+import { useLanguage } from '@/context/LanguageContext';
+import { WEEKDAY_SHORT_BY_LANG, formatDayMonth } from '@/i18n';
 
 interface HabitsOverviewBentoProps {
   habits: DailyHabit[];
@@ -36,6 +38,8 @@ export const HabitsOverviewBento: React.FC<HabitsOverviewBentoProps> = React.mem
     metricsMap,
     onSelectHabit,
   }) {
+    const { lang, t, pick } = useLanguage();
+    const weekdayShort = WEEKDAY_SHORT_BY_LANG[lang];
     const [hoveredTrendIdx, setHoveredTrendIdx] = useState<number | null>(null);
 
     const trend14 = useMemo(() => calculateDailyHabitTrend(habits, 14), [habits]);
@@ -129,27 +133,27 @@ export const HabitsOverviewBento: React.FC<HabitsOverviewBentoProps> = React.mem
             <div className="min-w-0">
               <h2 className="text-sm sm:text-base font-extrabold text-slate-900 flex items-center gap-1.5">
                 <Activity className="w-4 h-4 text-purple-600 shrink-0" />
-                <span>14-Day Momentum</span>
+                <span>{t.analytics.momentum14d}</span>
               </h2>
               <p className="text-[11px] text-slate-500 font-medium mt-0.5 truncate">
-                Daily completion rate
+                {t.analytics.dailyCompletionRate}
               </p>
             </div>
 
             <div className="shrink-0 text-right">
               {activeTrendPoint ? (
                 <div className="px-2.5 py-1 rounded-xl bg-purple-50 border border-purple-200/80 text-[11px] font-bold text-purple-900">
-                  <span>{activeTrendPoint.isToday ? 'Today' : activeTrendPoint.shortDate}</span>
+                  <span>{activeTrendPoint.isToday ? t.common.today : formatDayMonth(activeTrendPoint.dateStr, lang)}</span>
                   <span className="mx-1 text-purple-300">•</span>
                   <span className="text-purple-700">
                     {activeTrendPoint.rate >= 0
                       ? `${activeTrendPoint.completedScore}/${activeTrendPoint.scheduledCount} (${activeTrendPoint.rate}%)`
-                      : 'No habits'}
+                      : pick('No habits', 'ไม่มีตาราง')}
                   </span>
                 </div>
               ) : (
                 <div className="px-2.5 py-1 rounded-xl bg-purple-50 border border-purple-200/70 text-[11px] font-bold text-purple-800">
-                  Avg <span className="text-purple-600 font-black">{trend14Avg}%</span>
+                  {pick('Avg', 'เฉลี่ย')} <span className="text-purple-600 font-black">{trend14Avg}%</span>
                 </div>
               )}
             </div>
@@ -226,15 +230,15 @@ export const HabitsOverviewBento: React.FC<HabitsOverviewBentoProps> = React.mem
             <div className="min-w-0">
               <h2 className="text-sm sm:text-base font-extrabold text-slate-900 flex items-center gap-1.5">
                 <CalendarDays className="w-4 h-4 text-fuchsia-600 shrink-0" />
-                <span>Weekday Rhythm</span>
+                <span>{t.analytics.weekdayRhythm}</span>
               </h2>
               <p className="text-[11px] text-slate-500 font-medium mt-0.5 truncate">
-                By day of week (last 90d)
+                {t.analytics.byDayOfWeek90d}
               </p>
             </div>
             {bestWeekday && (
               <span className="shrink-0 px-2 py-0.5 rounded-lg text-[10px] sm:text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/90">
-                Peak: {bestWeekday.label} {bestWeekday.rate}%
+                {t.analytics.peak}: {weekdayShort[bestWeekday.dayIndex]} {bestWeekday.rate}%
               </span>
             )}
           </div>
@@ -242,6 +246,7 @@ export const HabitsOverviewBento: React.FC<HabitsOverviewBentoProps> = React.mem
           <div className="grid grid-cols-7 gap-1.5 items-end h-28 sm:h-32 pt-2">
             {weekdayPerf.map((day) => {
               const style = WEEKDAY_STYLES[day.dayIndex];
+              const localizedDayLabel = weekdayShort[day.dayIndex];
               const isUnscheduled = day.rate < 0;
               const isBest = bestWeekday?.dayIndex === day.dayIndex && day.rate > 0;
               const fillPct = isUnscheduled ? 0 : Math.max(8, day.rate);
@@ -252,8 +257,8 @@ export const HabitsOverviewBento: React.FC<HabitsOverviewBentoProps> = React.mem
                   className="h-full flex flex-col items-center justify-end gap-1"
                   title={
                     isUnscheduled
-                      ? `${day.label}: No scheduled habits`
-                      : `${day.label}: ${day.rate}% (${day.completedScore}/${day.scheduledCount})`
+                      ? `${localizedDayLabel}: ${pick('No scheduled habits', 'ไม่มีกิจวัตร')}`
+                      : `${localizedDayLabel}: ${day.rate}% (${day.completedScore}/${day.scheduledCount})`
                   }
                 >
                   <span
@@ -288,7 +293,7 @@ export const HabitsOverviewBento: React.FC<HabitsOverviewBentoProps> = React.mem
                   <span
                     className={`w-full text-center py-0.5 rounded-md border text-[9px] sm:text-[10px] font-extrabold leading-none ${style.pill}`}
                   >
-                    {day.label}
+                    {localizedDayLabel}
                   </span>
                 </div>
               );
@@ -299,7 +304,7 @@ export const HabitsOverviewBento: React.FC<HabitsOverviewBentoProps> = React.mem
             <p className="mt-2.5 text-[11px] text-slate-500 font-medium flex items-center gap-1">
               <Sparkles className="w-3 h-3 text-amber-500 shrink-0" />
               <span>
-                Lowest rhythm on <strong className="text-slate-700">{weakestWeekday.label}</strong> (
+                {t.analytics.lowestRhythmOn} <strong className="text-slate-700">{weekdayShort[weakestWeekday.dayIndex]}</strong> (
                 {weakestWeekday.rate}%)
               </span>
             </p>
@@ -313,7 +318,7 @@ export const HabitsOverviewBento: React.FC<HabitsOverviewBentoProps> = React.mem
             <div className="flex items-center justify-between gap-2 mb-1.5">
               <span className="text-xs font-extrabold text-slate-800 flex items-center gap-1.5">
                 <Target className="w-3.5 h-3.5 text-purple-600" />
-                Today&apos;s Pace
+                {t.analytics.todaysPace}
               </span>
               <span
                 className={`text-[11px] font-extrabold ${
@@ -321,7 +326,7 @@ export const HabitsOverviewBento: React.FC<HabitsOverviewBentoProps> = React.mem
                 }`}
               >
                 {todayDueCount === 0
-                  ? 'Rest Day'
+                  ? t.analytics.restDay
                   : `${todayCompletedScore}/${todayDueCount} (${todayPct}%)`}
               </span>
             </div>
@@ -351,7 +356,7 @@ export const HabitsOverviewBento: React.FC<HabitsOverviewBentoProps> = React.mem
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="text-[10px] font-bold uppercase tracking-wider text-amber-700/90 flex items-center gap-1 min-w-0">
-                      <span className="whitespace-nowrap shrink-0">Top Performer</span>
+                      <span className="whitespace-nowrap shrink-0">{t.analytics.topPerformer}</span>
                       {getRoutineText(topPerformer.habit) && (
                         <span className="normal-case tracking-normal text-amber-800/70 truncate min-w-0">
                           · {getRoutineText(topPerformer.habit)}
@@ -391,7 +396,7 @@ export const HabitsOverviewBento: React.FC<HabitsOverviewBentoProps> = React.mem
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="text-[10px] font-bold uppercase tracking-wider text-rose-700/90 flex items-center gap-1 min-w-0">
-                      <span className="whitespace-nowrap shrink-0">Needs Focus</span>
+                      <span className="whitespace-nowrap shrink-0">{t.analytics.needsFocus}</span>
                       {getRoutineText(needsAttention.habit) && (
                         <span className="normal-case tracking-normal text-rose-800/70 truncate min-w-0">
                           · {getRoutineText(needsAttention.habit)}
@@ -423,9 +428,9 @@ export const HabitsOverviewBento: React.FC<HabitsOverviewBentoProps> = React.mem
                   <CheckCircle2 className="w-3.5 h-3.5" />
                 </div>
                 <div className="min-w-0">
-                  <div className="text-xs font-extrabold text-emerald-900">Strong Momentum!</div>
+                  <div className="text-xs font-extrabold text-emerald-900">{t.analytics.strongMomentum}</div>
                   <div className="text-[10px] font-medium text-emerald-700">
-                    All habits are performing steadily
+                    {t.analytics.allSteady}
                   </div>
                 </div>
               </div>

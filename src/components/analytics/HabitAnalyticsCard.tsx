@@ -15,15 +15,15 @@ import {
 import { DailyHabit, HabitSet, getHabitSetIds } from '@/types';
 import { ALL_WEEKDAYS, DEFAULT_PRESET_COLOR } from '@/constants/defaults';
 import { getHabitColorHex, hexToRgba } from '@/utils/colorUtils';
-import { formatScheduledDays } from '@/utils/habitSchedule';
 import {
   computeHabitMetrics,
-  getDayAbbreviation,
   getPast7DaysStatus,
   HabitComputedMetrics,
 } from '@/utils/habitStats';
 import { ContributionHeatmap } from '@/components/habits/ContributionHeatmap';
 import { TaskSmartChip } from '@/components/tasks/TaskSmartChip';
+import { useLanguage } from '@/context/LanguageContext';
+import { WEEKDAY_SHORT_BY_LANG, formatDayMonthYear, formatScheduledDaysLocalized } from '@/i18n';
 
 interface HabitAnalyticsCardProps {
   habit: DailyHabit;
@@ -79,6 +79,8 @@ export const HabitAnalyticsCard: React.FC<HabitAnalyticsCardProps> = React.memo(
     isResetting,
     onEditHistoryDate,
   }) {
+    const { lang, t, pick } = useLanguage();
+    const weekdayShort = WEEKDAY_SHORT_BY_LANG[lang];
     const [internalShowFullHistory, setInternalShowFullHistory] = useState(false);
     const showFullHistory =
       isFullHeatmapOpen !== undefined ? isFullHeatmapOpen : internalShowFullHistory;
@@ -121,17 +123,13 @@ export const HabitAnalyticsCard: React.FC<HabitAnalyticsCardProps> = React.memo(
     const { streak, bestStreak, totalCompletions, consistency, totalDaysTracked, startDateObj } =
       metrics;
 
-    const sinceDateLabel = startDateObj.toLocaleDateString('en-GB', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-    });
+    const sinceDateLabel = formatDayMonthYear(startDateObj, lang);
 
     const todayMidnight = new Date();
     todayMidnight.setHours(0, 0, 0, 0);
     const startMidnight = new Date(startDateObj);
     startMidnight.setHours(0, 0, 0, 0);
-    const daysAgoLabel = totalDaysTracked === 1 ? '1d' : `${totalDaysTracked}d`;
+    const daysAgoLabel = lang === 'th' ? `${totalDaysTracked} วัน` : totalDaysTracked === 1 ? '1d' : `${totalDaysTracked}d`;
 
     const tier = getConsistencyTier(consistency);
     const habitColor = getHabitColorHex(habit, habits);
@@ -176,8 +174,8 @@ export const HabitAnalyticsCard: React.FC<HabitAnalyticsCardProps> = React.memo(
                 onClick={() => onRequestReset(habit)}
                 disabled={isResetting}
                 className="p-1.5 rounded-xl bg-slate-50 hover:bg-rose-50 text-slate-400 hover:text-rose-600 border border-slate-200/75 hover:border-rose-200 transition disabled:opacity-50"
-                title="Reset Habit Data"
-                aria-label={`Reset tracking for ${habit.title}`}
+                title={t.analytics.resetDataTitle}
+                aria-label={`${t.analytics.resetDataTitle} ${habit.title}`}
               >
                 <RefreshCw className="h-3.5 w-3.5" />
               </button>
@@ -188,20 +186,20 @@ export const HabitAnalyticsCard: React.FC<HabitAnalyticsCardProps> = React.memo(
           <div className="flex items-center flex-wrap gap-x-2 gap-y-0.5 text-[11px] sm:text-xs font-medium text-slate-500 pl-0.5">
             <span className="inline-flex items-center gap-1 text-slate-600 font-semibold">
               <Calendar className="w-3 h-3 text-purple-500 shrink-0" />
-              <span>{formatScheduledDays(rawScheduledDays)}</span>
+              <span>{formatScheduledDaysLocalized(rawScheduledDays, lang)}</span>
             </span>
             <span className="text-slate-300">•</span>
             <span className="inline-flex items-center gap-1 text-slate-600 font-semibold">
               <Clock className="w-3 h-3 text-indigo-500 shrink-0" />
               <span>
                 {habit.customSchedule && Object.keys(habit.customSchedule).length > 0
-                  ? 'Flexible'
+                  ? t.habits.flexible
                   : `${habit.startTime}–${habit.endTime}`}
               </span>
             </span>
             <span className="text-slate-300">•</span>
             <span className="text-slate-500 whitespace-nowrap">
-              Since {sinceDateLabel}{' '}
+              {t.analytics.since} {sinceDateLabel}{' '}
               <span className="text-purple-600 font-bold">({daysAgoLabel})</span>
             </span>
           </div>
@@ -246,7 +244,7 @@ export const HabitAnalyticsCard: React.FC<HabitAnalyticsCardProps> = React.memo(
               {!isPresetActive && (
                 <span className="bg-amber-100/80 text-amber-800 px-2 py-0.5 rounded-md font-bold inline-flex items-center gap-1">
                   <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-                  Inactive
+                  {t.common.inactive}
                 </span>
               )}
 
@@ -261,7 +259,7 @@ export const HabitAnalyticsCard: React.FC<HabitAnalyticsCardProps> = React.memo(
             {/* Current Streak */}
             <div className="bg-gradient-to-br from-amber-500/10 via-orange-500/5 to-pink-500/10 border border-orange-200/80 rounded-xl px-2.5 py-2 sm:px-3 sm:py-2.5">
               <div className="flex items-center justify-between text-[10px] sm:text-[11px] font-bold text-orange-800/85">
-                <span className="truncate">Streak</span>
+                <span className="truncate">{t.analytics.streak}</span>
                 <Flame
                   className={`w-3.5 h-3.5 text-orange-500 shrink-0 ${
                     streak >= 3 ? 'animate-pulse' : ''
@@ -273,7 +271,7 @@ export const HabitAnalyticsCard: React.FC<HabitAnalyticsCardProps> = React.memo(
                   {streak}
                 </span>
                 <span className="text-[10px] sm:text-xs font-bold text-orange-800/75">
-                  {streak === 1 ? 'day' : 'days'}
+                  {streak === 1 ? t.analytics.day : t.analytics.days}
                 </span>
               </div>
             </div>
@@ -281,7 +279,7 @@ export const HabitAnalyticsCard: React.FC<HabitAnalyticsCardProps> = React.memo(
             {/* Best Streak */}
             <div className="bg-gradient-to-br from-amber-400/10 via-yellow-400/5 to-amber-500/10 border border-amber-200/80 rounded-xl px-2.5 py-2 sm:px-3 sm:py-2.5">
               <div className="flex items-center justify-between text-[10px] sm:text-[11px] font-bold text-amber-900/80">
-                <span className="truncate">Best</span>
+                <span className="truncate">{t.analytics.best}</span>
                 <Trophy className="w-3.5 h-3.5 text-amber-500 shrink-0" />
               </div>
               <div className="mt-0.5 flex items-baseline gap-1">
@@ -289,7 +287,7 @@ export const HabitAnalyticsCard: React.FC<HabitAnalyticsCardProps> = React.memo(
                   {bestStreak}
                 </span>
                 <span className="text-[10px] sm:text-xs font-bold text-amber-800/75">
-                  {bestStreak === 1 ? 'day' : 'days'}
+                  {bestStreak === 1 ? t.analytics.day : t.analytics.days}
                 </span>
               </div>
             </div>
@@ -297,7 +295,7 @@ export const HabitAnalyticsCard: React.FC<HabitAnalyticsCardProps> = React.memo(
             {/* Total Completions */}
             <div className="bg-gradient-to-br from-purple-500/10 via-fuchsia-500/5 to-indigo-500/10 border border-purple-200/80 rounded-xl px-2.5 py-2 sm:px-3 sm:py-2.5">
               <div className="flex items-center justify-between text-[10px] sm:text-[11px] font-bold text-purple-900/80">
-                <span className="truncate">Total</span>
+                <span className="truncate">{t.analytics.total}</span>
                 <CheckCircle2 className="w-3.5 h-3.5 text-purple-600 shrink-0" />
               </div>
               <div className="mt-0.5 flex items-baseline gap-1">
@@ -305,7 +303,7 @@ export const HabitAnalyticsCard: React.FC<HabitAnalyticsCardProps> = React.memo(
                   {totalCompletions}
                 </span>
                 <span className="text-[10px] sm:text-xs font-bold text-purple-800/75">
-                  {totalCompletions === 1 ? 'done' : 'done'}
+                  {pick('done', 'ครั้ง')}
                 </span>
               </div>
             </div>
@@ -314,7 +312,7 @@ export const HabitAnalyticsCard: React.FC<HabitAnalyticsCardProps> = React.memo(
           {/* Circular Consistency Ring */}
           <div
             className="shrink-0 relative w-[60px] h-[60px] sm:w-[66px] sm:h-[66px] flex items-center justify-center"
-            title={`Overall Consistency: ${consistency}%`}
+            title={pick(`Overall Consistency: ${consistency}%`, `ความสม่ำเสมอรวม: ${consistency}%`)}
           >
             <svg className="w-full h-full -rotate-90" viewBox="0 0 56 56">
               <circle
@@ -343,7 +341,7 @@ export const HabitAnalyticsCard: React.FC<HabitAnalyticsCardProps> = React.memo(
                 {consistency}%
               </span>
               <span className="text-[8px] font-bold uppercase tracking-wider text-slate-400 mt-0.5">
-                Rate
+                {t.analytics.rate}
               </span>
             </div>
           </div>
@@ -354,7 +352,7 @@ export const HabitAnalyticsCard: React.FC<HabitAnalyticsCardProps> = React.memo(
           <div className="flex justify-between items-center gap-2">
             <p className="text-slate-800 text-xs font-bold flex items-center gap-1.5">
               <History className="w-3.5 h-3.5 text-purple-600" />
-              <span>{showFullHistory ? 'Full Contribution Heatmap' : 'Last 7 Days'}</span>
+              <span>{showFullHistory ? t.analytics.fullContributionHeatmap : t.analytics.last7Days}</span>
             </p>
             <button
               type="button"
@@ -362,7 +360,7 @@ export const HabitAnalyticsCard: React.FC<HabitAnalyticsCardProps> = React.memo(
               onClick={handleToggleHistory}
               className="text-[11px] font-bold text-purple-700 hover:text-purple-900 bg-purple-100/85 hover:bg-purple-200 px-2.5 py-1 rounded-lg transition"
             >
-              {showFullHistory ? 'Compact 7 Days' : 'Full Heatmap'}
+              {showFullHistory ? t.analytics.compact7Days : t.analytics.fullHeatmap}
             </button>
           </div>
 
@@ -444,13 +442,13 @@ export const HabitAnalyticsCard: React.FC<HabitAnalyticsCardProps> = React.memo(
                     onClick={() => isPast && onEditHistoryDate(habit, dayStatus.date)}
                     title={
                       isPast
-                        ? `Click to edit status for ${dayStatus.date}`
+                        ? pick(`Click to edit status for ${dayStatus.date}`, `คลิกเพื่อแก้ไขสถานะวันที่ ${formatDayMonthYear(localDate, lang)}`)
                         : showTodayHighlight
-                        ? 'Today'
+                        ? t.common.today
                         : isToday
                         ? isPresetActive
-                          ? 'Not scheduled today'
-                          : 'Inactive routine'
+                          ? t.analytics.notScheduledToday
+                          : t.analytics.inactiveRoutine
                         : undefined
                     }
                     className={`flex flex-col items-center gap-1 group focus:outline-none ${
@@ -466,7 +464,7 @@ export const HabitAnalyticsCard: React.FC<HabitAnalyticsCardProps> = React.memo(
                           : 'text-slate-500'
                       }`}
                     >
-                      {getDayAbbreviation(dayStatus.date)}
+                      {weekdayShort[dayOfWeek]}
                     </span>
                     <div className={circleClass} style={styleObj}>
                       {content}

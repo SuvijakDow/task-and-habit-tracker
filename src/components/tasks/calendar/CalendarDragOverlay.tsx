@@ -1,10 +1,11 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { format } from 'date-fns';
 import { ArrowRight, CopyPlus, CornerDownRight, MoveRight, X } from 'lucide-react';
 import { parseToDate } from '@/utils/dateUtils';
 import { hexToRgba } from '@/utils/colorUtils';
 import { ActiveCalendarDrag, PendingCalendarDrop } from './useCalendarDrag';
+import { useLanguage } from '@/context/LanguageContext';
+import { formatDayMonth, formatWeekdayDayMonth } from '@/i18n';
 
 interface CalendarDragGhostProps {
   activeDrag: ActiveCalendarDrag | null;
@@ -17,13 +18,14 @@ export const CalendarDragGhost: React.FC<CalendarDragGhostProps> = ({
   hoveredDateKey,
   ghostRef,
 }) => {
+  const { lang, t, pick } = useLanguage();
   if (!activeDrag) return null;
 
   const { item, initialX, initialY } = activeDrag;
   const isDifferentTarget = Boolean(hoveredDateKey && hoveredDateKey !== item.dateKey);
   const targetLabel =
     isDifferentTarget && hoveredDateKey
-      ? format(parseToDate(hoveredDateKey), 'EEE, d MMM')
+      ? formatWeekdayDayMonth(parseToDate(hoveredDateKey), lang)
       : null;
 
   return createPortal(
@@ -65,7 +67,9 @@ export const CalendarDragGhost: React.FC<CalendarDragGhostProps> = ({
               : 'bg-slate-900/80 text-slate-100 border-white/15'
           }`}
         >
-          {targetLabel ? `Drop on ${targetLabel}` : 'Drag to another day'}
+          {targetLabel
+            ? pick(`Drop on ${targetLabel}`, `วางที่ ${targetLabel}`)
+            : t.calendar.dragToAnotherDay}
         </div>
       </div>
     </div>,
@@ -86,6 +90,7 @@ export const CalendarDropActionPopover: React.FC<CalendarDropActionPopoverProps>
   onDuplicate,
   onCancel,
 }) => {
+  const { lang, t } = useLanguage();
   const popoverRef = useRef<HTMLDivElement | null>(null);
   const [position, setPosition] = useState<{ left: number; top: number }>({ left: 0, top: 0 });
 
@@ -127,8 +132,8 @@ export const CalendarDropActionPopover: React.FC<CalendarDropActionPopoverProps>
   if (!pendingDrop) return null;
 
   const { item, targetDateKey } = pendingDrop;
-  const fromLabel = format(parseToDate(item.dateKey), 'd MMM');
-  const toLabel = format(parseToDate(targetDateKey), 'EEE, d MMM');
+  const fromLabel = formatDayMonth(parseToDate(item.dateKey), lang);
+  const toLabel = formatWeekdayDayMonth(parseToDate(targetDateKey), lang);
 
   return createPortal(
     <div
@@ -187,8 +192,8 @@ export const CalendarDropActionPopover: React.FC<CalendarDropActionPopoverProps>
             className="flex flex-col items-center justify-center gap-1 py-2 px-2 rounded-xl bg-gradient-to-br from-purple-600 to-pink-500 hover:from-purple-700 hover:to-pink-600 text-white shadow-sm hover:shadow transition active:scale-[0.98]"
           >
             <MoveRight className="w-4 h-4 stroke-[2.4]" />
-            <span className="text-xs font-extrabold leading-none">Move</span>
-            <span className="text-[9px] font-medium text-purple-100 leading-none">Change date</span>
+            <span className="text-xs font-extrabold leading-none">{t.calendar.move}</span>
+            <span className="text-[9px] font-medium text-purple-100 leading-none">{t.calendar.changeDate}</span>
           </button>
 
           <button
@@ -201,8 +206,8 @@ export const CalendarDropActionPopover: React.FC<CalendarDropActionPopoverProps>
             }}
           >
             <CopyPlus className="w-4 h-4 stroke-[2.3] text-emerald-700" />
-            <span className="text-xs font-extrabold leading-none text-emerald-900">Duplicate</span>
-            <span className="text-[9px] font-semibold text-emerald-700 leading-none">Add (Copy)</span>
+            <span className="text-xs font-extrabold leading-none text-emerald-900">{t.calendar.duplicate}</span>
+            <span className="text-[9px] font-semibold text-emerald-700 leading-none">{t.calendar.addCopy}</span>
           </button>
         </div>
       </div>

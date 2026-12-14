@@ -19,16 +19,16 @@ import {
 import { DailyHabit, HabitSet, RoutineHabitConfig, TaskLinkChip, TimeSlot, getHabitSetIds } from '@/types';
 import { ALL_WEEKDAYS } from '@/constants/defaults';
 import { PASTEL_HABIT_COLORS } from '@/constants/colors';
-import { WEEKDAY_FULL_LABELS, WEEKDAY_SHORT_LABELS } from '@/constants/calendar';
 import { getHabitColorHex } from '@/utils/colorUtils';
 import {
-  formatScheduledDays,
   getHabitConfigForRoutine,
   sanitizeRoutineConfig,
 } from '@/utils/habitSchedule';
 import { calculateStreak } from '@/utils/habitStats';
 import { TimePickerInput } from '@/components/ui/TimePickerInput';
 import { CHIP_ICON_OPTIONS, TaskSmartChip, autoDetectLinkChip } from '@/components/tasks/TaskSmartChip';
+import { useLanguage } from '@/context/LanguageContext';
+import { WEEKDAY_FULL_BY_LANG, WEEKDAY_SHORT_BY_LANG, formatScheduledDaysLocalized } from '@/i18n';
 
 export interface HabitFormSubmitData {
   title: string;
@@ -75,6 +75,9 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
   onSubmit,
   onAddExisting,
 }) => {
+  const { lang, t, pick } = useLanguage();
+  const weekdayShort = WEEKDAY_SHORT_BY_LANG[lang];
+  const weekdayFull = WEEKDAY_FULL_BY_LANG[lang];
   const [addTab, setAddTab] = useState<'new' | 'existing'>('new');
   const [librarySearch, setLibrarySearch] = useState('');
   const [selectedExistingIds, setSelectedExistingIds] = useState<string[]>([]);
@@ -215,12 +218,12 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
 
   const handleAddExistingSubmit = async () => {
     if (!onAddExisting || selectedExistingIds.length === 0) {
-      setError('Please select at least one habit to add.');
+      setError(pick('Please select at least one habit to add.', 'กรุณาเลือกอย่างน้อย 1 กิจวัตร'));
       return;
     }
 
     if (singleSelectedLibraryHabit && customizeExisting && endTime <= startTime) {
-      setError('End time must be after start time');
+      setError(pick('End time must be after start time', 'เวลาสิ้นสุดต้องอยู่หลังเวลาเริ่มต้น'));
       return;
     }
 
@@ -319,12 +322,12 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
     e.preventDefault();
 
     if (!title.trim()) {
-      setError('Habit name is required');
+      setError(pick('Habit name is required', 'กรุณาใส่ชื่อกิจวัตร'));
       return;
     }
 
     if (!isAdvancedSchedule && endTime <= startTime) {
-      setError('End time must be after start time');
+      setError(pick('End time must be after start time', 'เวลาสิ้นสุดต้องอยู่หลังเวลาเริ่มต้น'));
       return;
     }
 
@@ -391,12 +394,12 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
                 {isEdit ? (
                   <>
                     <Pencil className="w-4.5 h-4.5 sm:w-5 sm:h-5 text-purple-600 shrink-0" />
-                    <span className="truncate">Edit Habit</span>
+                    <span className="truncate">{pick('Edit Habit', 'แก้ไขกิจวัตร')}</span>
                   </>
                 ) : (
                   <>
                     <Plus className="w-5 h-5 text-purple-600 shrink-0" />
-                    <span className="truncate">Add Habit</span>
+                    <span className="truncate">{t.habits.addHabit}</span>
                   </>
                 )}
               </h2>
@@ -427,7 +430,7 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
                   }`}
                 >
                   <Plus className="w-3.5 h-3.5 shrink-0" />
-                  <span>Create New</span>
+                  <span>{t.habits.createNew}</span>
                 </button>
                 <button
                   type="button"
@@ -443,7 +446,7 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
                   }`}
                 >
                   <Library className="w-3.5 h-3.5 shrink-0" />
-                  <span>From Library</span>
+                  <span>{t.habits.fromLibrary}</span>
                   <span
                     className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${
                       addTab === 'existing'
@@ -471,11 +474,14 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
                 <div className="flex items-start justify-between gap-2 rounded-2xl bg-purple-50/70 border border-purple-100 px-3.5 py-2.5">
                   <div className="min-w-0">
                     <p className="text-xs font-bold text-purple-950">
-                      Reuse habits in{' '}
-                      <span className="text-purple-700">{activeSet?.name || 'this routine'}</span>
+                      {pick('Reuse habits in ', 'ดึงกิจวัตรมาใช้ใน ')}
+                      <span className="text-purple-700">{activeSet?.name || pick('this routine', 'Routine นี้')}</span>
                     </p>
                     <p className="text-[11px] text-slate-600 mt-0.5">
-                      Keeps your streak &amp; heatmap continuous with its own independent schedule.
+                      {pick(
+                        'Keeps your streak & heatmap continuous with its own independent schedule.',
+                        'Streak และ Heatmap ต่อเนื่องตลอดชีพ พร้อมตั้งเวลาแยกเฉพาะ Routine นี้ได้'
+                      )}
                     </p>
                   </div>
                 </div>
@@ -487,7 +493,7 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
                       type="text"
                       value={librarySearch}
                       onChange={(e) => setLibrarySearch(e.target.value)}
-                      placeholder="Search existing habits..."
+                      placeholder={pick('Search existing habits...', 'ค้นหากิจวัตรที่มีอยู่...')}
                       className="w-full h-9 pl-9 pr-8 rounded-xl bg-purple-50/60 border border-purple-200/80 text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 focus:bg-white focus:border-purple-500 focus:outline-none"
                     />
                     {librarySearch && (
@@ -505,7 +511,7 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
 
                 {filteredLibraryHabits.length === 0 ? (
                   <div className="py-8 text-center text-xs font-semibold text-slate-500">
-                    No matching habits found.
+                    {t.common.noMatches}
                   </div>
                 ) : (
                   <div className="space-y-2">
@@ -569,7 +575,7 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
                             <div className="flex items-center flex-wrap gap-x-2 gap-y-0.5 mt-0.5 text-[11px] text-slate-500 font-medium">
                               <span>
                                 {previewCfg.startTime}–{previewCfg.endTime} ·{' '}
-                                {formatScheduledDays(previewCfg.scheduledDays)}
+                                {formatScheduledDaysLocalized(previewCfg.scheduledDays, lang)}
                               </span>
                               {originNames.length > 0 && (
                                 <span className="text-purple-600/85 truncate max-w-[160px]">
@@ -601,11 +607,11 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
                       <span className="inline-flex items-center gap-1.5 truncate">
                         <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
                         <span className="truncate">
-                          Customize schedule for {activeSet?.name || 'this routine'}
+                          {t.habits.customizeScheduleFor} {activeSet?.name || pick('this routine', 'Routine นี้')}
                         </span>
                       </span>
                       <span className="text-[11px] opacity-90 shrink-0">
-                        {customizeExisting ? 'Hide' : 'Optional'}
+                        {customizeExisting ? t.habits.hide : t.common.optional}
                       </span>
                     </button>
 
@@ -613,14 +619,14 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
                       <div className="space-y-3 p-3.5 rounded-2xl bg-purple-50/60 border border-purple-100">
                         <div>
                           <div className="flex items-center justify-between mb-1.5">
-                            <span className="text-xs font-bold text-purple-900">Days</span>
+                            <span className="text-xs font-bold text-purple-900">{pick('Days', 'วันที่ทำ')}</span>
                             <div className="flex items-center gap-1.5 text-[11px] font-semibold">
                               <button
                                 type="button"
                                 onClick={() => setScheduledDays([...ALL_WEEKDAYS])}
                                 className="text-purple-700 hover:underline"
                               >
-                                All Days
+                                {pick('All Days', 'ทุกวัน')}
                               </button>
                               <span className="text-purple-300">•</span>
                               <button
@@ -628,13 +634,13 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
                                 onClick={() => setScheduledDays([1, 2, 3, 4, 5])}
                                 className="text-purple-700 hover:underline"
                               >
-                                Weekdays
+                                {pick('Weekdays', 'จ.–ศ.')}
                               </button>
                             </div>
                           </div>
                           <div className="grid grid-cols-7 gap-1">
-                            {WEEKDAY_SHORT_LABELS.map((day, index) => (
-                              <label key={day} className="cursor-pointer">
+                            {weekdayShort.map((day, index) => (
+                              <label key={index} className="cursor-pointer">
                                 <input
                                   type="checkbox"
                                   checked={scheduledDays.includes(index)}
@@ -661,7 +667,7 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
                           <TimePickerInput
                             value={startTime}
                             onChange={setStartTime}
-                            label="Start Time"
+                            label={pick('Start Time', 'เวลาเริ่ม')}
                             popoverPosition="top"
                             align="left"
                             required
@@ -670,7 +676,7 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
                           <TimePickerInput
                             value={endTime}
                             onChange={setEndTime}
-                            label="End Time"
+                            label={pick('End Time', 'เวลาจบ')}
                             popoverPosition="top"
                             align="right"
                             required
@@ -681,7 +687,7 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
                         <div className="grid grid-cols-2 gap-3">
                           <div>
                             <label className="block text-[11px] font-semibold text-gray-600 mb-1">
-                              Target Value (Optional)
+                              {pick('Target Value (Optional)', 'เป้าหมาย (ไม่บังคับ)')}
                             </label>
                             <input
                               type="number"
@@ -694,19 +700,19 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
                                     : undefined
                                 )
                               }
-                              placeholder="e.g. 5"
+                              placeholder={pick('e.g. 5', 'เช่น 5')}
                               className="w-full min-h-[36px] rounded-xl border border-purple-200 bg-white px-3 py-1 text-xs text-gray-800 focus:border-purple-500 focus:outline-none"
                             />
                           </div>
                           <div>
                             <label className="block text-[11px] font-semibold text-gray-600 mb-1">
-                              Unit
+                              {pick('Unit', 'หน่วย')}
                             </label>
                             <input
                               type="text"
                               value={targetUnit ?? ''}
                               onChange={(e) => setTargetUnit(e.target.value)}
-                              placeholder="e.g. pages, mins"
+                              placeholder={pick('e.g. pages, mins', 'เช่น หน้า, นาที')}
                               className="w-full min-h-[36px] rounded-xl border border-purple-200 bg-white px-3 py-1 text-xs text-gray-800 focus:border-purple-500 focus:outline-none"
                             />
                           </div>
@@ -722,14 +728,14 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
             {/* Habit Title */}
             <div>
               <label htmlFor="habit-form-title" className="block text-xs font-semibold text-gray-700 mb-1">
-                Habit Name *
+                {pick('Habit Name *', 'ชื่อกิจวัตร *')}
               </label>
               <input
                 id="habit-form-title"
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g., Morning Exercise, Read 30 mins"
+                placeholder={pick('e.g., Morning Exercise, Read 30 mins', 'เช่น ออกกำลังกาย, อ่านหนังสือ 30 นาที')}
                 className="w-full min-h-[42px] rounded-xl border border-purple-200 bg-white px-3.5 py-2 text-sm text-gray-800 placeholder:text-gray-400 shadow-2xs transition focus:border-purple-500 focus:ring-2 focus:ring-purple-400/30 focus:outline-none"
                 disabled={isSubmitting}
                 autoFocus={!isEdit}
@@ -741,7 +747,7 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
               <div className="flex items-center justify-between">
                 <label className="text-xs font-bold text-purple-900 flex items-center gap-1.5">
                   <Sparkles className="w-4 h-4 text-purple-600" />
-                  Link Smart Chip <span className="font-normal text-purple-600">(Optional)</span>
+                  {pick('Link Smart Chip', 'แนบลิงก์ Smart Chip')} <span className="font-normal text-purple-600">({t.common.optional})</span>
                 </label>
                 {linkUrl && (
                   <button
@@ -753,7 +759,7 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
                     }}
                     className="text-[11px] font-semibold text-rose-600 hover:text-rose-700 hover:underline"
                   >
-                    Clear
+                    {t.common.clear}
                   </button>
                 )}
               </div>
@@ -763,7 +769,7 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
                   type="url"
                   value={linkUrl}
                   onChange={(e) => handleLinkUrlChange(e.target.value)}
-                  placeholder="Paste URL (e.g. YouTube workout, Notion notes, study course...)"
+                  placeholder={pick('Paste URL (e.g. YouTube workout, Notion notes, study course...)', 'วางลิงก์ URL (เช่น YouTube, Notion, ชีทเรียน...)')}
                   className="w-full min-h-[38px] rounded-xl border border-purple-200 bg-white px-3.5 py-1.5 text-xs sm:text-sm text-gray-800 placeholder:text-gray-400 shadow-2xs transition focus:border-purple-500 focus:ring-2 focus:ring-purple-400/30 focus:outline-none"
                   disabled={isSubmitting}
                 />
@@ -773,13 +779,13 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
                 <div className="space-y-2 pt-1 border-t border-purple-100/70">
                   <div>
                     <label className="block text-[11px] font-semibold text-gray-600 mb-1">
-                      Display Text (Label)
+                      {pick('Display Text (Label)', 'ข้อความที่แสดง')}
                     </label>
                     <input
                       type="text"
                       value={linkLabel}
                       onChange={(e) => setLinkLabel(e.target.value)}
-                      placeholder="Display text for link (e.g. Workout Video)"
+                      placeholder={pick('Display text for link (e.g. Workout Video)', 'ชื่อเรียกสั้น ๆ ของลิงก์ (เช่น คลิปออกกำลังกาย)')}
                       className="w-full min-h-[36px] rounded-xl border border-purple-200 bg-white px-3 py-1 text-xs text-gray-800 placeholder:text-gray-400 shadow-2xs transition focus:border-purple-500 focus:ring-2 focus:ring-purple-400/30 focus:outline-none"
                       disabled={isSubmitting}
                     />
@@ -787,7 +793,7 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
 
                   <div>
                     <label className="block text-[11px] font-semibold text-gray-600 mb-1.5">
-                      Chip Icon
+                      {pick('Chip Icon', 'ไอคอน')}
                     </label>
                     <div className="grid grid-cols-3 gap-1.5">
                       {CHIP_ICON_OPTIONS.map((opt) => {
@@ -814,7 +820,7 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
 
                   {/* Live Chip Preview */}
                   <div className="pt-1.5 flex items-center gap-2">
-                    <span className="text-[11px] font-semibold text-gray-500">Preview:</span>
+                    <span className="text-[11px] font-semibold text-gray-500">{t.common.preview}:</span>
                     <TaskSmartChip
                       chip={{
                         url: linkUrl,
@@ -832,7 +838,7 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
               <div className="flex items-center justify-between gap-2">
                 <label className="text-xs font-bold text-purple-900 flex items-center gap-1.5 shrink-0">
                   <Layers className="w-4 h-4 text-purple-700" />
-                  Routines (Presets)
+                  {pick('Routines (Presets)', 'Routine ที่ใช้งาน')}
                 </label>
                 <div className="flex items-center gap-1.5 text-[11px] font-semibold">
                   <button
@@ -840,7 +846,7 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
                     onClick={() => setHabitSetIds(sortedHabitSets.map((s) => s.id))}
                     className="text-purple-700 hover:text-purple-900 hover:underline transition"
                   >
-                    All
+                    {t.common.all}
                   </button>
                   <span className="text-purple-300">•</span>
                   <button
@@ -848,16 +854,19 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
                     onClick={() => setHabitSetIds(activeSetId ? [activeSetId] : [])}
                     className="text-purple-700 hover:text-purple-900 hover:underline transition"
                   >
-                    Active Only
+                    {pick('Active Only', 'เฉพาะปัจจุบัน')}
                   </button>
                   <span className="text-purple-300">•</span>
                   <span className="text-purple-600 font-bold">
-                    {habitSetIds.length > 0 ? `${habitSetIds.length} selected` : '1 selected'}
+                    {pick(
+                      `${habitSetIds.length > 0 ? habitSetIds.length : 1} selected`,
+                      `เลือก ${habitSetIds.length > 0 ? habitSetIds.length : 1}`
+                    )}
                   </span>
                 </div>
               </div>
               <p className="text-[11px] font-medium text-gray-500">
-                Select routines this habit belongs to (can select multiple)
+                {pick('Select routines this habit belongs to (can select multiple)', 'เลือก Routine ที่จะให้กิจวัตรนี้แสดง (เลือกได้หลายอัน)')}
               </p>
 
               {sortedHabitSets.length > 6 && (
@@ -916,8 +925,9 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
                   style={{ backgroundColor: activeSet.color || '#A78BFA' }}
                 />
                 <p className="text-[11px] font-semibold truncate">
-                  Schedule &amp; goal apply to{' '}
-                  <span className="font-extrabold text-purple-800">{activeSet.name}</span> only
+                  {pick('Schedule & goal apply to ', 'เวลาและเป้าหมายมีผลเฉพาะ ')}
+                  <span className="font-extrabold text-purple-800">{activeSet.name}</span>
+                  {pick(' only', ' เท่านั้น')}
                 </p>
               </div>
             )}
@@ -927,7 +937,7 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
               <div className="flex items-center justify-between">
                 <label className="text-xs font-bold text-purple-900 flex items-center gap-1.5">
                   <Calendar className="w-4 h-4 text-purple-700" />
-                  Schedule
+                  {pick('Schedule', 'วันที่ทำ')}
                 </label>
                 <div className="flex items-center gap-1.5 text-[11px] font-semibold">
                   <button
@@ -935,7 +945,7 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
                     onClick={() => setScheduledDays([...ALL_WEEKDAYS])}
                     className="text-purple-700 hover:text-purple-900 hover:underline transition"
                   >
-                    All Days
+                    {pick('All Days', 'ทุกวัน')}
                   </button>
                   <span className="text-purple-300">•</span>
                   <button
@@ -943,7 +953,7 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
                     onClick={() => setScheduledDays([1, 2, 3, 4, 5])}
                     className="text-purple-700 hover:text-purple-900 hover:underline transition"
                   >
-                    Weekdays
+                    {pick('Weekdays', 'จ.–ศ.')}
                   </button>
                   <span className="text-purple-300">•</span>
                   <button
@@ -951,14 +961,14 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
                     onClick={() => setScheduledDays([])}
                     className="text-gray-500 hover:text-rose-600 hover:underline transition"
                   >
-                    Clear
+                    {t.common.clear}
                   </button>
                 </div>
               </div>
 
               <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
-                {WEEKDAY_SHORT_LABELS.map((day, index) => (
-                  <label key={day} className="cursor-pointer">
+                {weekdayShort.map((day, index) => (
+                  <label key={index} className="cursor-pointer">
                     <input
                       type="checkbox"
                       checked={scheduledDays.includes(index)}
@@ -985,9 +995,9 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
                 <div>
                   <span className="text-xs font-bold text-purple-900 flex items-center gap-1.5">
                     <Clock className="w-4 h-4 text-purple-700" />
-                    Time & Slots
+                    {pick('Time & Slots', 'ช่วงเวลา')}
                   </span>
-                  <p className="text-[11px] text-gray-500 font-medium">Single or per-day custom times</p>
+                  <p className="text-[11px] text-gray-500 font-medium">{pick('Single or per-day custom times', 'ตั้งเวลาเดียว หรือกำหนดแยกแต่ละวัน')}</p>
                 </div>
                 <button
                   type="button"
@@ -1010,13 +1020,13 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
                 >
                   {isAdvancedSchedule ? (
                     <>
-                      <span className="hidden sm:inline">✓ Custom Per-Day</span>
-                      <span className="sm:hidden">✓ Custom</span>
+                      <span className="hidden sm:inline">{pick('✓ Custom Per-Day', '✓ กำหนดแยกรายวัน')}</span>
+                      <span className="sm:hidden">{pick('✓ Custom', '✓ แยกรายวัน')}</span>
                     </>
                   ) : (
                     <>
-                      <span className="hidden sm:inline">+ Custom Per-Day</span>
-                      <span className="sm:hidden">+ Custom</span>
+                      <span className="hidden sm:inline">{pick('+ Custom Per-Day', '+ กำหนดแยกรายวัน')}</span>
+                      <span className="sm:hidden">{pick('+ Custom', '+ แยกรายวัน')}</span>
                     </>
                   )}
                 </button>
@@ -1027,7 +1037,7 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
                   <TimePickerInput
                     value={startTime}
                     onChange={setStartTime}
-                    label="Start Time"
+                    label={pick('Start Time', 'เวลาเริ่ม')}
                     popoverPosition="top"
                     align="left"
                     required
@@ -1036,7 +1046,7 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
                   <TimePickerInput
                     value={endTime}
                     onChange={setEndTime}
-                    label="End Time"
+                    label={pick('End Time', 'เวลาจบ')}
                     popoverPosition="top"
                     align="right"
                     required
@@ -1047,7 +1057,7 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
                 <div className="space-y-3 pt-1">
                   {scheduledDays.length === 0 ? (
                     <p className="text-xs text-amber-700 font-medium bg-amber-50 p-2.5 rounded-xl border border-amber-200">
-                      Please select at least one day in Schedule above to add custom times.
+                      {pick('Please select at least one day in Schedule above to add custom times.', 'กรุณาเลือกอย่างน้อย 1 วันด้านบนก่อนตั้งเวลาแยกรายวัน')}
                     </p>
                   ) : (
                     ORDERED_DAYS_MON_FIRST.filter((dayId) => scheduledDays.includes(dayId)).map(
@@ -1064,7 +1074,7 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
                           >
                             <div className="flex items-center justify-between">
                               <span className="text-xs font-extrabold text-purple-900">
-                                {WEEKDAY_FULL_LABELS[dayId]}
+                                {lang === 'th' ? `วัน${weekdayFull[dayId]}` : weekdayFull[dayId]}
                               </span>
                               <button
                                 type="button"
@@ -1072,7 +1082,7 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
                                 className="inline-flex items-center gap-1 text-[11px] font-bold text-purple-600 hover:text-purple-800 transition"
                               >
                                 <Plus className="w-3.5 h-3.5" />
-                                Add Slot
+                                {pick('Add Slot', 'เพิ่มช่วงเวลา')}
                               </button>
                             </div>
 
@@ -1083,14 +1093,14 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
                                     <TimePickerInput
                                       value={slot.startTime}
                                       onChange={(val) => updateSlot(dayId, sIdx, 'startTime', val)}
-                                      label={`Start ${sIdx > 0 ? `#${sIdx + 1}` : ''}`}
+                                      label={`${pick('Start', 'เริ่ม')} ${sIdx > 0 ? `#${sIdx + 1}` : ''}`}
                                       popoverPosition="top"
                                       align="left"
                                     />
                                     <TimePickerInput
                                       value={slot.endTime}
                                       onChange={(val) => updateSlot(dayId, sIdx, 'endTime', val)}
-                                      label={`End ${sIdx > 0 ? `#${sIdx + 1}` : ''}`}
+                                      label={`${pick('End', 'จบ')} ${sIdx > 0 ? `#${sIdx + 1}` : ''}`}
                                       popoverPosition="top"
                                       align="right"
                                     />
@@ -1121,7 +1131,7 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
             <div className="p-3.5 sm:p-4 rounded-2xl bg-purple-50/60 border border-purple-100/90 space-y-2">
               <label className="text-xs font-bold text-purple-900 flex items-center gap-1.5">
                 <Palette className="w-4 h-4 text-purple-700" />
-                Habit Color
+                {pick('Habit Color', 'สีประจำกิจวัตร')}
               </label>
               <div className="grid grid-cols-9 gap-1 sm:gap-2.5 justify-items-center pt-0.5">
                 {PASTEL_HABIT_COLORS.map((c) => (
@@ -1151,16 +1161,16 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
               <div className="flex items-center justify-between gap-2">
                 <label className="text-xs font-bold text-purple-900 flex items-center gap-1.5 shrink-0">
                   <Target className="w-4 h-4 text-purple-700" />
-                  Quantitative Target Goal <span className="font-normal text-purple-600">(Optional)</span>
+                  {pick('Quantitative Target Goal', 'เป้าหมายเชิงปริมาณ')} <span className="font-normal text-purple-600">({t.common.optional})</span>
                 </label>
                 <span className="text-[11px] font-medium text-purple-600 truncate text-right">
-                  e.g. 5 videos, 10 pages
+                  {pick('e.g. 5 videos, 10 pages', 'เช่น 5 คลิป, 10 หน้า')}
                 </span>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-semibold text-gray-600 mb-1">
-                    Target Value
+                    {pick('Target Value', 'จำนวนเป้าหมาย')}
                   </label>
                   <input
                     type="number"
@@ -1169,17 +1179,17 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
                     onChange={(e) =>
                       setTargetValue(e.target.value ? Math.max(1, parseInt(e.target.value, 10)) : undefined)
                     }
-                    placeholder="e.g. 5"
+                    placeholder={pick('e.g. 5', 'เช่น 5')}
                     className="w-full min-h-[38px] rounded-xl border border-purple-200 bg-white px-3 py-1.5 text-xs sm:text-sm text-gray-800 focus:border-purple-500 focus:ring-2 focus:ring-purple-400/30 focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold text-gray-600 mb-1">Unit</label>
+                  <label className="block text-[11px] font-semibold text-gray-600 mb-1">{pick('Unit', 'หน่วย')}</label>
                   <input
                     type="text"
                     value={targetUnit ?? ''}
                     onChange={(e) => setTargetUnit(e.target.value)}
-                    placeholder="e.g. videos, pages"
+                    placeholder={pick('e.g. videos, pages', 'เช่น คลิป, หน้า')}
                     className="w-full min-h-[38px] rounded-xl border border-purple-200 bg-white px-3 py-1.5 text-xs sm:text-sm text-gray-800 focus:border-purple-500 focus:ring-2 focus:ring-purple-400/30 focus:outline-none"
                   />
                 </div>
@@ -1197,7 +1207,7 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
               className="w-full sm:w-1/2 min-h-[42px] px-4 py-2.5 rounded-xl border border-purple-200 bg-white text-xs sm:text-sm font-semibold text-purple-700 hover:bg-purple-50 transition"
               disabled={isSubmitting}
             >
-              Cancel
+              {t.common.cancel}
             </button>
             {isLibraryTab ? (
               <button
@@ -1207,12 +1217,13 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
                 className="w-full sm:w-1/2 min-h-[42px] px-4 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-pink-500 text-white text-xs sm:text-sm font-semibold hover:from-purple-700 hover:to-pink-600 transition shadow-md shadow-purple-500/20 disabled:opacity-50"
               >
                 {isSubmitting
-                  ? 'Adding...'
+                  ? t.common.adding
                   : selectedExistingIds.length > 0
-                  ? `Add ${selectedExistingIds.length} Habit${
-                      selectedExistingIds.length > 1 ? 's' : ''
-                    }`
-                  : 'Select Habit(s)'}
+                  ? pick(
+                      `Add ${selectedExistingIds.length} Habit${selectedExistingIds.length > 1 ? 's' : ''}`,
+                      `เพิ่ม ${selectedExistingIds.length} กิจวัตร`
+                    )
+                  : pick('Select Habit(s)', 'เลือกกิจวัตร')}
               </button>
             ) : (
               <button
@@ -1220,7 +1231,7 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
                 disabled={isSubmitting}
                 className="w-full sm:w-1/2 min-h-[42px] px-4 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-pink-500 text-white text-xs sm:text-sm font-semibold hover:from-purple-700 hover:to-pink-600 transition shadow-md shadow-purple-500/20 disabled:opacity-50"
               >
-                {isSubmitting ? (isEdit ? 'Saving...' : 'Creating...') : isEdit ? 'Save Changes' : 'Create Habit'}
+                {isSubmitting ? (isEdit ? t.common.saving : t.common.creating) : isEdit ? t.common.saveChanges : pick('Create Habit', 'สร้างกิจวัตร')}
               </button>
             )}
           </div>

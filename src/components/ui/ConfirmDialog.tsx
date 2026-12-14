@@ -1,6 +1,7 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { AlertTriangle } from 'lucide-react';
+import { useLanguage } from '@/context/LanguageContext';
 
 interface ConfirmDialogProps {
   isOpen: boolean;
@@ -42,9 +43,9 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   isOpen,
   title,
   description,
-  confirmLabel = 'Confirm',
-  cancelLabel = 'Cancel',
-  loadingLabel = 'Processing...',
+  confirmLabel,
+  cancelLabel,
+  loadingLabel,
   isLoading = false,
   tone = 'danger',
   icon,
@@ -52,7 +53,12 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   onConfirm,
   onCancel,
 }) => {
+  const { pick } = useLanguage();
   if (!isOpen) return null;
+
+  const resolvedConfirmLabel = confirmLabel ?? pick('Confirm', 'ยืนยัน');
+  const resolvedCancelLabel = cancelLabel ?? pick('Cancel', 'ยกเลิก');
+  const resolvedLoadingLabel = loadingLabel ?? pick('Processing...', 'กำลังดำเนินการ...');
 
   const styles = TONE_STYLES[tone];
 
@@ -81,7 +87,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
             disabled={isLoading}
             className="flex-1 px-3 sm:px-4 py-2 sm:py-2.5 text-sm sm:text-base text-gray-700 bg-white border border-gray-200 hover:bg-gray-50 font-semibold rounded-xl transition disabled:opacity-60"
           >
-            {cancelLabel}
+            {resolvedCancelLabel}
           </button>
           <button
             type="button"
@@ -89,7 +95,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
             disabled={isLoading}
             className={`flex-1 px-3 sm:px-4 py-2 sm:py-2.5 text-sm sm:text-base text-white font-semibold rounded-xl transition disabled:opacity-60 ${styles.confirmBtn}`}
           >
-            {isLoading ? loadingLabel : confirmLabel}
+            {isLoading ? resolvedLoadingLabel : resolvedConfirmLabel}
           </button>
         </div>
       </div>

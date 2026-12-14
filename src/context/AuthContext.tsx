@@ -9,6 +9,7 @@ import {
 } from '@/utils/fontUtils';
 import { applyGradientMode } from '@/utils/gradientUtils';
 import { applySoundTheme, applySoundVolume } from '@/utils/audio';
+import { applyAppLanguage } from '@/i18n';
 
 interface AuthContextType {
   user: FirebaseUser | null;
@@ -41,6 +42,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
               // Ensure the Firestore profile exists (creates on first login)
               const profile = await ensureUserProfile(authUser);
               setUserProfile(profile);
+              if (profile?.language) {
+                applyAppLanguage(profile.language);
+              }
               if (profile?.selectedFont) {
                 applyAppFont(profile.selectedFont);
               }
@@ -87,6 +91,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       const updated = await getUserProfile(user.uid);
       if (updated) {
         setUserProfile(updated);
+        if (updated.language) {
+          applyAppLanguage(updated.language);
+        }
         if (updated.selectedFont) {
           applyAppFont(updated.selectedFont);
         }

@@ -1,7 +1,9 @@
 import React, { useRef } from 'react';
 import { CalendarDays, CornerDownRight, X } from 'lucide-react';
 import { Subtask } from '@/types';
-import { formatDueDateDisplay, formatShortDueDateDisplay, getDeadlineStatus } from '@/utils/dateUtils';
+import { getDeadlineStatus } from '@/utils/dateUtils';
+import { formatDayMonthYear, formatShortDueDateLocalized } from '@/i18n';
+import { useLanguage } from '@/context/LanguageContext';
 
 interface SubtaskDateControlProps {
   dueDate?: string | null;
@@ -19,12 +21,13 @@ export const SubtaskDateControl: React.FC<SubtaskDateControlProps> = ({
   disabled = false,
   variant = 'checklist',
 }) => {
+  const { lang, pick } = useLanguage();
   const inputRef = useRef<HTMLInputElement>(null);
 
   const hasDate = Boolean(dueDate);
-  const shortDate = hasDate ? formatShortDueDateDisplay(dueDate) : '';
-  const fullDate = hasDate ? formatDueDateDisplay(dueDate) : '';
-  const status = hasDate ? getDeadlineStatus(dueDate) : null;
+  const shortDate = hasDate ? formatShortDueDateLocalized(dueDate, lang) : '';
+  const fullDate = hasDate ? formatDayMonthYear(dueDate, lang) : '';
+  const status = hasDate ? getDeadlineStatus(dueDate, lang) : null;
 
   const handleOpenPicker = (e: React.MouseEvent<HTMLInputElement>) => {
     e.stopPropagation();
@@ -45,7 +48,11 @@ export const SubtaskDateControl: React.FC<SubtaskDateControlProps> = ({
             ? 'bg-purple-100/90 border-purple-300 text-purple-800 px-2.5 gap-1.5'
             : 'bg-white border-purple-200 text-gray-500 hover:text-purple-700 hover:border-purple-300 px-2.5'
         } ${disabled ? 'opacity-50 pointer-events-none' : ''}`}
-        title={hasDate ? `Subtask due: ${fullDate}` : 'Set subtask due date (optional)'}
+        title={
+          hasDate
+            ? pick(`Subtask due: ${fullDate}`, `กำหนดส่งงานย่อย: ${fullDate}`)
+            : pick('Set subtask due date (optional)', 'ตั้งวันครบกำหนดงานย่อย (ไม่บังคับ)')
+        }
       >
         <div className="relative inline-flex items-center gap-1.5 cursor-pointer py-1">
           <CalendarDays className={`w-3.5 h-3.5 shrink-0 ${hasDate ? 'text-purple-700' : 'text-purple-500'}`} />
@@ -69,8 +76,8 @@ export const SubtaskDateControl: React.FC<SubtaskDateControlProps> = ({
               onChange(null);
             }}
             className="relative z-10 p-0.5 -mr-1 rounded-full text-purple-500 hover:text-rose-600 hover:bg-white/80 transition"
-            title="Clear subtask due date"
-            aria-label="Clear subtask due date"
+            title={pick('Clear subtask due date', 'ล้างวันครบกำหนด')}
+            aria-label={pick('Clear subtask due date', 'ล้างวันครบกำหนด')}
           >
             <X className="w-3 h-3" />
           </button>
@@ -96,7 +103,10 @@ export const SubtaskDateControl: React.FC<SubtaskDateControlProps> = ({
                 ? 'bg-amber-50 text-amber-600 border-amber-200'
                 : 'bg-purple-50 text-purple-700 border-purple-200'
             }`}
-            title={`Due: ${fullDate}${status ? ` (${status.text})` : ''}`}
+            title={pick(
+              `Due: ${fullDate}${status ? ` (${status.text})` : ''}`,
+              `กำหนดส่ง: ${fullDate}${status ? ` (${status.text})` : ''}`
+            )}
           >
             <span className="relative inline-flex items-center gap-1 cursor-pointer">
               <CalendarDays className="w-3 h-3 shrink-0" />
@@ -119,8 +129,8 @@ export const SubtaskDateControl: React.FC<SubtaskDateControlProps> = ({
                 onChange(null);
               }}
               className="relative z-10 p-0.5 -mr-0.5 rounded hover:bg-black/5 text-current opacity-70 hover:opacity-100 transition"
-              title="Clear due date"
-              aria-label="Clear due date"
+              title={pick('Clear due date', 'ล้างวันครบกำหนด')}
+              aria-label={pick('Clear due date', 'ล้างวันครบกำหนด')}
             >
               <X className="w-2.5 h-2.5" />
             </button>
@@ -128,7 +138,7 @@ export const SubtaskDateControl: React.FC<SubtaskDateControlProps> = ({
         ) : (
           <div
             className="relative p-1 rounded text-gray-400 hover:text-purple-700 hover:bg-purple-100/70 transition cursor-pointer"
-            title="Set subtask due date"
+            title={pick('Set subtask due date', 'ตั้งวันครบกำหนดงานย่อย')}
           >
             <CalendarDays className="w-3.5 h-3.5" />
             <input
@@ -160,7 +170,10 @@ export const SubtaskDateControl: React.FC<SubtaskDateControlProps> = ({
               ? 'bg-gray-50 text-gray-400 border-gray-200/80'
               : status?.className || 'bg-purple-50 text-purple-700 border-purple-200'
           }`}
-          title={`Subtask due: ${fullDate}${!isCompleted && status ? ` (${status.text})` : ''} — Click to change`}
+          title={pick(
+            `Subtask due: ${fullDate}${!isCompleted && status ? ` (${status.text})` : ''} — Click to change`,
+            `กำหนดส่งงานย่อย: ${fullDate}${!isCompleted && status ? ` (${status.text})` : ''} — คลิกเพื่อเปลี่ยน`
+          )}
         >
           <span className="relative inline-flex items-center gap-1 cursor-pointer">
             <CalendarDays className="w-3 h-3 shrink-0 opacity-85" />
@@ -198,10 +211,10 @@ export const SubtaskDateControl: React.FC<SubtaskDateControlProps> = ({
           </button>
         </span>
       ) : (
-        <div
-          className="relative p-1 rounded-md text-gray-300 hover:text-purple-600 hover:bg-purple-50 sm:opacity-0 sm:group-hover/st:opacity-100 transition cursor-pointer"
-          title="Set due date for this subtask"
-        >
+          <div
+            className="relative p-1 rounded-md text-gray-300 hover:text-purple-600 hover:bg-purple-50 sm:opacity-0 sm:group-hover/st:opacity-100 transition cursor-pointer"
+            title={pick('Set due date for this subtask', 'ตั้งวันครบกำหนดให้งานย่อยนี้')}
+          >
           <CalendarDays className="w-3.5 h-3.5" />
           <input
             ref={inputRef}
@@ -229,17 +242,21 @@ interface NextSubtaskBadgeProps {
  * so the user immediately sees which subtask needs to be done next and why the task is prioritized.
  */
 export const NextSubtaskBadge: React.FC<NextSubtaskBadgeProps> = ({ subtask, onClick }) => {
+  const { lang, pick } = useLanguage();
   if (!subtask.dueDate || subtask.isCompleted) return null;
-  const status = getDeadlineStatus(subtask.dueDate);
-  const shortDate = formatShortDueDateDisplay(subtask.dueDate);
-  const fullDate = formatDueDateDisplay(subtask.dueDate);
+  const status = getDeadlineStatus(subtask.dueDate, lang);
+  const shortDate = formatShortDueDateLocalized(subtask.dueDate, lang);
+  const fullDate = formatDayMonthYear(subtask.dueDate, lang);
   if (!status) return null;
 
   return (
     <button
       type="button"
       onClick={onClick}
-      title={`Next subtask: "${subtask.title}" — Due ${fullDate} (${status.text})`}
+      title={pick(
+        `Next subtask: "${subtask.title}" — Due ${fullDate} (${status.text})`,
+        `งานย่อยถัดไป: "${subtask.title}" — ครบกำหนด ${fullDate} (${status.text})`
+      )}
       className={`inline-flex items-center gap-1 text-[9px] sm:text-xs font-semibold px-2 py-0.5 rounded-md border transition hover:brightness-95 cursor-pointer max-w-full ${status.className}`}
     >
       <CornerDownRight className="w-3 h-3 shrink-0 opacity-80" />

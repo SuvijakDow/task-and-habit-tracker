@@ -15,9 +15,11 @@ import { Category, Task, TaskPreset } from '@/types';
 import { DEFAULT_PRESET_COLOR } from '@/constants/defaults';
 import { WEEKDAY_STYLES } from '@/constants/calendar';
 import { hexToRgba } from '@/utils/colorUtils';
-import { formatShortDueDateDisplay, getDeadlineStatus } from '@/utils/dateUtils';
+import { getDeadlineStatus } from '@/utils/dateUtils';
 import { computeTaskAnalytics } from '@/utils/taskStats';
 import { TaskSmartChip } from '@/components/tasks/TaskSmartChip';
+import { useLanguage } from '@/context/LanguageContext';
+import { WEEKDAY_SHORT_BY_LANG, formatDayMonth, formatShortDueDateLocalized } from '@/i18n';
 
 interface TasksAnalyticsViewProps {
   tasks: Task[];
@@ -35,6 +37,8 @@ export const TasksAnalyticsView: React.FC<TasksAnalyticsViewProps> = React.memo(
     selectedPresetId,
     onSelectPreset,
   }) {
+    const { lang, t, pick } = useLanguage();
+    const weekdayShort = WEEKDAY_SHORT_BY_LANG[lang];
     const [isPresetOpen, setIsPresetOpen] = useState(false);
     const [hoveredDayIdx, setHoveredDayIdx] = useState<number | null>(null);
 
@@ -67,7 +71,7 @@ export const TasksAnalyticsView: React.FC<TasksAnalyticsViewProps> = React.memo(
     const selectedPreset = presets.find((p) => p.id === selectedPresetId);
     const periodLabel =
       selectedPresetId === 'all'
-        ? 'All Periods'
+        ? t.tasks.allPeriods
         : selectedPreset?.name || presets[0]?.name || 'General';
     const periodColor =
       selectedPresetId === 'all'
@@ -93,7 +97,7 @@ export const TasksAnalyticsView: React.FC<TasksAnalyticsViewProps> = React.memo(
       return [
         {
           key: 'completed',
-          label: 'Completed',
+          label: t.analytics.completed,
           count: summary.completedTasks,
           pct: (summary.completedTasks / total) * 100,
           barClass: 'bg-emerald-500',
@@ -102,7 +106,7 @@ export const TasksAnalyticsView: React.FC<TasksAnalyticsViewProps> = React.memo(
         },
         {
           key: 'today',
-          label: 'Due Today',
+          label: t.calendar.dueToday,
           count: summary.dueTodayCount,
           pct: (summary.dueTodayCount / total) * 100,
           barClass: 'bg-amber-400',
@@ -111,7 +115,7 @@ export const TasksAnalyticsView: React.FC<TasksAnalyticsViewProps> = React.memo(
         },
         {
           key: 'week',
-          label: 'Next 7 Days',
+          label: t.tasks.filter7Days,
           count: summary.dueNext7DaysCount,
           pct: (summary.dueNext7DaysCount / total) * 100,
           barClass: 'bg-purple-500',
@@ -120,7 +124,7 @@ export const TasksAnalyticsView: React.FC<TasksAnalyticsViewProps> = React.memo(
         },
         {
           key: 'later',
-          label: 'Later / Flexible',
+          label: pick('Later / Flexible', 'ภายหลัง / ไม่ระบุ'),
           count: laterAndUnscheduled,
           pct: (laterAndUnscheduled / total) * 100,
           barClass: 'bg-slate-300',
@@ -129,7 +133,7 @@ export const TasksAnalyticsView: React.FC<TasksAnalyticsViewProps> = React.memo(
         },
         {
           key: 'overdue',
-          label: 'Overdue',
+          label: t.analytics.overdue,
           count: summary.overdueCount,
           pct: (summary.overdueCount / total) * 100,
           barClass: 'bg-rose-500',
@@ -137,7 +141,7 @@ export const TasksAnalyticsView: React.FC<TasksAnalyticsViewProps> = React.memo(
           dotClass: 'bg-rose-500',
         },
       ];
-    }, [summary]);
+    }, [summary, t, pick]);
 
     return (
       <div className="space-y-4 sm:space-y-5">
@@ -171,7 +175,7 @@ export const TasksAnalyticsView: React.FC<TasksAnalyticsViewProps> = React.memo(
               {isPresetOpen && (
                 <div className="modal-enter absolute left-0 top-full z-[120] mt-1.5 w-60 max-h-64 overflow-y-auto rounded-2xl border border-purple-200 bg-white py-1.5 shadow-[0_16px_36px_rgba(88,28,135,0.22)]">
                   <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                    Filter by Period
+                    {t.tasks.selectPeriod}
                   </div>
                   <button
                     type="button"
@@ -188,7 +192,7 @@ export const TasksAnalyticsView: React.FC<TasksAnalyticsViewProps> = React.memo(
                   >
                     <div className="flex items-center gap-2 truncate">
                       <span className="w-2.5 h-2.5 rounded-full bg-purple-600 shrink-0" />
-                      <span className="truncate">All Periods</span>
+                      <span className="truncate">{t.tasks.allPeriods}</span>
                     </div>
                   </button>
                   {sortedPresets.map((preset) => (
@@ -215,7 +219,7 @@ export const TasksAnalyticsView: React.FC<TasksAnalyticsViewProps> = React.memo(
                       </div>
                       {preset.isActive && (
                         <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700 shrink-0">
-                          Active
+                          {t.common.active}
                         </span>
                       )}
                     </button>
@@ -243,18 +247,18 @@ export const TasksAnalyticsView: React.FC<TasksAnalyticsViewProps> = React.memo(
                     : 'bg-purple-50/80 text-purple-700 hover:bg-purple-100'
                 }`}
               >
-                {selectedPresetId === 'all' ? 'All Periods' : 'Compare All'}
+                {selectedPresetId === 'all' ? t.tasks.allPeriods : t.analytics.compareAll}
               </button>
             )}
           </div>
 
           <div className="text-xs font-semibold text-slate-500 px-1 flex items-center gap-2">
             <span>
-              <strong className="text-slate-800">{summary.totalTasks}</strong> tasks
+              <strong className="text-slate-800">{summary.totalTasks}</strong> {pick('tasks', 'งาน')}
             </span>
             <span className="text-purple-200">•</span>
             <span>
-              <strong className="text-slate-800">{categoryBreakdown.length}</strong> categories
+              <strong className="text-slate-800">{categoryBreakdown.length}</strong> {pick('categories', 'หมวดหมู่')}
             </span>
             {summary.subtasksTotal > 0 && (
               <>
@@ -263,7 +267,7 @@ export const TasksAnalyticsView: React.FC<TasksAnalyticsViewProps> = React.memo(
                   <strong className="text-purple-700">
                     {summary.subtasksCompleted}/{summary.subtasksTotal}
                   </strong>{' '}
-                  subtasks
+                  {pick('subtasks', 'งานย่อย')}
                 </span>
               </>
             )}
@@ -273,9 +277,9 @@ export const TasksAnalyticsView: React.FC<TasksAnalyticsViewProps> = React.memo(
         {summary.totalTasks === 0 ? (
           <div className="glass-card p-10 text-center rounded-2xl border border-purple-200/75 bg-white/95">
             <ListChecks className="w-10 h-10 text-purple-300 mx-auto mb-2.5" />
-            <h3 className="text-base font-extrabold text-slate-800">No tasks in this period</h3>
+            <h3 className="text-base font-extrabold text-slate-800">{t.tasks.noTasksInPeriod}</h3>
             <p className="text-xs sm:text-sm text-slate-500 mt-1">
-              Create tasks or switch to All Periods to view your task analytics.
+              {pick('Create tasks or switch to All Periods to view your task analytics.', 'สร้างงานหรือสลับไปดู ทุก Period เพื่อดูสถิติงานของคุณ')}
             </p>
           </div>
         ) : (
@@ -287,12 +291,12 @@ export const TasksAnalyticsView: React.FC<TasksAnalyticsViewProps> = React.memo(
                 <div className="flex items-center justify-between gap-2">
                   <h2 className="text-sm sm:text-base font-extrabold text-slate-900 flex items-center gap-1.5">
                     <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-                    <span>Completion Mastery</span>
+                    <span>{t.analytics.completionMastery}</span>
                   </h2>
                   {summary.starredPendingCount > 0 && (
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-700 text-[11px] font-bold">
                       <Star className="w-3 h-3 fill-amber-400 text-amber-500" />
-                      {summary.starredPendingCount} pinned
+                      {pick(`${summary.starredPendingCount} pinned`, `ติดดาว ${summary.starredPendingCount}`)}
                     </span>
                   )}
                 </div>
@@ -326,20 +330,20 @@ export const TasksAnalyticsView: React.FC<TasksAnalyticsViewProps> = React.memo(
                         {summary.completionRate}%
                       </span>
                       <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400 mt-1">
-                        Done
+                        {t.common.done}
                       </span>
                     </div>
                   </div>
 
                   <div className="flex-1 space-y-2 min-w-0">
                     <div className="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-emerald-50/80 border border-emerald-200/70">
-                      <span className="text-xs font-bold text-emerald-800">Completed</span>
+                      <span className="text-xs font-bold text-emerald-800">{t.analytics.completed}</span>
                       <span className="text-sm font-black text-emerald-700">
                         {summary.completedTasks}
                       </span>
                     </div>
                     <div className="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-purple-50/80 border border-purple-200/70">
-                      <span className="text-xs font-bold text-purple-800">Pending</span>
+                      <span className="text-xs font-bold text-purple-800">{t.analytics.pending}</span>
                       <span className="text-sm font-black text-purple-700">
                         {summary.pendingTasks}
                       </span>
@@ -350,7 +354,7 @@ export const TasksAnalyticsView: React.FC<TasksAnalyticsViewProps> = React.memo(
                 {summary.subtasksTotal > 0 && (
                   <div className="pt-2 border-t border-purple-100/80 space-y-1">
                     <div className="flex items-center justify-between text-[11px] font-bold">
-                      <span className="text-slate-600">Subtask Progress</span>
+                      <span className="text-slate-600">{pick('Subtask Progress', 'ความคืบหน้างานย่อย')}</span>
                       <span className="text-purple-700">
                         {summary.subtasksCompleted}/{summary.subtasksTotal} ({summary.subtaskCompletionRate}%)
                       </span>
@@ -370,10 +374,13 @@ export const TasksAnalyticsView: React.FC<TasksAnalyticsViewProps> = React.memo(
                 <div>
                   <h2 className="text-sm sm:text-base font-extrabold text-slate-900 flex items-center gap-1.5">
                     <Clock className="w-4 h-4 text-purple-600" />
-                    <span>Deadline Health</span>
+                    <span>{t.analytics.deadlineHealth}</span>
                   </h2>
                   <p className="text-[11px] text-slate-500 font-medium mt-0.5">
-                    Distribution of all {summary.totalTasks} tasks by urgency
+                    {pick(
+                      `Distribution of all ${summary.totalTasks} tasks by urgency`,
+                      `สัดส่วนความเร่งด่วนจากทั้งหมด ${summary.totalTasks} งาน`
+                    )}
                   </p>
                 </div>
 
@@ -417,18 +424,18 @@ export const TasksAnalyticsView: React.FC<TasksAnalyticsViewProps> = React.memo(
                   <div>
                     <h2 className="text-sm sm:text-base font-extrabold text-slate-900 flex items-center gap-1.5">
                       <CalendarClock className="w-4 h-4 text-pink-500" />
-                      <span>Next 7 Days Load</span>
+                      <span>{t.analytics.next7DaysLoad}</span>
                     </h2>
                     <p className="text-[11px] text-slate-500 font-medium mt-0.5">
-                      Smart workload matching Calendar
+                      {pick('Smart workload matching Calendar', 'ปริมาณงานสอดคล้องกับหน้าปฏิทิน')}
                     </p>
                   </div>
                   {activeDay && (
                     <span className="shrink-0 px-2 py-0.5 rounded-lg bg-purple-50 border border-purple-200 text-[10.5px] font-bold text-purple-900">
-                      {activeDay.isToday ? 'Today' : activeDay.shortDate}:{' '}
-                      <span className="text-purple-700">{activeDay.pendingCount} due</span>
+                      {activeDay.isToday ? t.common.today : formatDayMonth(activeDay.dateStr, lang)}:{' '}
+                      <span className="text-purple-700">{pick(`${activeDay.pendingCount} due`, `ค้าง ${activeDay.pendingCount}`)}</span>
                       {activeDay.completedCount > 0 && (
-                        <span className="text-emerald-600"> · {activeDay.completedCount} done</span>
+                        <span className="text-emerald-600"> · {pick(`${activeDay.completedCount} done`, `เสร็จ ${activeDay.completedCount}`)}</span>
                       )}
                     </span>
                   )}
@@ -511,7 +518,7 @@ export const TasksAnalyticsView: React.FC<TasksAnalyticsViewProps> = React.memo(
                           <span
                             className={`w-full text-center py-0.5 rounded-md border text-[9px] font-extrabold ${style.pill}`}
                           >
-                            {day.dayLabel}
+                            {weekdayShort[day.dayOfWeek]}
                           </span>
                           <span
                             className={`text-[9px] font-bold ${
@@ -536,10 +543,10 @@ export const TasksAnalyticsView: React.FC<TasksAnalyticsViewProps> = React.memo(
                   <div>
                     <h2 className="text-sm sm:text-base font-extrabold text-slate-900 flex items-center gap-1.5">
                       <FolderKanban className="w-4 h-4 text-purple-600" />
-                      <span>Category Breakdown</span>
+                      <span>{t.analytics.categoryBreakdown}</span>
                     </h2>
                     <p className="text-[11px] text-slate-500 font-medium mt-0.5">
-                      Completion progress and workload per category
+                      {pick('Completion progress and workload per category', 'ความคืบหน้าและจำนวนงานแยกตามหมวดหมู่')}
                     </p>
                   </div>
                 </div>
@@ -564,14 +571,14 @@ export const TasksAnalyticsView: React.FC<TasksAnalyticsViewProps> = React.memo(
                           </span>
                           {cat.overdue > 0 && (
                             <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-rose-100 text-rose-700 border border-rose-200">
-                              {cat.overdue} overdue
+                              {pick(`${cat.overdue} overdue`, `เลยกำหนด ${cat.overdue}`)}
                             </span>
                           )}
                         </div>
 
                         <div className="flex items-center gap-2 text-xs font-bold shrink-0">
                           <span className="text-slate-500">
-                            {cat.completed}/{cat.total} done
+                            {cat.completed}/{cat.total} {t.common.done}
                           </span>
                           <span className="text-purple-700 font-black w-9 text-right">
                             {cat.rate}%
@@ -599,15 +606,15 @@ export const TasksAnalyticsView: React.FC<TasksAnalyticsViewProps> = React.memo(
                   <div>
                     <h2 className="text-sm sm:text-base font-extrabold text-slate-900 flex items-center gap-1.5">
                       <AlertTriangle className="w-4 h-4 text-rose-500" />
-                      <span>Priority Radar</span>
+                      <span>{t.analytics.priorityRadar}</span>
                     </h2>
                     <p className="text-[11px] text-slate-500 font-medium mt-0.5">
-                      Overdue, due soon, and pinned tasks
+                      {pick('Overdue, due soon, and pinned tasks', 'งานเลยกำหนด ใกล้ครบกำหนด และติดดาว')}
                     </p>
                   </div>
                   {urgentTasks.length > 0 && (
                     <span className="px-2 py-0.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-bold">
-                      Top {urgentTasks.length}
+                      {pick(`Top ${urgentTasks.length}`, `${urgentTasks.length} งานด่วน`)}
                     </span>
                   )}
                 </div>
@@ -617,15 +624,15 @@ export const TasksAnalyticsView: React.FC<TasksAnalyticsViewProps> = React.memo(
                     <div className="w-10 h-10 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center mb-2">
                       <Sparkles className="w-5 h-5" />
                     </div>
-                    <p className="text-sm font-extrabold text-emerald-900">All Caught Up!</p>
+                    <p className="text-sm font-extrabold text-emerald-900">{t.tasks.allCaughtUp}</p>
                     <p className="text-xs text-emerald-700 mt-0.5">
-                      No overdue or urgent deadlines right now.
+                      {t.tasks.noUrgentTasks}
                     </p>
                   </div>
                 ) : (
                   <div className="space-y-2">
                     {urgentTasks.map((item) => {
-                      const deadlineBadge = getDeadlineStatus(item.effectiveDueDate);
+                      const deadlineBadge = getDeadlineStatus(item.effectiveDueDate, lang);
                       return (
                         <div
                           key={item.task.id}
@@ -664,13 +671,13 @@ export const TasksAnalyticsView: React.FC<TasksAnalyticsViewProps> = React.memo(
 
                             {item.effectiveDueDate && (
                               <span className="text-[10px] font-semibold text-slate-500">
-                                {formatShortDueDateDisplay(item.effectiveDueDate)}
+                                {formatShortDueDateLocalized(item.effectiveDueDate, lang)}
                               </span>
                             )}
 
                             {item.totalSubtasks > 0 && (
                               <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200/70">
-                                {item.completedSubtasks}/{item.totalSubtasks} steps
+                                {item.completedSubtasks}/{item.totalSubtasks} {pick('steps', 'ขั้น')}
                               </span>
                             )}
 

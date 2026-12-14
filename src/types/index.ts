@@ -112,6 +112,7 @@ export interface UserProfile {
   email: string;
   displayName: string;
   photoURL: string;
+  language?: 'en' | 'th';
   selectedFont?: string;
   fontWeightMode?: 'light' | 'balanced' | 'bold';
   letterSpacingMode?: 'tight' | 'normal' | 'relaxed' | 'wide';

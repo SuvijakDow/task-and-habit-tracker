@@ -52,22 +52,27 @@ import { RoutineSelectorDropdown } from '@/components/habits/RoutineSelectorDrop
 import { EditHabitHistoryModal } from '@/components/modals/EditHabitHistoryModal';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { showToast } from '@/components/ui/Toast';
+import { useLanguage } from '@/context/LanguageContext';
 
 type AnalyticsMode = 'habits' | 'tasks';
 type HabitSortOption = 'schedule' | 'consistency_desc' | 'consistency_asc' | 'streak_desc' | 'best_streak_desc';
 type HabitTierFilter = 'all' | 'master' | 'focus';
 
-const SORT_OPTIONS: Array<{ value: HabitSortOption; label: string }> = [
-  { value: 'schedule', label: 'Schedule Order' },
-  { value: 'consistency_desc', label: 'Consistency: High → Low' },
-  { value: 'consistency_asc', label: 'Consistency: Low → High' },
-  { value: 'streak_desc', label: 'Current Streak: High → Low' },
-  { value: 'best_streak_desc', label: 'Best Streak: High → Low' },
-];
-
 export function AnalyticsPage() {
   const { user } = useAuth();
   const { registerRefreshAnalytics, refreshHabits } = useDataRefresh();
+  const { t, pick } = useLanguage();
+
+  const sortOptions = useMemo<Array<{ value: HabitSortOption; label: string }>>(
+    () => [
+      { value: 'schedule', label: t.analytics.sortSchedule },
+      { value: 'consistency_desc', label: t.analytics.sortConsistencyDesc },
+      { value: 'consistency_asc', label: t.analytics.sortConsistencyAsc },
+      { value: 'streak_desc', label: t.analytics.sortStreakDesc },
+      { value: 'best_streak_desc', label: t.analytics.sortBestStreakDesc },
+    ],
+    [t]
+  );
 
   const [activeMode, setActiveMode] = useState<AnalyticsMode>('habits');
 
@@ -263,12 +268,12 @@ export function AnalyticsPage() {
     try {
       await resetHabitData(targetId);
       refreshHabits();
-      showToast('Habit history reset successfully', 'success');
+      showToast(pick('Habit history reset successfully', 'รีเซ็ตข้อมูลกิจวัตรเรียบร้อย'), 'success');
     } catch (err) {
       console.error('Error resetting habit:', err);
       setHabits(previousHabits);
       playErrorSound();
-      showToast('Failed to reset habit history', 'error');
+      showToast(pick('Failed to reset habit history', 'รีเซ็ตข้อมูลไม่สำเร็จ'), 'error');
     } finally {
       setIsResetting(false);
       setResetTargetHabit(null);
@@ -358,12 +363,12 @@ export function AnalyticsPage() {
         effectiveTargetValue
       );
       refreshHabits();
-      showToast('Habit history status updated', 'success');
+      showToast(pick('Habit history status updated', 'อัปเดตประวัติย้อนหลังแล้ว'), 'success');
     } catch (err) {
       console.error('Error updating habit date status:', err);
       setHabits(previousHabits);
       playErrorSound();
-      showToast('Failed to update habit status', 'error');
+      showToast(pick('Failed to update habit status', 'อัปเดตสถานะไม่สำเร็จ'), 'error');
       throw err;
     }
   };
@@ -407,14 +412,17 @@ export function AnalyticsPage() {
       await Promise.all(orphanedHabits.map((h) => deleteDailyHabit(h.id)));
       refreshHabits();
       showToast(
-        `Cleaned up ${orphanedHabits.length} leftover habit${orphanedHabits.length > 1 ? 's' : ''}`,
+        pick(
+          `Cleaned up ${orphanedHabits.length} leftover habit${orphanedHabits.length > 1 ? 's' : ''}`,
+          `ล้างกิจวัตรตกค้าง ${orphanedHabits.length} รายการเรียบร้อย`
+        ),
         'success'
       );
     } catch (err) {
       console.error('Error cleaning up orphaned habits:', err);
       setHabits(previousHabits);
       playErrorSound();
-      showToast('Failed to clean up leftover habits', 'error');
+      showToast(pick('Failed to clean up leftover habits', 'ล้างข้อมูลตกค้างไม่สำเร็จ'), 'error');
     } finally {
       setIsCleaningOrphans(false);
       setIsCleanupConfirmOpen(false);
@@ -620,8 +628,8 @@ export function AnalyticsPage() {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <div className="text-center">
-          <h2 className="text-2xl font-bold text-gray-900 mb-2">Please Sign In</h2>
-          <p className="text-gray-600">Sign in to view your analytics.</p>
+          <h2 className="text-2xl font-bold text-gray-900 mb-2">{t.common.pleaseSignIn}</h2>
+          <p className="text-gray-600">{pick('Sign in to view your analytics.', 'กรุณาเข้าสู่ระบบเพื่อดูสถิติของคุณ')}</p>
         </div>
       </div>
     );
@@ -651,14 +659,14 @@ export function AnalyticsPage() {
           <div className="flex justify-center mb-4">
             <TrendingUp className="h-12 w-12 text-rose-400" />
           </div>
-          <h3 className="text-xl font-semibold text-gray-800 mb-2">Analytics unavailable</h3>
+          <h3 className="text-xl font-semibold text-gray-800 mb-2">{pick('Analytics unavailable', 'โหลดสถิติไม่สำเร็จ')}</h3>
           <p className="text-gray-600 mb-5">{error}</p>
           <button
             type="button"
             onClick={() => loadAnalytics(true)}
             className="inline-flex items-center justify-center min-h-[44px] px-5 py-2.5 rounded-lg bg-gradient-to-r from-purple-600 to-pink-500 text-white font-semibold hover:from-purple-700 hover:to-pink-600 transition"
           >
-            Retry
+            {t.common.retry}
           </button>
         </div>
       </div>
@@ -666,7 +674,7 @@ export function AnalyticsPage() {
   }
 
   const currentSortLabel =
-    SORT_OPTIONS.find((opt) => opt.value === sortBy)?.label || 'Schedule Order';
+    sortOptions.find((opt) => opt.value === sortBy)?.label || t.analytics.sortSchedule;
   const activeMobileFilterCount =
     (sortBy !== 'schedule' ? 1 : 0) + (tierFilter !== 'all' ? 1 : 0);
 
@@ -687,7 +695,7 @@ export function AnalyticsPage() {
                 </div>
                 <div className="min-w-0">
                   <h1 className="hero-banner-title text-lg sm:text-2xl font-black text-white tracking-tight truncate">
-                    Analytics & Insights
+                    {t.analytics.title}
                   </h1>
                 </div>
               </div>
@@ -696,8 +704,8 @@ export function AnalyticsPage() {
                 type="button"
                 onClick={() => loadAnalytics(false)}
                 disabled={isSyncing}
-                title="Refresh analytics"
-                aria-label="Refresh analytics"
+                title={pick('Refresh analytics', 'รีเฟรชข้อมูลสถิติ')}
+                aria-label={pick('Refresh analytics', 'รีเฟรชข้อมูลสถิติ')}
                 className="h-8 w-8 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 flex items-center justify-center text-purple-200 hover:text-white transition shrink-0 disabled:opacity-60"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
@@ -722,7 +730,7 @@ export function AnalyticsPage() {
                   }`}
               >
                 <Activity className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                <span>Habits</span>
+                <span>{t.analytics.modeHabits}</span>
                 <span className="ml-0.5 px-1.5 py-0.5 rounded-md bg-black/20 text-[10px] font-bold leading-none">
                   {filteredHabits.length}
                 </span>
@@ -740,7 +748,7 @@ export function AnalyticsPage() {
                   }`}
               >
                 <ListChecks className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                <span>Tasks</span>
+                <span>{t.analytics.modeTasks}</span>
                 <span className="ml-0.5 px-1.5 py-0.5 rounded-md bg-black/20 text-[10px] font-bold leading-none">
                   {taskBannerSummary.totalTasks}
                 </span>
@@ -753,18 +761,18 @@ export function AnalyticsPage() {
             <div className="hero-banner-stats grid grid-cols-4 gap-1.5 sm:gap-2.5 bg-white/10 backdrop-blur-md p-2 sm:p-2.5 rounded-2xl border border-white/15 text-center">
               <div className="px-1 sm:px-2 py-0.5 min-w-0">
                 <div className="text-[9.5px] sm:text-[11px] text-purple-200 uppercase font-bold tracking-wider truncate">
-                  Today
+                  {t.analytics.today}
                 </div>
                 <div className="hero-banner-stats-val text-sm sm:text-lg font-black text-white truncate">
                   {habitBannerStats.dueToday === 0
-                    ? 'Rest'
+                    ? t.analytics.rest
                     : `${habitBannerStats.doneTodayScore}/${habitBannerStats.dueToday}`}
                 </div>
               </div>
 
               <div className="px-1 sm:px-2 py-0.5 border-l border-white/15 min-w-0">
                 <div className="text-[9.5px] sm:text-[11px] text-purple-200 uppercase font-bold tracking-wider truncate">
-                  Avg Rate
+                  {t.analytics.avgRate}
                 </div>
                 <div className="hero-banner-stats-val text-sm sm:text-lg font-black text-pink-300">
                   {habitBannerStats.avgConsistency}%
@@ -773,7 +781,7 @@ export function AnalyticsPage() {
 
               <div className="px-1 sm:px-2 py-0.5 border-l border-white/15 min-w-0">
                 <div className="text-[9.5px] sm:text-[11px] text-purple-200 uppercase font-bold tracking-wider truncate">
-                  Top Streak
+                  {t.analytics.topStreak}
                 </div>
                 <div className="hero-banner-stats-val text-sm sm:text-lg font-black text-amber-300 inline-flex items-center justify-center gap-1">
                   <Flame className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-300 shrink-0" />
@@ -783,7 +791,7 @@ export function AnalyticsPage() {
 
               <div className="px-1 sm:px-2 py-0.5 border-l border-white/15 min-w-0">
                 <div className="text-[9.5px] sm:text-[11px] text-purple-200 uppercase font-bold tracking-wider truncate">
-                  Completions
+                  {t.analytics.completions}
                 </div>
                 <div className="hero-banner-stats-val text-sm sm:text-lg font-black text-emerald-300 inline-flex items-center justify-center gap-1">
                   <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-300 shrink-0 hidden sm:inline" />
@@ -795,7 +803,7 @@ export function AnalyticsPage() {
             <div className="hero-banner-stats grid grid-cols-4 gap-1.5 sm:gap-2.5 bg-white/10 backdrop-blur-md p-2 sm:p-2.5 rounded-2xl border border-white/15 text-center">
               <div className="px-1 sm:px-2 py-0.5 min-w-0">
                 <div className="text-[9.5px] sm:text-[11px] text-purple-200 uppercase font-bold tracking-wider truncate">
-                  Done Rate
+                  {t.analytics.doneRate}
                 </div>
                 <div className="hero-banner-stats-val text-sm sm:text-lg font-black text-pink-300">
                   {taskBannerSummary.completionRate}%
@@ -804,7 +812,7 @@ export function AnalyticsPage() {
 
               <div className="px-1 sm:px-2 py-0.5 border-l border-white/15 min-w-0">
                 <div className="text-[9.5px] sm:text-[11px] text-purple-200 uppercase font-bold tracking-wider truncate">
-                  Pending
+                  {t.analytics.pending}
                 </div>
                 <div className="hero-banner-stats-val text-sm sm:text-lg font-black text-white">
                   {taskBannerSummary.pendingTasks}
@@ -813,7 +821,7 @@ export function AnalyticsPage() {
 
               <div className="px-1 sm:px-2 py-0.5 border-l border-white/15 min-w-0">
                 <div className="text-[9.5px] sm:text-[11px] text-purple-200 uppercase font-bold tracking-wider truncate">
-                  Completed
+                  {t.analytics.completed}
                 </div>
                 <div className="hero-banner-stats-val text-sm sm:text-lg font-black text-emerald-300 inline-flex items-center justify-center gap-1">
                   <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-300 shrink-0 hidden sm:inline" />
@@ -823,7 +831,7 @@ export function AnalyticsPage() {
 
               <div className="px-1 sm:px-2 py-0.5 border-l border-white/15 min-w-0">
                 <div className="text-[9.5px] sm:text-[11px] text-purple-200 uppercase font-bold tracking-wider truncate">
-                  Overdue
+                  {t.analytics.overdue}
                 </div>
                 <div
                   className={`hero-banner-stats-val text-sm sm:text-lg font-black inline-flex items-center justify-center gap-1 ${taskBannerSummary.overdueCount > 0 ? 'text-rose-300' : 'text-amber-300'
@@ -853,9 +861,9 @@ export function AnalyticsPage() {
             <div className="flex justify-center mb-3">
               <Activity className="h-11 w-11 text-purple-400" />
             </div>
-            <h3 className="text-lg font-bold text-gray-800 mb-1.5">No habits yet</h3>
+            <h3 className="text-lg font-bold text-gray-800 mb-1.5">{t.analytics.noHabitsYet}</h3>
             <p className="text-sm text-gray-600">
-              Create a daily habit first to unlock momentum charts and streak analytics!
+              {t.analytics.noHabitsYetDesc}
             </p>
           </div>
         ) : (
@@ -866,8 +874,9 @@ export function AnalyticsPage() {
                 <div className="flex items-start sm:items-center gap-2 text-xs text-amber-900 min-w-0">
                   <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5 sm:mt-0" />
                   <p className="font-medium leading-relaxed">
-                    Hidden <strong>{orphanedHabits.length}</strong> leftover habit
-                    {orphanedHabits.length > 1 ? 's' : ''} from deleted routines (
+                    {pick('Hidden ', 'ซ่อนกิจวัตรตกค้างจาก Routine ที่ลบไปแล้ว ')}
+                    <strong>{orphanedHabits.length}</strong>{' '}
+                    {pick(`leftover habit${orphanedHabits.length > 1 ? 's' : ''} from deleted routines (`, 'รายการ (')}
                     <span className="font-bold">
                       {orphanedHabits
                         .slice(0, 3)
@@ -875,7 +884,7 @@ export function AnalyticsPage() {
                         .join(', ')}
                       {orphanedHabits.length > 3 ? ` +${orphanedHabits.length - 3}` : ''}
                     </span>
-                    ). They are excluded from your stats.
+                    {pick('). They are excluded from your stats.', ') โดยไม่ได้นับรวมในสถิติ')}
                   </p>
                 </div>
                 <button
@@ -885,7 +894,7 @@ export function AnalyticsPage() {
                   className="shrink-0 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shadow-2xs transition disabled:opacity-50"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
-                  <span>Clean up</span>
+                  <span>{pick('Clean up', 'ล้างข้อมูล')}</span>
                 </button>
               </div>
             )}
@@ -904,8 +913,8 @@ export function AnalyticsPage() {
                       setSearchQuery('');
                     }}
                     includeAllOption={habitSets.length > 1}
-                    allOptionLabel="All Routines"
-                    headerLabel="Select Routine"
+                    allOptionLabel={t.habits.allRoutines}
+                    headerLabel={t.habits.selectRoutine}
                     className="flex-1 lg:w-44 lg:flex-initial"
                   />
 
@@ -921,7 +930,7 @@ export function AnalyticsPage() {
                       }`}
                   >
                     <SlidersHorizontal className="w-3.5 h-3.5" />
-                    <span>Filter</span>
+                    <span>{t.common.filter}</span>
                     {activeMobileFilterCount > 0 && (
                       <span className="px-1.5 py-0.5 rounded-full bg-white/25 text-[10px] leading-none font-black">
                         {activeMobileFilterCount}
@@ -954,9 +963,9 @@ export function AnalyticsPage() {
                     {isSortOpen && (
                       <div className="modal-enter absolute left-0 top-full z-[120] mt-1.5 w-56 rounded-2xl border border-purple-200 bg-white py-1.5 shadow-[0_16px_36px_rgba(88,28,135,0.22)]">
                         <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                          Sort Habits By
+                          {t.analytics.sortHabitsBy}
                         </div>
-                        {SORT_OPTIONS.map((opt) => (
+                        {sortOptions.map((opt) => (
                           <button
                             key={opt.value}
                             type="button"
@@ -995,7 +1004,7 @@ export function AnalyticsPage() {
                       : 'text-slate-600 hover:bg-purple-50 hover:text-purple-900'
                       }`}
                   >
-                    All ({filteredHabits.length})
+                    {t.common.all} ({filteredHabits.length})
                   </button>
                   <button
                     type="button"
@@ -1035,7 +1044,7 @@ export function AnalyticsPage() {
                 <div className="relative flex-1 min-w-0 analytics-habit-combobox">
                   <input
                     aria-label="Search or pick a habit"
-                    placeholder="Search or pick habit..."
+                    placeholder={t.analytics.searchOrPickHabit}
                     value={searchQuery}
                     onFocus={() => setIsHabitPickerOpen(true)}
                     onChange={(e) => {
@@ -1086,8 +1095,8 @@ export function AnalyticsPage() {
                   {isHabitPickerOpen && (
                     <div className="modal-enter absolute right-0 left-0 top-full z-[120] mt-1.5 rounded-2xl border border-purple-200 bg-white py-1.5 shadow-[0_16px_36px_rgba(88,28,135,0.22)] max-h-64 overflow-y-auto">
                       <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center justify-between">
-                        <span>Jump to Habit</span>
-                        <span>{filteredHabits.length} total</span>
+                        <span>{t.analytics.jumpToHabit}</span>
+                        <span>{filteredHabits.length} {t.analytics.total}</span>
                       </div>
 
                       <button
@@ -1103,7 +1112,7 @@ export function AnalyticsPage() {
                           : 'text-slate-700'
                           }`}
                       >
-                        <span>Show All Habits</span>
+                        <span>{t.analytics.showAllHabits}</span>
                         {!selectedHabitId && !searchQuery && (
                           <span className="w-1.5 h-1.5 rounded-full bg-purple-600" />
                         )}
@@ -1158,7 +1167,7 @@ export function AnalyticsPage() {
                         })
                       ) : (
                         <div className="px-3 py-3 text-xs text-slate-400 text-center font-medium">
-                          No matching habits
+                          {t.analytics.noMatchingHabits}
                         </div>
                       )}
                     </div>
@@ -1188,7 +1197,7 @@ export function AnalyticsPage() {
                     </button>
                     {isSortOpen && (
                       <div className="modal-enter absolute left-0 right-0 top-full z-[120] mt-1.5 rounded-2xl border border-purple-200 bg-white py-1.5 shadow-xl">
-                        {SORT_OPTIONS.map((opt) => (
+                        {sortOptions.map((opt) => (
                           <button
                             key={opt.value}
                             type="button"
@@ -1225,7 +1234,7 @@ export function AnalyticsPage() {
                         : 'text-slate-600 hover:bg-purple-50'
                         }`}
                     >
-                      All ({filteredHabits.length})
+                      {t.common.all} ({filteredHabits.length})
                     </button>
                     <button
                       type="button"
@@ -1257,7 +1266,7 @@ export function AnalyticsPage() {
                         }`}
                     >
                       <Sparkles className="w-3.5 h-3.5" />
-                      <span>Needs Focus &lt;50%</span>
+                      <span>{t.analytics.needsFocus} &lt;50%</span>
                     </button>
                   </div>
                 </div>
@@ -1382,7 +1391,7 @@ export function AnalyticsPage() {
               <div className="glass-card p-8 text-center text-gray-500 rounded-2xl border border-purple-100 bg-white/95">
                 <Search className="w-8 h-8 text-purple-300 mx-auto mb-2" />
                 <p className="font-bold text-sm text-gray-700">
-                  No habits match your current filter
+                  {t.analytics.noMatchingHabits}
                 </p>
                 <button
                   type="button"
@@ -1393,7 +1402,7 @@ export function AnalyticsPage() {
                   }}
                   className="mt-3 px-3.5 py-1.5 rounded-xl bg-purple-100 hover:bg-purple-200 text-purple-800 text-xs font-bold transition"
                 >
-                  Reset Filters
+                  {t.common.resetFilters}
                 </button>
               </div>
             )}
@@ -1422,7 +1431,7 @@ export function AnalyticsPage() {
             title="Collapse all expanded heatmaps"
           >
             <Minimize2 className="w-3.5 h-3.5 text-pink-300 shrink-0" />
-            <span>Collapse Heatmaps</span>
+            <span>{t.analytics.collapseHeatmaps}</span>
             <span className="px-1.5 py-0.5 rounded-full bg-white/15 text-[10.5px] font-black leading-none">
               {visibleExpandedHeatmapCount}
             </span>
@@ -1440,18 +1449,19 @@ export function AnalyticsPage() {
 
       <ConfirmDialog
         isOpen={Boolean(resetTargetHabit)}
-        title="Reset Data?"
+        title={t.analytics.resetDataTitle}
         description={
           <>
-            Are you sure you want to reset all tracking data for &quot;
-            <strong>{resetTargetHabit?.title}</strong>&quot;?
+            {pick('Are you sure you want to reset all tracking data for "', 'ต้องการรีเซ็ตประวัติทั้งหมดของ "')}
+            <strong>{resetTargetHabit?.title}</strong>
+            {pick('"?', '" ใช่ไหม?')}
             <br />
             <br />
-            Your streak and completions will become 0. This cannot be undone.
+            {t.analytics.resetDataWarn}
           </>
         }
-        confirmLabel="Reset"
-        loadingLabel="Resetting..."
+        confirmLabel={t.common.reset}
+        loadingLabel={pick('Resetting...', 'กำลังรีเซ็ต...')}
         isLoading={isResetting}
         tone="danger"
         icon={<RefreshCw className="h-6 w-6 text-rose-600" />}
@@ -1461,19 +1471,20 @@ export function AnalyticsPage() {
 
       <ConfirmDialog
         isOpen={isCleanupConfirmOpen}
-        title="Clean Up Leftover Habits?"
+        title={pick('Clean Up Leftover Habits?', 'ล้างกิจวัตรตกค้างไหม?')}
         description={
           <>
-            Permanently delete <strong>{orphanedHabits.length}</strong> habit
-            {orphanedHabits.length > 1 ? 's' : ''} belonging to routines that no longer exist (
+            {pick('Permanently delete ', 'ลบถาวรทั้งหมด ')}
+            <strong>{orphanedHabits.length}</strong>{' '}
+            {pick(`habit${orphanedHabits.length > 1 ? 's' : ''} belonging to routines that no longer exist (`, 'กิจวัตรที่ผูกกับ Routine ซึ่งถูกลบไปแล้ว (')}
             <strong>{orphanedHabits.map((h) => h.title).join(', ')}</strong>)?
             <br />
             <br />
-            This removes leftover records from your database and cannot be undone.
+            {pick('This removes leftover records from your database and cannot be undone.', 'การลบนี้จะลบข้อมูลตกค้างออกจากฐานข้อมูลอย่างถาวร')}
           </>
         }
-        confirmLabel="Clean Up"
-        loadingLabel="Cleaning..."
+        confirmLabel={pick('Clean Up', 'ล้างข้อมูล')}
+        loadingLabel={pick('Cleaning...', 'กำลังล้าง...')}
         isLoading={isCleaningOrphans}
         tone="danger"
         icon={<Trash2 className="h-6 w-6 text-rose-600" />}

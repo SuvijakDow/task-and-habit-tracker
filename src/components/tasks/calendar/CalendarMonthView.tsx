@@ -1,7 +1,9 @@
 import React from 'react';
 import { format, isSameMonth } from 'date-fns';
 import { Check, CornerDownRight, GripVertical } from 'lucide-react';
-import { WEEKDAY_SHORT_LABELS, WEEKDAY_STYLES } from '@/constants/calendar';
+import { WEEKDAY_STYLES } from '@/constants/calendar';
+import { WEEKDAY_SHORT_BY_LANG } from '@/i18n';
+import { useLanguage } from '@/context/LanguageContext';
 import { formatToDateString } from '@/utils/dateUtils';
 import { hexToRgba } from '@/utils/colorUtils';
 import { CalendarDeadlineItem } from './calendarTypes';
@@ -39,6 +41,9 @@ export const CalendarMonthView: React.FC<CalendarMonthViewProps> = ({
   swipeContainerRef,
   swipeTrackRef,
 }) => {
+  const { lang, t, pick } = useLanguage();
+  const weekdayLabels = WEEKDAY_SHORT_BY_LANG[lang];
+
   return (
     <div
       ref={swipeContainerRef}
@@ -46,9 +51,9 @@ export const CalendarMonthView: React.FC<CalendarMonthViewProps> = ({
     >
       {/* Weekday Headers — Harmonious Thai Day-of-Week Colors */}
       <div className="grid grid-cols-7 gap-1 sm:gap-2 mb-1.5 sm:mb-2">
-        {WEEKDAY_SHORT_LABELS.map((day, idx) => (
+        {weekdayLabels.map((day, idx) => (
           <div
-            key={day}
+            key={idx}
             className={`text-center text-[10px] sm:text-xs font-extrabold uppercase tracking-wider py-1 sm:py-1.5 rounded-lg border ${WEEKDAY_STYLES[idx].pill}`}
           >
             {day}
@@ -239,8 +244,8 @@ export const CalendarMonthView: React.FC<CalendarMonthViewProps> = ({
                             : undefined
                         }
                         title={`${
-                          item.type === 'subtask' ? `Subtask of "${item.parentTask.title}": ` : ''
-                        }${item.title} — Hold & drag to move or duplicate`}
+                          item.type === 'subtask' ? pick(`Subtask of "${item.parentTask.title}": `, `งานย่อยของ "${item.parentTask.title}": `) : ''
+                        }${item.title} — ${t.calendar.dragHint}`}
                       >
                         {item.type === 'subtask' && (
                           <CornerDownRight className="w-2.5 h-2.5 shrink-0 opacity-85" />
@@ -256,9 +261,9 @@ export const CalendarMonthView: React.FC<CalendarMonthViewProps> = ({
                         items.length === 3 ? 'xl:hidden' : ''
                       }`}
                     >
-                      <span className="xl:hidden">+{items.length - 2} more</span>
+                      <span className="xl:hidden">+{items.length - 2} {pick('more', 'งาน')}</span>
                       {items.length > 3 && (
-                        <span className="hidden xl:inline">+{items.length - 3} more</span>
+                        <span className="hidden xl:inline">+{items.length - 3} {pick('more', 'งาน')}</span>
                       )}
                     </div>
                   )}
@@ -269,7 +274,7 @@ export const CalendarMonthView: React.FC<CalendarMonthViewProps> = ({
               {isDropTarget && (
                 <div className="pointer-events-none hidden sm:flex absolute inset-x-1 bottom-1 justify-center">
                   <span className="px-2 py-0.5 rounded-full text-[9px] font-extrabold tracking-wide whitespace-nowrap bg-gradient-to-r from-purple-600 to-pink-500 text-white shadow-sm">
-                    {isPendingDropTarget ? 'Move / Copy' : 'Drop here'}
+                    {isPendingDropTarget ? t.calendar.moveOrCopy : t.calendar.dropHere}
                   </span>
                 </div>
               )}
@@ -283,33 +288,33 @@ export const CalendarMonthView: React.FC<CalendarMonthViewProps> = ({
         <div className="flex items-center gap-3.5 flex-wrap">
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-rose-200 inline-block" />
-            Overdue
+            {t.calendar.overdue}
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-full bg-amber-400 ring-2 ring-amber-200 inline-block" />
-            Due Today
+            {t.calendar.dueToday}
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-full bg-purple-500 inline-block" />
-            Upcoming
+            {t.calendar.upcoming}
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block" />
-            All Done
+            {t.calendar.allDone}
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="w-3.5 h-3.5 rounded border border-dashed border-purple-500 bg-purple-100 inline-flex items-center justify-center">
               <CornerDownRight className="w-2.5 h-2.5 text-purple-700" />
             </span>
-            Subtask
+            {t.calendar.subtask}
           </span>
           <span className="hidden xl:inline-flex items-center gap-1 text-purple-700/80 border-l border-purple-200 pl-3">
             <GripVertical className="w-3 h-3 text-purple-500" />
-            Hold &amp; drag to move or copy
+            {t.calendar.dragHint}
           </span>
         </div>
         <span className="px-2.5 py-0.5 rounded-full bg-purple-100/90 border border-purple-300/80 text-purple-800 font-bold shrink-0">
-          {busyDaysCount} active day{busyDaysCount === 1 ? '' : 's'}
+          {pick(`${busyDaysCount} active day${busyDaysCount === 1 ? '' : 's'}`, `มีงาน ${busyDaysCount} วัน`)}
         </span>
       </div>
     </div>

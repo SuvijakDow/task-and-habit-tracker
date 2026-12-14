@@ -23,6 +23,7 @@ import {
 import { DailyHabit, HabitSet, RoutineHabitConfig, getHabitSetIds } from '@/types';
 import { useAuth } from '@/context/AuthContext';
 import { useDataRefresh } from '@/context/DataRefreshContext';
+import { useLanguage } from '@/context/LanguageContext';
 import {
   addHabitToRoutine,
   copyHabitsToRoutine,
@@ -97,6 +98,7 @@ const isHabitCompletedOnDate = (habit: DailyHabit, dateStr: string): boolean => 
 export function HabitsPage() {
   const { user, loading: authLoading } = useAuth();
   const { registerRefreshHabits, registerRefreshHabitSets, refreshAnalytics } = useDataRefresh();
+  const { t, pick } = useLanguage();
   const [habits, setHabits] = useState<DailyHabit[]>([]);
   const habitsRef = useRef(habits);
   habitsRef.current = habits;
@@ -301,12 +303,12 @@ export function HabitsPage() {
 
     try {
       await setActiveHabitSet(user.uid, setId);
-      showToast('Activated routine preset', 'success');
+      showToast(pick('Activated routine', 'เปลี่ยน Routine เรียบร้อย'), 'success');
     } catch (err) {
       console.error('Error activating habit set:', err);
       setActiveSetId(previousSetId);
       setHabitSets((prev) => prev.map((s) => ({ ...s, isActive: s.id === previousSetId })));
-      showToast('Failed to change active routine preset', 'error');
+      showToast(pick('Failed to change active routine', 'เปลี่ยน Routine ไม่สำเร็จ'), 'error');
     }
   };
 
@@ -322,22 +324,23 @@ export function HabitsPage() {
         setHabits((prev) => prev.map((h) => updatedMap.get(h.id) || h));
         refreshAnalytics();
         showToast(
-          `Created "${name}" with ${updatedHabits.length} linked habit${
-            updatedHabits.length > 1 ? 's' : ''
-          }`,
+          pick(
+            `Created "${name}" with ${updatedHabits.length} linked habit${updatedHabits.length > 1 ? 's' : ''}`,
+            `สร้าง "${name}" พร้อมเชื่อม ${updatedHabits.length} กิจวัตรเรียบร้อย`
+          ),
           'success'
         );
         return;
       }
     }
-    showToast('Created routine preset', 'success');
+    showToast(pick('Created routine', 'สร้าง Routine เรียบร้อย'), 'success');
   };
 
   const handleUpdateSet = async (setId: string, updates: Partial<HabitSet>) => {
     if (!user) return;
     await updateHabitSet(setId, updates);
     setHabitSets((prev) => prev.map((s) => (s.id === setId ? { ...s, ...updates } : s)));
-    showToast('Updated routine preset', 'success');
+    showToast(pick('Updated routine', 'อัปเดต Routine เรียบร้อย'), 'success');
   };
 
   const handleDeleteSet = async (setId: string) => {
@@ -364,7 +367,7 @@ export function HabitsPage() {
       setActiveSetId(remainingSets[0].id);
     }
     refreshAnalytics();
-    showToast('Deleted preset and associated habits', 'success');
+    showToast(pick('Deleted routine', 'ลบ Routine เรียบร้อย'), 'success');
   };
 
   const handleMergeDuplicateGroup = useCallback(
@@ -380,7 +383,10 @@ export function HabitsPage() {
       );
       playSuccessSound();
       refreshAnalytics();
-      showToast(`Merged "${merged.title}" into 1 unified habit`, 'success');
+      showToast(
+        pick(`Merged "${merged.title}" into 1 unified habit`, `รวม "${merged.title}" เป็นรายการเดียวเรียบร้อย`),
+        'success'
+      );
     },
     [user, refreshAnalytics]
   );
@@ -466,7 +472,10 @@ export function HabitsPage() {
       playActionSound();
       refreshAnalytics();
       showToast(
-        `Added ${updatedList.length} existing habit${updatedList.length > 1 ? 's' : ''} to this routine`,
+        pick(
+          `Added ${updatedList.length} existing habit${updatedList.length > 1 ? 's' : ''} to this routine`,
+          `เพิ่ม ${updatedList.length} กิจวัตรจากคลังเข้าสู่ Routine นี้แล้ว`
+        ),
         'success'
       );
     },
@@ -663,7 +672,10 @@ export function HabitsPage() {
       setDeletingHabitId(null);
       playDeleteSound();
       refreshAnalytics();
-      showToast(`Removed "${deletingHabit.title}" from ${activeSet.name}`, 'success');
+      showToast(
+        pick(`Removed "${deletingHabit.title}" from ${activeSet.name}`, `นำ "${deletingHabit.title}" ออกจาก ${activeSet.name} แล้ว`),
+        'success'
+      );
     } catch (err) {
       showToast('Failed to remove habit from routine.', 'error');
       console.error('Error removing habit from routine:', err);
@@ -725,13 +737,22 @@ export function HabitsPage() {
       playDeleteSound();
       if (toUnlinkHabits.length > 0 && toDeleteIds.length > 0) {
         showToast(
-          `Removed ${toUnlinkHabits.length} shared & deleted ${toDeleteIds.length} habit(s).`,
+          pick(
+            `Removed ${toUnlinkHabits.length} shared & deleted ${toDeleteIds.length} habit(s).`,
+            `นำออก ${toUnlinkHabits.length} รายการ และลบถาวร ${toDeleteIds.length} รายการ`
+          ),
           'success'
         );
       } else if (toUnlinkHabits.length > 0) {
-        showToast(`Removed ${toUnlinkHabits.length} shared habit(s) from this routine.`, 'success');
+        showToast(
+          pick(
+            `Removed ${toUnlinkHabits.length} shared habit(s) from this routine.`,
+            `นำ ${toUnlinkHabits.length} กิจวัตรที่ใช้ร่วมกันออกจาก Routine นี้แล้ว`
+          ),
+          'success'
+        );
       } else {
-        showToast(`Deleted ${toDeleteIds.length} habit(s).`, 'success');
+        showToast(pick(`Deleted ${toDeleteIds.length} habit(s).`, `ลบ ${toDeleteIds.length} กิจวัตรเรียบร้อย`), 'success');
       }
       refreshAnalytics();
     } catch (err) {
@@ -758,7 +779,7 @@ export function HabitsPage() {
           <div className="flex justify-center mb-3">
             <div className="w-8 h-8 border-4 border-purple-200 border-t-purple-600 rounded-full animate-spin" />
           </div>
-          <p className="text-gray-600">Loading your account...</p>
+          <p className="text-gray-600">{t.common.loadingAccount}</p>
         </div>
       </div>
     );
@@ -768,8 +789,8 @@ export function HabitsPage() {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <div className="text-center">
-          <h2 className="text-2xl font-bold text-gray-900 mb-2">Please Sign In</h2>
-          <p className="text-gray-600">Sign in to view and manage your daily habits.</p>
+          <h2 className="text-2xl font-bold text-gray-900 mb-2">{t.common.pleaseSignIn}</h2>
+          <p className="text-gray-600">{pick('Sign in to view and manage your daily habits.', 'กรุณาเข้าสู่ระบบเพื่อจัดการกิจวัตรประจำวัน')}</p>
         </div>
       </div>
     );
@@ -792,12 +813,12 @@ export function HabitsPage() {
                 </div>
                 <div className="min-w-0 flex items-center gap-2 flex-wrap">
                   <h1 className="hero-banner-title text-lg sm:text-2xl font-black text-white tracking-tight">
-                    Daily Habits
+                    {t.habits.title}
                   </h1>
                   {isAllDoneToday && (
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-400/25 border border-emerald-300/45 text-emerald-200 text-[10.5px] font-extrabold">
                       <Sparkles className="w-3 h-3 text-emerald-300" />
-                      All Done Today!
+                      {t.habits.allDoneToday}
                     </span>
                   )}
                 </div>
@@ -808,10 +829,10 @@ export function HabitsPage() {
                   type="button"
                   onClick={() => setIsWeeklyModalOpen(true)}
                   className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 sm:py-2.5 bg-white/15 hover:bg-white/25 text-white border border-white/20 rounded-xl backdrop-blur-md transition-all text-xs sm:text-sm font-bold whitespace-nowrap shadow-2xs"
-                  title="Weekly Timetable"
+                  title={t.habits.weeklyTimetableTitle}
                 >
                   <CalendarRange className="w-4 h-4 text-purple-200" />
-                  <span>Timetable</span>
+                  <span>{t.habits.timetable}</span>
                 </button>
                 <button
                   type="button"
@@ -822,7 +843,7 @@ export function HabitsPage() {
                   className="inline-flex items-center justify-center gap-1.5 px-4 py-2 sm:py-2.5 bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 text-white rounded-xl shadow-[0_8px_20px_rgba(244,63,94,0.3)] hover:shadow-[0_12px_28px_rgba(244,63,94,0.4)] hover:-translate-y-0.5 transition-all text-xs sm:text-sm font-extrabold whitespace-nowrap"
                 >
                   <Plus className="w-4 h-4 stroke-[2.5]" />
-                  <span>Add Habit</span>
+                  <span>{t.habits.addHabit}</span>
                 </button>
               </div>
             </div>
@@ -832,7 +853,7 @@ export function HabitsPage() {
               <div className="grid grid-cols-4 gap-1.5 sm:gap-2 text-center">
                 <div className="px-1 min-w-0">
                   <div className="text-[9.5px] sm:text-[11px] text-purple-200 uppercase font-bold tracking-wider truncate">
-                    Today
+                    {t.habits.today}
                   </div>
                   <div className="hero-banner-stats-val text-sm sm:text-lg font-black text-amber-300">
                     {scheduledTodayCount}
@@ -840,7 +861,7 @@ export function HabitsPage() {
                 </div>
                 <div className="px-1 border-l border-white/15 min-w-0">
                   <div className="text-[9.5px] sm:text-[11px] text-purple-200 uppercase font-bold tracking-wider truncate">
-                    Done
+                    {t.habits.done}
                   </div>
                   <div className="hero-banner-stats-val text-sm sm:text-lg font-black text-emerald-300 inline-flex items-center justify-center gap-1">
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-300 hidden sm:inline shrink-0" />
@@ -849,7 +870,7 @@ export function HabitsPage() {
                 </div>
                 <div className="px-1 border-l border-white/15 min-w-0">
                   <div className="text-[9.5px] sm:text-[11px] text-purple-200 uppercase font-bold tracking-wider truncate">
-                    Left
+                    {t.habits.left}
                   </div>
                   <div className="hero-banner-stats-val text-sm sm:text-lg font-black text-white">
                     {remainingTodayCount}
@@ -857,7 +878,7 @@ export function HabitsPage() {
                 </div>
                 <div className="px-1 border-l border-white/15 min-w-0">
                   <div className="text-[9.5px] sm:text-[11px] text-purple-200 uppercase font-bold tracking-wider truncate">
-                    Progress
+                    {t.habits.progress}
                   </div>
                   <div className="hero-banner-stats-val text-sm sm:text-lg font-black text-pink-300">
                     {todayPercent}%
@@ -902,7 +923,7 @@ export function HabitsPage() {
                   aria-label="List view"
                 >
                   <LayoutList className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">List</span>
+                  <span className="hidden sm:inline">{t.common.list}</span>
                 </button>
 
                 {/* Mobile / Tablet Timeline tab */}
@@ -919,7 +940,7 @@ export function HabitsPage() {
                   aria-label="Timeline view"
                 >
                   <CalendarClock className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Timeline</span>
+                  <span className="hidden sm:inline">{t.common.timeline}</span>
                 </button>
 
                 <button
@@ -935,7 +956,7 @@ export function HabitsPage() {
                   aria-label="Table view"
                 >
                   <Table2 className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Table</span>
+                  <span className="hidden sm:inline">{t.common.table}</span>
                 </button>
               </div>
 
@@ -944,9 +965,9 @@ export function HabitsPage() {
                 habitSets={sortedHabitSets}
                 selectedSetId={activeSetId}
                 onSelect={handleSelectActiveSet}
-                headerLabel="Switch Active Routine"
+                headerLabel={t.habits.selectRoutine}
                 onManage={() => setIsManageSetsModalOpen(true)}
-                manageLabel="Manage Routines"
+                manageLabel={t.habits.manageRoutines}
                 className="flex-1 lg:w-44 lg:flex-initial order-1 lg:order-2"
               />
             </div>
@@ -963,7 +984,7 @@ export function HabitsPage() {
                     : 'text-slate-600 hover:bg-purple-50 hover:text-purple-900'
                 }`}
               >
-                All ({activeRoutineHabits.length})
+                {t.habits.filterAll} ({activeRoutineHabits.length})
               </button>
               <button
                 type="button"
@@ -975,7 +996,7 @@ export function HabitsPage() {
                     : 'text-slate-600 hover:bg-purple-50 hover:text-purple-900'
                 }`}
               >
-                Left ({remainingTodayCount})
+                {t.habits.filterLeft} ({remainingTodayCount})
               </button>
               <button
                 type="button"
@@ -987,7 +1008,7 @@ export function HabitsPage() {
                     : 'text-slate-600 hover:bg-emerald-50 hover:text-emerald-700'
                 }`}
               >
-                Done ({completedTodayCount})
+                {t.habits.filterDone} ({completedTodayCount})
               </button>
             </div>
 
@@ -997,7 +1018,7 @@ export function HabitsPage() {
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-purple-500 pointer-events-none" />
                 <input
                   aria-label="Search habits"
-                  placeholder="Search habits or links..."
+                  placeholder={t.habits.searchPlaceholder}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="w-full h-9 pr-8 bg-slate-100/80 hover:bg-slate-100 focus:bg-white border border-transparent focus:border-purple-300 rounded-xl text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none transition-all"
@@ -1008,8 +1029,8 @@ export function HabitsPage() {
                     type="button"
                     onClick={() => setSearchQuery('')}
                     className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-purple-600 p-1 rounded-lg"
-                    title="Clear search"
-                    aria-label="Clear search"
+                    title={t.common.clear}
+                    aria-label={t.common.clear}
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -1028,7 +1049,7 @@ export function HabitsPage() {
                 }`}
               >
                 <SlidersHorizontal className="w-3.5 h-3.5" />
-                <span>Filter</span>
+                <span>{t.common.filter}</span>
                 {statusFilter !== 'all' && (
                   <span className="px-1.5 py-0.5 rounded-full bg-white/25 text-[10px] leading-none font-black">
                     1
@@ -1052,7 +1073,7 @@ export function HabitsPage() {
                       : 'text-slate-600 hover:bg-purple-50'
                   }`}
                 >
-                  All ({activeRoutineHabits.length})
+                  {t.habits.filterAll} ({activeRoutineHabits.length})
                 </button>
                 <button
                   type="button"
@@ -1064,7 +1085,7 @@ export function HabitsPage() {
                       : 'text-slate-600 hover:bg-purple-50'
                   }`}
                 >
-                  Remaining ({remainingTodayCount})
+                  {t.habits.filterLeft} ({remainingTodayCount})
                 </button>
                 <button
                   type="button"
@@ -1076,7 +1097,7 @@ export function HabitsPage() {
                       : 'text-slate-600 hover:bg-emerald-50'
                   }`}
                 >
-                  Done ({completedTodayCount})
+                  {t.habits.filterDone} ({completedTodayCount})
                 </button>
               </div>
               {hasActiveFilters && (
@@ -1088,7 +1109,7 @@ export function HabitsPage() {
                   }}
                   className="text-xs font-bold text-purple-600 shrink-0 px-1.5"
                 >
-                  Reset
+                  {t.common.reset}
                 </button>
               )}
             </div>
@@ -1117,7 +1138,7 @@ export function HabitsPage() {
         ) : loadError && habits.length === 0 ? (
           <div className="glass-card p-6 md:p-10 text-center">
             <h2 className="text-lg md:text-xl font-semibold text-gray-800 mb-2">
-              Habits unavailable
+              {pick('Habits unavailable', 'โหลดกิจวัตรไม่สำเร็จ')}
             </h2>
             <p className="text-gray-600 mb-5">{loadError}</p>
             <button
@@ -1125,7 +1146,7 @@ export function HabitsPage() {
               onClick={loadHabits}
               className="inline-flex items-center justify-center min-h-[44px] px-5 py-2.5 rounded-lg bg-gradient-to-r from-purple-600 to-pink-500 text-white font-semibold hover:from-purple-700 hover:to-pink-600 transition"
             >
-              Retry
+              {t.common.retry}
             </button>
           </div>
         ) : activeRoutineHabits.length === 0 ? (
@@ -1134,12 +1155,12 @@ export function HabitsPage() {
               <Activity className="h-10 w-10 md:h-12 md:w-12 text-purple-300" />
             </div>
             <h3 className="text-base sm:text-lg font-extrabold text-gray-800 mb-1.5">
-              No habits in this routine preset
+              {t.habits.noHabitsInRoutine}
             </h3>
             <p className="text-xs sm:text-sm text-gray-500 mb-4">
               {habits.length > 0
-                ? 'Bring in habits from your library or create a new one for this routine.'
-                : 'Start building better habits in this routine preset by adding one!'}
+                ? t.habits.noHabitsLibraryDesc
+                : t.habits.noHabitsInRoutineDesc}
             </p>
             <div className="flex flex-wrap items-center justify-center gap-2.5">
               {habits.length > 0 && (
@@ -1152,7 +1173,7 @@ export function HabitsPage() {
                   className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 py-2 rounded-xl bg-purple-100 hover:bg-purple-200 text-purple-800 text-sm font-bold transition"
                 >
                   <Library className="w-4 h-4" />
-                  <span>Add from Library</span>
+                  <span>{t.habits.addFromLibrary}</span>
                 </button>
               )}
               <button
@@ -1164,7 +1185,7 @@ export function HabitsPage() {
                 className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-5 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-pink-500 text-white text-sm font-bold hover:from-purple-700 hover:to-pink-600 shadow-md transition"
               >
                 <Plus className="w-4 h-4 stroke-[2.5]" />
-                <span>Add New Habit</span>
+                <span>{t.habits.addNewHabit}</span>
               </button>
             </div>
           </div>
@@ -1195,7 +1216,7 @@ export function HabitsPage() {
                 <div className="flex items-center justify-between px-1">
                   <h3 className="text-xs sm:text-sm font-extrabold text-purple-950 flex items-center gap-2">
                     <Activity className="w-4 h-4 text-purple-600" />
-                    <span>Today&apos;s Scheduled Habits</span>
+                    <span>{t.habits.todaysScheduled}</span>
                     <span className="px-2 py-0.5 text-xs font-bold rounded-full bg-purple-100 text-purple-800 border border-purple-200">
                       {habitsDueToday.length}
                     </span>
@@ -1208,8 +1229,8 @@ export function HabitsPage() {
                       }`}
                     >
                       {isAllDoneToday
-                        ? 'All done ✨'
-                        : `${completedTodayCount}/${scheduledTodayCount} done`}
+                        ? t.habits.allDoneShort
+                        : `${completedTodayCount}/${scheduledTodayCount} ${t.habits.done}`}
                     </span>
                   )}
                 </div>
@@ -1219,7 +1240,7 @@ export function HabitsPage() {
                     <div className="glass-card p-6 text-center rounded-2xl border border-purple-100 bg-white/95">
                       <Search className="w-7 h-7 text-purple-300 mx-auto mb-2" />
                       <p className="text-sm font-bold text-slate-700">
-                        No habits scheduled today match your filter
+                        {t.habits.noHabitsMatch}
                       </p>
                       <button
                         type="button"
@@ -1229,7 +1250,7 @@ export function HabitsPage() {
                         }}
                         className="mt-2.5 px-3.5 py-1.5 rounded-xl bg-purple-100 hover:bg-purple-200 text-purple-800 text-xs font-bold transition"
                       >
-                        Reset Filters
+                        {t.common.resetFilters}
                       </button>
                     </div>
                   ) : (
@@ -1238,11 +1259,10 @@ export function HabitsPage() {
                         <Sun className="w-6 h-6 text-white" />
                       </div>
                       <h4 className="text-sm sm:text-base font-extrabold text-gray-900 mb-1">
-                        Free Day Ahead! ☀️
+                        {t.habits.freeDayTitle}
                       </h4>
                       <p className="text-xs text-gray-600 max-w-sm mx-auto font-medium">
-                        No habits scheduled for today. Enjoy your rest or review your schedule for
-                        other days below.
+                        {t.habits.freeDayDesc}
                       </p>
                     </div>
                   )
@@ -1279,7 +1299,7 @@ export function HabitsPage() {
                   >
                     <span className="text-xs sm:text-sm font-bold text-slate-500 flex items-center gap-2">
                       <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                      <span>Scheduled for Other Days</span>
+                      <span>{t.habits.scheduledOtherDays}</span>
                       <span className="px-2 py-0.5 text-xs font-semibold rounded-full bg-slate-100 text-slate-600 border border-slate-200">
                         {habitsOtherDays.length}
                       </span>
@@ -1370,10 +1390,10 @@ export function HabitsPage() {
                     <Unlink className="w-5 h-5" />
                   </div>
                   <div className="min-w-0">
-                    <h3 className="text-base font-bold text-slate-900">Remove or Delete Habit?</h3>
+                    <h3 className="text-base font-bold text-slate-900">{t.habits.removeOrDeleteTitle}</h3>
                     <p className="text-xs text-slate-600 mt-1 leading-relaxed">
                       <span className="font-bold text-slate-800">&ldquo;{deletingHabit.title}&rdquo;</span>{' '}
-                      is shared across {deletingHabitRoutineCount} routines.
+                      {pick(`is shared across ${deletingHabitRoutineCount} routines.`, `ถูกใช้งานร่วมกันใน ${deletingHabitRoutineCount} Routine`)}
                     </p>
                   </div>
                 </div>
@@ -1387,10 +1407,10 @@ export function HabitsPage() {
                   >
                     <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-purple-900">
                       <Unlink className="w-4 h-4 text-purple-600 shrink-0" />
-                      <span className="truncate">Remove from &ldquo;{activeSet.name}&rdquo;</span>
+                      <span className="truncate">{t.habits.removeFromRoutine} &ldquo;{activeSet.name}&rdquo;</span>
                     </div>
                     <p className="text-[11px] text-purple-700/85 mt-0.5 pl-6">
-                      Keeps history, streaks &amp; other routines intact.
+                      {t.habits.removeFromRoutineDesc}
                     </p>
                   </button>
 
@@ -1402,10 +1422,10 @@ export function HabitsPage() {
                   >
                     <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-rose-700">
                       <Trash2 className="w-4 h-4 text-rose-600 shrink-0" />
-                      <span>Delete Permanently</span>
+                      <span>{t.habits.deletePermanently}</span>
                     </div>
                     <p className="text-[11px] text-rose-600/85 mt-0.5 pl-6">
-                      Erases this habit and all history from every routine.
+                      {t.habits.deletePermanentlyDesc}
                     </p>
                   </button>
                 </div>
@@ -1416,7 +1436,7 @@ export function HabitsPage() {
                   onClick={() => setDeletingHabitId(null)}
                   className="w-full min-h-[38px] rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition"
                 >
-                  Cancel
+                  {t.common.cancel}
                 </button>
               </div>
             </div>,
@@ -1425,9 +1445,9 @@ export function HabitsPage() {
         ) : (
           <ConfirmDialog
             isOpen={Boolean(deletingHabitId)}
-            title="Delete Habit?"
-            description="Are you sure you want to delete this habit? This action cannot be undone and all history will be lost."
-            confirmLabel="Delete"
+            title={t.habits.deleteHabitTitle}
+            description={t.habits.deleteHabitDesc}
+            confirmLabel={t.common.delete}
             tone="danger"
             onCancel={() => setDeletingHabitId(null)}
             onConfirm={handleDeleteHabit}

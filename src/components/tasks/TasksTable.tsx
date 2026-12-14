@@ -10,7 +10,9 @@ import {
   getEffectiveTaskDueDate,
   sortSubtasksByDueDate,
 } from '@/utils/taskUtils';
-import { formatDueDateDisplay, getDeadlineStatus } from '@/utils/dateUtils';
+import { getDeadlineStatus } from '@/utils/dateUtils';
+import { formatDayMonthYear } from '@/i18n';
+import { useLanguage } from '@/context/LanguageContext';
 import { hexToRgba } from '@/utils/colorUtils';
 import { buildCategoryMap, resolveCategoryDisplay } from '@/utils/categoryUtils';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
@@ -54,6 +56,7 @@ const TasksTable = memo(function TasksTable({
   onBulkDelete,
   togglingTaskId,
 }: Props) {
+  const { lang, t: tr, pick } = useLanguage();
   const [pendingPage, setPendingPage] = useState(1);
   const [completedPage, setCompletedPage] = useState(1);
   const [pendingPageSize, setPendingPageSize] = useState(20);
@@ -210,17 +213,17 @@ const TasksTable = memo(function TasksTable({
           <table className="min-w-[700px] w-full text-sm">
             <thead className={`${headerBg} text-white`}>
               <tr>
-                <th className="px-3.5 py-2.5 text-center font-semibold whitespace-nowrap w-px border-r-2 border-white/30">Done</th>
-                <th className="px-3.5 py-2.5 text-left font-semibold w-full min-w-[calc(100vw-78px)] sm:min-w-[220px] border-r border-white/15">Title</th>
-                <th className="px-3.5 py-2.5 text-center font-semibold whitespace-nowrap w-px border-r border-white/15">Category</th>
+                <th className="px-3.5 py-2.5 text-center font-semibold whitespace-nowrap w-px border-r-2 border-white/30">{tr.tasks.done}</th>
+                <th className="px-3.5 py-2.5 text-left font-semibold w-full min-w-[calc(100vw-78px)] sm:min-w-[220px] border-r border-white/15">{pick('Title', 'ชื่องาน')}</th>
+                <th className="px-3.5 py-2.5 text-center font-semibold whitespace-nowrap w-px border-r border-white/15">{pick('Category', 'หมวดหมู่')}</th>
                 <th className="px-3.5 py-2.5 text-center font-semibold whitespace-nowrap w-px border-r border-white/15">
                   <span className="inline-flex items-center justify-center gap-2">
-                    Due
+                    {pick('Due', 'กำหนดส่ง')}
                     <CalendarDays className={`h-4 w-4 ${iconColor}`} />
                   </span>
                 </th>
-                <th className="px-3.5 py-2.5 text-center font-semibold whitespace-nowrap w-px border-r border-white/15">Status</th>
-                <th className="px-3.5 py-2.5 text-center font-semibold whitespace-nowrap w-px">Actions</th>
+                <th className="px-3.5 py-2.5 text-center font-semibold whitespace-nowrap w-px border-r border-white/15">{pick('Status', 'สถานะ')}</th>
+                <th className="px-3.5 py-2.5 text-center font-semibold whitespace-nowrap w-px">{pick('Actions', 'จัดการ')}</th>
               </tr>
             </thead>
             <tbody>
@@ -240,7 +243,7 @@ const TasksTable = memo(function TasksTable({
                       : 'bg-purple-100/90 hover:bg-purple-100';
 
                   const effectiveDueDate = getEffectiveTaskDueDate(t);
-                  const deadlineStatus = getDeadlineStatus(effectiveDueDate);
+                  const deadlineStatus = getDeadlineStatus(effectiveDueDate, lang);
                   const deadlineType = !t.isCompleted && deadlineStatus ? deadlineStatus.type : 'normal';
 
                   let statusRowClass = 'hover:bg-gray-50';
@@ -262,7 +265,7 @@ const TasksTable = memo(function TasksTable({
                                 <div className="w-6 h-6 border-4 border-purple-200 rounded-full" />
                                 <div className="absolute top-0 left-0 w-6 h-6 border-4 border-transparent border-t-purple-500 border-r-pink-500 rounded-full animate-spin" />
                               </div>
-                              <span className="text-xs font-semibold bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent">Updating...</span>
+                              <span className="text-xs font-semibold bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent">{pick('Updating...', 'กำลังอัปเดต...')}</span>
                             </div>
                           </div>
                         )}
@@ -306,7 +309,7 @@ const TasksTable = memo(function TasksTable({
                                   ? 'bg-amber-100/90 border border-amber-300'
                                   : 'bg-amber-50/80 hover:bg-amber-100 border border-amber-200/90'
                               }`}
-                              title={t.isStarred ? 'Unstar task' : 'Star task'}
+                              title={t.isStarred ? tr.tasks.unstarTask : tr.tasks.starTask}
                               aria-label={t.isStarred ? `Unstar ${t.title}` : `Star ${t.title}`}
                             >
                               <Star
@@ -346,7 +349,7 @@ const TasksTable = memo(function TasksTable({
                                 >
                                   <ListChecks className="w-3.5 h-3.5 text-purple-700" />
                                   <span>
-                                    Subtasks {completed}/{total}
+                                    {tr.tasks.subtasks} {completed}/{total}
                                   </span>
                                   <div className="w-10 h-1.5 bg-purple-200/80 rounded-full overflow-hidden ml-0.5">
                                     <div
@@ -368,7 +371,7 @@ const TasksTable = memo(function TasksTable({
                               {isExpanded && (
                                 <div className="mt-2 p-2.5 rounded-xl bg-purple-100/70 border border-purple-200/90 space-y-1.5 shadow-2xs">
                                   <div className="flex items-center justify-between text-[11px] font-semibold text-purple-900/80 pb-1 border-b border-purple-200/70">
-                                    <span>Subtasks Progress</span>
+                                    <span>{pick('Subtasks Progress', 'ความคืบหน้างานย่อย')}</span>
                                     <span>{percent}%</span>
                                   </div>
                                   <div className="space-y-1 pt-0.5">
@@ -443,7 +446,7 @@ const TasksTable = memo(function TasksTable({
                         {t.dueDate ? (
                           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-purple-100/70 border border-purple-200/80 text-purple-700 whitespace-nowrap shadow-2xs">
                             <CalendarDays className="w-3.5 h-3.5 text-purple-600" />
-                            {formatDueDateDisplay(t.dueDate)}
+                            {formatDayMonthYear(t.dueDate, lang)}
                           </span>
                         ) : (
                           <span className="text-xs text-gray-400 font-medium">—</span>
@@ -452,11 +455,11 @@ const TasksTable = memo(function TasksTable({
                       <td className={`px-3.5 ${tdPaddingClass} whitespace-nowrap border-r border-purple-100/70 text-center`}>
                         {t.isCompleted ? (
                           <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                            Completed
+                            {tr.tasks.completedBadge}
                           </span>
                         ) : t.dueDate ? (
                           (() => {
-                            const deadlineStatus = getDeadlineStatus(t.dueDate);
+                            const deadlineStatus = getDeadlineStatus(t.dueDate, lang);
                             return deadlineStatus ? (
                               <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold border ${deadlineStatus.className}`}>
                                 {deadlineStatus.text}
@@ -484,10 +487,10 @@ const TasksTable = memo(function TasksTable({
                             {selectedIds.has(t.id) ? (
                               <>
                                 <Check className="w-3 h-3 text-white stroke-[3]" />
-                                <span>Selected</span>
+                                <span>{tr.common.selected}</span>
                               </>
                             ) : (
-                              <span>Select</span>
+                              <span>{pick('Select', 'เลือก')}</span>
                             )}
                           </button>
 
@@ -495,8 +498,8 @@ const TasksTable = memo(function TasksTable({
                             type="button"
                             onClick={() => onEdit(t)}
                             className="h-7 w-7 rounded-lg bg-white hover:bg-blue-50 text-gray-500 hover:text-blue-600 border border-gray-200/80 hover:border-blue-200 transition-all flex items-center justify-center shadow-2xs"
-                            title="Edit task"
-                            aria-label={`Edit ${t.title}`}
+                            title={tr.tasks.editTask}
+                            aria-label={`${tr.common.edit} ${t.title}`}
                           >
                             <Pencil className="w-3.5 h-3.5" />
                           </button>
@@ -505,8 +508,8 @@ const TasksTable = memo(function TasksTable({
                             type="button"
                             onClick={() => onDuplicate(t)}
                             className="h-7 w-7 rounded-lg bg-white hover:bg-purple-50 text-gray-500 hover:text-purple-600 border border-gray-200/80 hover:border-purple-200 transition-all flex items-center justify-center shadow-2xs"
-                            title="Duplicate task"
-                            aria-label={`Duplicate ${t.title}`}
+                            title={tr.tasks.duplicateTask}
+                            aria-label={`${tr.tasks.duplicateTask} ${t.title}`}
                           >
                             <Copy className="w-3.5 h-3.5" />
                           </button>
@@ -515,8 +518,8 @@ const TasksTable = memo(function TasksTable({
                             type="button"
                             onClick={() => onDelete(t.id)}
                             className="h-7 w-7 rounded-lg bg-white hover:bg-rose-50 text-gray-400 hover:text-rose-600 border border-gray-200/80 hover:border-rose-200 transition-all flex items-center justify-center shadow-2xs"
-                            title="Delete task"
-                            aria-label={`Delete ${t.title}`}
+                            title={tr.common.delete}
+                            aria-label={`${tr.common.delete} ${t.title}`}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -533,7 +536,7 @@ const TasksTable = memo(function TasksTable({
         {/* Pagination Footer */}
         <div className={`flex items-center justify-between px-3.5 py-2.5 ${headerBg} text-white border-t border-white/20`}>
           <div className="flex items-center gap-2 text-sm text-white">
-            <span>Page {pageInfo.page} of {pageInfo.totalPages}</span>
+            <span>{pick(`Page ${pageInfo.page} of ${pageInfo.totalPages}`, `หน้า ${pageInfo.page} / ${pageInfo.totalPages}`)}</span>
             <select
               value={pageInfo.pageSize}
               onChange={(e) => pageInfo.onPageSizeChange(Number(e.target.value))}
@@ -551,14 +554,14 @@ const TasksTable = memo(function TasksTable({
               disabled={pageInfo.page === 1}
               className={`px-3 py-1 bg-white/95 ${textColor} border border-white/60 rounded font-medium disabled:opacity-50`}
             >
-              Prev
+              {pick('Prev', 'ก่อนหน้า')}
             </button>
             <button
               onClick={() => pageInfo.onPageChange(Math.min(pageInfo.totalPages, pageInfo.page + 1))}
               disabled={pageInfo.page === pageInfo.totalPages}
               className={`px-3 py-1 bg-white/95 ${textColor} border border-white/60 rounded font-medium disabled:opacity-50`}
             >
-              Next
+              {pick('Next', 'ถัดไป')}
             </button>
           </div>
         </div>
@@ -577,9 +580,11 @@ const TasksTable = memo(function TasksTable({
             onClick={toggleSelectAllFiltered}
             className="px-3 py-1.5 text-xs font-bold rounded-xl bg-white border border-purple-200/90 text-purple-800 hover:bg-purple-50 transition shadow-2xs"
           >
-            {allFilteredSelected ? 'Unselect all' : 'Select all shown'}
+            {allFilteredSelected ? pick('Unselect all', 'ยกเลิกทั้งหมด') : pick('Select all shown', 'เลือกทั้งหมด')}
           </button>
-          <span className="text-xs text-slate-500 font-semibold">{selectedIds.size} selected</span>
+          <span className="text-xs text-slate-500 font-semibold">
+            {pick(`${selectedIds.size} selected`, `เลือกไว้ ${selectedIds.size} งาน`)}
+          </span>
         </div>
 
         {selectedIds.size > 0 && (
@@ -590,7 +595,7 @@ const TasksTable = memo(function TasksTable({
               onClick={() => runBulk(() => onBulkSetCompletion(selectedPendingIds, true))}
               className="px-2.5 py-1.5 text-xs font-bold rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-45 transition shadow-2xs"
             >
-              Complete ({selectedPendingIds.length})
+              {pick(`Complete (${selectedPendingIds.length})`, `ทำเสร็จแล้ว (${selectedPendingIds.length})`)}
             </button>
             <button
               type="button"
@@ -598,7 +603,7 @@ const TasksTable = memo(function TasksTable({
               onClick={() => runBulk(() => onBulkSetCompletion(selectedCompletedIds, false))}
               className="px-2.5 py-1.5 text-xs font-bold rounded-xl bg-white border border-purple-200 text-slate-700 hover:bg-purple-50 disabled:opacity-45 transition"
             >
-              Mark Pending ({selectedCompletedIds.length})
+              {pick(`Mark Pending (${selectedCompletedIds.length})`, `ย้ายไปค้างอยู่ (${selectedCompletedIds.length})`)}
             </button>
             <button
               type="button"
@@ -606,7 +611,7 @@ const TasksTable = memo(function TasksTable({
               onClick={() => runBulk(() => onBulkDuplicate(Array.from(selectedIds)))}
               className="px-2.5 py-1.5 text-xs font-bold rounded-xl bg-white border border-purple-200 text-purple-700 hover:bg-purple-50 disabled:opacity-45 transition"
             >
-              Duplicate ({selectedIds.size})
+              {tr.calendar.duplicate} ({selectedIds.size})
             </button>
             <button
               type="button"
@@ -615,7 +620,7 @@ const TasksTable = memo(function TasksTable({
               className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold rounded-xl bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-45 transition shadow-2xs"
             >
               <Trash2 className="w-3.5 h-3.5" />
-              <span>Delete ({selectedIds.size})</span>
+              <span>{tr.common.delete} ({selectedIds.size})</span>
             </button>
           </div>
         )}
@@ -625,13 +630,13 @@ const TasksTable = memo(function TasksTable({
         <div className="flex items-center justify-between mb-2.5 px-1">
           <h2 className="text-sm sm:text-base font-bold text-pink-950 flex items-center gap-2">
             <ListTodo className="w-4.5 h-4.5 text-pink-600 animate-pulse" />
-            <span>Pending Tasks</span>
+            <span>{tr.tasks.pendingTasks}</span>
             <span className="px-2.5 py-0.5 text-xs font-bold rounded-full bg-pink-100/90 text-pink-800 border border-pink-200/90 shadow-2xs">
               {filteredPendingTasks.length}
             </span>
           </h2>
         </div>
-        {renderTable(pendingPaged, 'No pending tasks. Great job, everything is complete.', 'pink', {
+        {renderTable(pendingPaged, tr.tasks.allDoneCongrats, 'pink', {
           page: pendingPage,
           totalPages: pendingTotalPages,
           pageSize: pendingPageSize,
@@ -647,13 +652,13 @@ const TasksTable = memo(function TasksTable({
         <div className="flex items-center justify-between mb-2.5 px-1">
           <h2 className="text-sm sm:text-base font-bold text-purple-950 flex items-center gap-2">
             <CheckCircle2 className="w-4.5 h-4.5 text-purple-600" />
-            <span>Completed Tasks</span>
+            <span>{tr.tasks.completedTasks}</span>
             <span className="px-2.5 py-0.5 text-xs font-bold rounded-full bg-purple-100/90 text-purple-800 border border-purple-200/90 shadow-2xs">
               {filteredCompletedTasks.length}
             </span>
           </h2>
         </div>
-        {renderTable(completedPaged, 'No completed tasks yet.', 'purple', {
+        {renderTable(completedPaged, pick('No completed tasks yet.', 'ยังไม่มีงานที่เสร็จแล้ว'), 'purple', {
           page: completedPage,
           totalPages: completedTotalPages,
           pageSize: completedPageSize,
@@ -667,14 +672,16 @@ const TasksTable = memo(function TasksTable({
 
       <ConfirmDialog
         isOpen={isBulkDeleteConfirmOpen}
-        title="Delete selected tasks?"
+        title={pick('Delete selected tasks?', 'ลบงานที่เลือกไว้ไหม?')}
         description={
           <>
-            Are you sure you want to delete <strong>{selectedIds.size}</strong> selected task(s)? This action cannot be undone.
+            {pick('Are you sure you want to delete ', 'ต้องการลบงานที่เลือกทั้งหมด ')}
+            <strong>{selectedIds.size}</strong>
+            {pick(' selected task(s)? This action cannot be undone.', ' งานใช่ไหม? เมื่อลบแล้วจะกู้คืนไม่ได้')}
           </>
         }
-        confirmLabel="Delete"
-        loadingLabel="Deleting..."
+        confirmLabel={tr.common.delete}
+        loadingLabel={tr.common.deleting}
         isLoading={isBulkRunning}
         tone="danger"
         icon={<Trash2 className="h-6 w-6 text-rose-600" />}

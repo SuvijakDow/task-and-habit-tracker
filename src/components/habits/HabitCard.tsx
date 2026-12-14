@@ -3,12 +3,13 @@ import { Check, Clock, Flame, Pencil, Radio, Sparkles, Trash2 } from 'lucide-rea
 import { DailyHabit } from '@/types';
 import { hexToRgba } from '@/utils/colorUtils';
 import {
-  formatScheduledDays,
   getHabitTimeSlotsForDay,
   timeToMinutes,
 } from '@/utils/habitSchedule';
 import { calculateStreak } from '@/utils/habitStats';
 import { TaskSmartChip } from '@/components/tasks/TaskSmartChip';
+import { useLanguage } from '@/context/LanguageContext';
+import { formatScheduledDaysLocalized } from '@/i18n';
 
 interface HabitCardProps {
   habit: DailyHabit;
@@ -35,6 +36,7 @@ export const HabitCard = React.memo(function HabitCard({
   onEdit,
   onDelete,
 }: HabitCardProps) {
+  const { lang, t, pick } = useLanguage();
   const isCompletedToday =
     habit.completedDates.includes(todayDate) ||
     Boolean(
@@ -97,14 +99,14 @@ export const HabitCard = React.memo(function HabitCard({
       }
       return {
         text: base,
-        tooltip: hasCustomSchedule ? 'Flexible schedule (today’s slot)' : undefined,
+        tooltip: hasCustomSchedule ? pick('Flexible schedule (today’s slot)', 'เวลาปรับตามวัน (ช่วงเวลาวันนี้)') : undefined,
       };
     }
     if (hasCustomSchedule) {
-      return { text: 'Flexible Times', tooltip: 'Different times per day of week' };
+      return { text: t.habits.flexibleTimes, tooltip: pick('Different times per day of week', 'ตั้งเวลาต่างกันในแต่ละวัน') };
     }
     return { text: `${habit.startTime}–${habit.endTime}`, tooltip: undefined };
-  }, [isDueToday, todaySlots, hasCustomSchedule, habit.startTime, habit.endTime]);
+  }, [isDueToday, todaySlots, hasCustomSchedule, habit.startTime, habit.endTime, t, pick]);
 
   const cardStyleClass = isCompletedToday
     ? 'bg-emerald-50/45 border-emerald-200/85 shadow-2xs'
@@ -167,14 +169,14 @@ export const HabitCard = React.memo(function HabitCard({
             {isHappeningNow && (
               <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9.5px] sm:text-[10px] font-extrabold bg-gradient-to-r from-pink-500 to-rose-500 text-white shadow-2xs shrink-0">
                 <Radio className="w-2.5 h-2.5 animate-pulse" />
-                <span>Now</span>
+                <span>{t.habits.now}</span>
               </span>
             )}
 
             {!isHappeningNow && isUpNext && isDueToday && !isCompletedToday && (
               <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9.5px] sm:text-[10px] font-extrabold bg-purple-100 text-purple-700 border border-purple-200/90 shrink-0">
                 <Sparkles className="w-2.5 h-2.5 text-purple-500" />
-                <span>Next</span>
+                <span>{t.habits.next}</span>
               </span>
             )}
           </div>
@@ -189,7 +191,10 @@ export const HabitCard = React.memo(function HabitCard({
                   ? 'bg-pink-50 text-pink-600 border-pink-200/80'
                   : 'bg-slate-50 text-slate-400 border-slate-200/80'
               }`}
-              title={`Current streak: ${streak} ${streak === 1 ? 'day' : 'days'} • Total completed: ${habit.completedDates.length}`}
+              title={pick(
+                `Current streak: ${streak} ${streak === 1 ? 'day' : 'days'} • Total completed: ${habit.completedDates.length}`,
+                `Streak ปัจจุบัน: ${streak} วัน • ทำสะสมทั้งหมด: ${habit.completedDates.length} ครั้ง`
+              )}
             >
               <Flame
                 className={`w-3 h-3 sm:w-3.5 sm:h-3.5 ${
@@ -207,8 +212,8 @@ export const HabitCard = React.memo(function HabitCard({
               type="button"
               onClick={() => onEdit(habit)}
               className="p-1 sm:p-1.5 rounded-lg text-slate-400 hover:text-purple-700 hover:bg-purple-50 transition"
-              title="Edit habit"
-              aria-label={`Edit ${habit.title}`}
+              title={pick('Edit habit', 'แก้ไขกิจวัตร')}
+              aria-label={`${t.common.edit} ${habit.title}`}
             >
               <Pencil className="w-3.5 h-3.5" />
             </button>
@@ -217,8 +222,8 @@ export const HabitCard = React.memo(function HabitCard({
               type="button"
               onClick={() => onDelete(habit.id)}
               className="p-1 sm:p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition"
-              title="Delete habit"
-              aria-label={`Delete ${habit.title}`}
+              title={pick('Delete habit', 'ลบกิจวัตร')}
+              aria-label={`${t.common.delete} ${habit.title}`}
             >
               <Trash2 className="w-3.5 h-3.5" />
             </button>
@@ -241,12 +246,12 @@ export const HabitCard = React.memo(function HabitCard({
           </span>
 
           <span className="inline-flex items-center px-2 py-0.5 rounded-lg bg-slate-100/90 border border-slate-200/80 text-[10.5px] sm:text-xs font-semibold text-slate-600 whitespace-nowrap shrink-0">
-            {formatScheduledDays(habit.scheduledDays)}
+            {formatScheduledDaysLocalized(habit.scheduledDays, lang)}
           </span>
 
           {isNotScheduledToday && (
             <span className="inline-flex items-center px-2 py-0.5 rounded-lg bg-amber-50 border border-amber-200 text-[10.5px] font-bold text-amber-700 whitespace-nowrap shrink-0">
-              Excused
+              {pick('Excused', 'วันพัก')}
             </span>
           )}
 

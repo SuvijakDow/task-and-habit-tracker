@@ -3,13 +3,14 @@ import { DailyHabit } from '@/types';
 import { Activity, Calendar, Check, Clock, Flame, Pencil, Trash2 } from 'lucide-react';
 import { getHabitColorHex, hexToRgba } from '@/utils/colorUtils';
 import {
-  formatScheduledDays,
   getHabitTimeSlotsForDay,
   sortHabitsByTodaySchedule,
 } from '@/utils/habitSchedule';
 import { calculateStreak } from '@/utils/habitStats';
 import { TaskSmartChip } from '@/components/tasks/TaskSmartChip';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { useLanguage } from '@/context/LanguageContext';
+import { formatScheduledDaysLocalized } from '@/i18n';
 
 interface Props {
   habits: DailyHabit[];
@@ -34,6 +35,7 @@ const HabitsTable = memo(function HabitsTable({
   onDelete,
   onBulkDelete,
 }: Props) {
+  const { lang, t, pick } = useLanguage();
   const colorReferenceHabits = allHabits ?? habits;
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [isBulkRunning, setIsBulkRunning] = useState(false);
@@ -157,22 +159,22 @@ const HabitsTable = memo(function HabitsTable({
               <thead className={headerBgClass}>
                 <tr>
                   <th className="px-3.5 py-3 text-center font-bold whitespace-nowrap w-px border-r border-white/25">
-                    Done
+                    {t.habits.done}
                   </th>
                   <th className="px-3.5 py-3 text-left font-bold w-full min-w-[220px] border-r border-white/15">
-                    Habit Title
+                    {pick('Habit Title', 'ชื่อกิจวัตร')}
                   </th>
                   <th className="px-3.5 py-3 text-center font-bold whitespace-nowrap w-px border-r border-white/15">
-                    Schedule
+                    {pick('Schedule', 'วันที่ทำ')}
                   </th>
                   <th className="px-3.5 py-3 text-center font-bold whitespace-nowrap w-px border-r border-white/15">
-                    Time
+                    {pick('Time', 'เวลา')}
                   </th>
                   <th className="px-3.5 py-3 text-center font-bold whitespace-nowrap w-px border-r border-white/15">
-                    Streak
+                    {t.analytics.streak}
                   </th>
                   <th className="px-3.5 py-3 text-center font-bold whitespace-nowrap w-px">
-                    Actions
+                    {pick('Actions', 'จัดการ')}
                   </th>
                 </tr>
               </thead>
@@ -180,7 +182,7 @@ const HabitsTable = memo(function HabitsTable({
                 {habitsList.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="px-3 py-6 text-center text-gray-500 text-xs">
-                      No habits in this section.
+                      {pick('No habits in this section.', 'ไม่มีกิจวัตรในส่วนนี้')}
                     </td>
                   </tr>
                 ) : (
@@ -346,7 +348,7 @@ const HabitsTable = memo(function HabitsTable({
                         {/* Schedule */}
                         <td className="px-3.5 py-3 align-middle whitespace-nowrap border-r border-purple-100/70 text-center">
                           <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-slate-100 border border-slate-200 text-slate-700">
-                            {formatScheduledDays(habit.scheduledDays)}
+                            {formatScheduledDaysLocalized(habit.scheduledDays, lang)}
                           </span>
                         </td>
 
@@ -383,7 +385,7 @@ const HabitsTable = memo(function HabitsTable({
                               <Clock className="w-3 h-3" style={{ color: colorHex }} />
                               <span>
                                 {hasCustomSchedule
-                                  ? 'Flexible Times'
+                                  ? t.habits.flexibleTimes
                                   : `${habit.startTime}–${habit.endTime}`}
                               </span>
                             </span>
@@ -431,10 +433,10 @@ const HabitsTable = memo(function HabitsTable({
                               {isSelected ? (
                                 <>
                                   <Check className="w-3 h-3 stroke-[3]" />
-                                  <span>Selected</span>
+                                  <span>{t.common.selected}</span>
                                 </>
                               ) : (
-                                <span>Select</span>
+                                <span>{pick('Select', 'เลือก')}</span>
                               )}
                             </button>
 
@@ -482,10 +484,10 @@ const HabitsTable = memo(function HabitsTable({
             onClick={toggleSelectAll}
             className="px-3 py-1.5 text-xs font-bold rounded-xl bg-white border border-purple-200/90 text-purple-800 hover:bg-purple-50 transition shadow-2xs"
           >
-            {allSelected ? 'Unselect all' : 'Select all shown'}
+            {allSelected ? pick('Unselect all', 'ยกเลิกทั้งหมด') : pick('Select all shown', 'เลือกทั้งหมด')}
           </button>
           <span className="text-xs text-slate-500 font-semibold">
-            {selectedIds.size} selected
+            {pick(`${selectedIds.size} selected`, `เลือกไว้ ${selectedIds.size} รายการ`)}
           </span>
         </div>
 
@@ -497,7 +499,7 @@ const HabitsTable = memo(function HabitsTable({
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-xl bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-50 transition shadow-xs"
           >
             <Trash2 className="w-3.5 h-3.5" />
-            <span>Delete selected ({selectedIds.size})</span>
+            <span>{pick(`Delete selected (${selectedIds.size})`, `ลบที่เลือก (${selectedIds.size})`)}</span>
           </button>
         )}
       </div>
@@ -505,7 +507,7 @@ const HabitsTable = memo(function HabitsTable({
       {/* Table Sections */}
       <div className="space-y-5">
         {renderTable(
-          "Today's Scheduled Habits",
+          t.habits.todaysScheduled,
           <Activity className="w-4 h-4 text-purple-600" />,
           todayHabits,
           'pink'
@@ -513,7 +515,7 @@ const HabitsTable = memo(function HabitsTable({
 
         {otherHabits.length > 0 &&
           renderTable(
-            'Scheduled for Other Days',
+            t.habits.scheduledOtherDays,
             <Calendar className="w-4 h-4 text-slate-400" />,
             otherHabits,
             'purple'
@@ -522,16 +524,16 @@ const HabitsTable = memo(function HabitsTable({
 
       <ConfirmDialog
         isOpen={isBulkDeleteConfirmOpen}
-        title="Delete selected habits?"
+        title={pick('Delete selected habits?', 'ลบกิจวัตรที่เลือกไหม?')}
         description={
           <>
-            Are you sure you want to permanently delete{' '}
-            <strong>{selectedIds.size}</strong> selected habit(s)? All tracking history will be
-            lost.
+            {pick('Are you sure you want to permanently delete ', 'ต้องการลบกิจวัตรที่เลือกไว้ทั้งหมด ')}
+            <strong>{selectedIds.size}</strong>
+            {pick(' selected habit(s)? All tracking history will be lost.', ' รายการใช่ไหม? (กิจวัตรที่ใช้ร่วมหลาย Routine จะถูกนำออกจาก Routine นี้เท่านั้น)')}
           </>
         }
-        confirmLabel="Delete"
-        loadingLabel="Deleting..."
+        confirmLabel={t.common.delete}
+        loadingLabel={t.common.deleting}
         isLoading={isBulkRunning}
         tone="danger"
         icon={<Trash2 className="h-6 w-6 text-rose-600" />}

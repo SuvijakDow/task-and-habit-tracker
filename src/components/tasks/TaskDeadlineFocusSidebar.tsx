@@ -13,6 +13,8 @@ import { WEEKDAY_STYLES } from '@/constants/calendar';
 import { hexToRgba } from '@/utils/colorUtils';
 import { formatToDateString, getDeadlineStatus, toLocalDate } from '@/utils/dateUtils';
 import { computeTaskAnalytics } from '@/utils/taskStats';
+import { useLanguage } from '@/context/LanguageContext';
+import { WEEKDAY_SHORT_BY_LANG, formatDayMonth } from '@/i18n';
 
 interface TaskDeadlineFocusSidebarProps {
   tasks: Task[];
@@ -43,6 +45,7 @@ export const TaskDeadlineFocusSidebar: React.FC<TaskDeadlineFocusSidebarProps> =
     onToggleCompletion,
     onEditTask,
   }) {
+    const { lang, t, pick } = useLanguage();
     const [selectedDayStr, setSelectedDayStr] = useState<string | null>(null);
 
     const analytics = useMemo(() => computeTaskAnalytics(tasks, categories), [tasks, categories]);
@@ -80,9 +83,11 @@ export const TaskDeadlineFocusSidebar: React.FC<TaskDeadlineFocusSidebarProps> =
                 <CalendarDays className="w-4 h-4" />
               </div>
               <div className="min-w-0">
-                <h3 className="text-sm font-extrabold text-slate-900 truncate">Deadline Focus</h3>
-                <p className="text-[11px] text-slate-500 font-medium">
-                  Next 7 days &amp; priority radar
+                <h3 className="text-sm font-extrabold text-slate-900 truncate">
+                  {t.tasks.focusSidebarTitle}
+                </h3>
+                <p className="text-[11px] text-slate-500 font-medium truncate">
+                  {t.tasks.focusSidebarSub}
                 </p>
               </div>
             </div>
@@ -92,7 +97,7 @@ export const TaskDeadlineFocusSidebar: React.FC<TaskDeadlineFocusSidebarProps> =
               onClick={onOpenCalendar}
               className="px-2.5 py-1.5 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200/80 text-[11px] font-bold transition shrink-0"
             >
-              Calendar
+              {t.tasks.calendar}
             </button>
           </div>
 
@@ -125,7 +130,7 @@ export const TaskDeadlineFocusSidebar: React.FC<TaskDeadlineFocusSidebarProps> =
                       isSelected ? '' : style.label
                     }`}
                   >
-                    {day.dayLabel}
+                    {WEEKDAY_SHORT_BY_LANG[lang][day.dayOfWeek]}
                   </span>
                   <span
                     className={`text-xs font-black leading-none ${
@@ -170,7 +175,10 @@ export const TaskDeadlineFocusSidebar: React.FC<TaskDeadlineFocusSidebarProps> =
             <div className="space-y-2 pt-1">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-extrabold text-purple-950">
-                  {selectedDayObj.isToday ? 'Today' : selectedDayObj.shortDate} ({selectedDayTasks.length})
+                  {selectedDayObj.isToday
+                    ? t.common.today
+                    : formatDayMonth(selectedDayObj.dateStr, lang)}{' '}
+                  ({selectedDayTasks.length})
                 </span>
                 <div className="flex items-center gap-1.5">
                   <button
@@ -179,7 +187,7 @@ export const TaskDeadlineFocusSidebar: React.FC<TaskDeadlineFocusSidebarProps> =
                     className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-lg bg-pink-500 hover:bg-pink-600 text-white text-[10.5px] font-bold transition"
                   >
                     <Plus className="w-3 h-3 stroke-[2.5]" />
-                    <span>Add</span>
+                    <span>{t.common.add}</span>
                   </button>
                   <button
                     type="button"
@@ -187,16 +195,18 @@ export const TaskDeadlineFocusSidebar: React.FC<TaskDeadlineFocusSidebarProps> =
                     onClick={() => setSelectedDayStr(null)}
                     className="text-[10.5px] font-bold text-slate-400 hover:text-purple-700"
                   >
-                    Back
+                    {pick('Back', 'กลับ')}
                   </button>
                 </div>
               </div>
 
               {selectedDayTasks.length === 0 ? (
                 <div className="p-4 rounded-xl bg-emerald-50/60 border border-dashed border-emerald-200 text-center">
-                  <p className="text-xs font-bold text-emerald-800">Clear day!</p>
+                  <p className="text-xs font-bold text-emerald-800">
+                    {pick('Clear day!', 'วันนี้ว่างเลย!')}
+                  </p>
                   <p className="text-[10.5px] text-emerald-600 mt-0.5">
-                    No deadlines scheduled for {selectedDayObj.shortDate}.
+                    {t.tasks.noDueTasksOnDay}
                   </p>
                 </div>
               ) : (
@@ -246,11 +256,11 @@ export const TaskDeadlineFocusSidebar: React.FC<TaskDeadlineFocusSidebarProps> =
                       summary.overdueCount > 0 ? 'text-rose-500' : 'text-amber-500'
                     }`}
                   />
-                  <span>Up Next &amp; Urgent</span>
+                  <span>{t.tasks.upNextUrgent}</span>
                 </span>
                 {summary.overdueCount > 0 && (
                   <span className="px-1.5 py-0.5 rounded-md bg-rose-100 text-rose-700 text-[10px] font-extrabold">
-                    {summary.overdueCount} overdue
+                    {pick(`${summary.overdueCount} overdue`, `เลยกำหนด ${summary.overdueCount}`)}
                   </span>
                 )}
               </div>
@@ -258,15 +268,13 @@ export const TaskDeadlineFocusSidebar: React.FC<TaskDeadlineFocusSidebarProps> =
               {urgentTasks.length === 0 ? (
                 <div className="p-4 rounded-xl bg-emerald-50/65 border border-emerald-200/80 text-center">
                   <Sparkles className="w-5 h-5 text-emerald-500 mx-auto mb-1" />
-                  <p className="text-xs font-extrabold text-emerald-900">All Caught Up!</p>
-                  <p className="text-[10.5px] text-emerald-700 mt-0.5">
-                    No overdue or urgent tasks right now.
-                  </p>
+                  <p className="text-xs font-extrabold text-emerald-900">{t.tasks.allCaughtUp}</p>
+                  <p className="text-[10.5px] text-emerald-700 mt-0.5">{t.tasks.noUrgentTasks}</p>
                 </div>
               ) : (
                 <div className="space-y-1.5 max-h-[270px] overflow-y-auto pr-0.5">
                   {urgentTasks.slice(0, 5).map((item) => {
-                    const status = getDeadlineStatus(item.effectiveDueDate);
+                    const status = getDeadlineStatus(item.effectiveDueDate, lang);
                     return (
                       <div
                         key={item.task.id}
@@ -320,7 +328,7 @@ export const TaskDeadlineFocusSidebar: React.FC<TaskDeadlineFocusSidebarProps> =
             <div className="flex items-center justify-between">
               <h3 className="text-xs font-extrabold text-slate-800 flex items-center gap-1.5">
                 <FolderKanban className="w-3.5 h-3.5 text-purple-600" />
-                <span>Pending by Category</span>
+                <span>{t.tasks.pendingByCategory}</span>
               </h3>
               {categoryFilter !== 'all' && (
                 <button
@@ -329,7 +337,7 @@ export const TaskDeadlineFocusSidebar: React.FC<TaskDeadlineFocusSidebarProps> =
                   onClick={() => onCategoryFilterChange('all')}
                   className="text-[10.5px] font-bold text-purple-600 hover:underline"
                 >
-                  Show all
+                  {t.common.all}
                 </button>
               )}
             </div>

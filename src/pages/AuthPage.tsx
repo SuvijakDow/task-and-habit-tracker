@@ -1,5 +1,6 @@
 import React, { useState, lazy, Suspense } from 'react';
 import {
+  Check,
   CheckSquare,
   LogOut,
   Mail,
@@ -7,14 +8,11 @@ import {
   User as UserIcon,
   Eye,
   EyeOff,
-  CalendarDays,
   Flame,
-  BarChart3,
-  ShieldCheck,
   ArrowRight,
-  Sparkles,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import { useLanguage } from '@/context/LanguageContext';
 import { normalizeProfilePhotoURL } from '@/services/userService';
 const MainPage = lazy(() => import('./MainPage').then((m) => ({ default: m.MainPage })));
 const SettingsModal = lazy(() =>
@@ -26,6 +24,7 @@ type AuthMode = 'login' | 'signup' | 'profile';
 
 export function AuthPage() {
   const { user, userProfile, loading } = useAuth();
+  const { lang, setLanguage, t, pick } = useLanguage();
   const [mode, setMode] = useState<AuthMode>('login');
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -67,7 +66,7 @@ export function AuthPage() {
           <div className="mb-4">
             <div className="w-12 h-12 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin mx-auto"></div>
           </div>
-          <p className="text-gray-600 font-medium">Loading...</p>
+          <p className="text-gray-600 font-medium">{t.common.loading}</p>
         </div>
       </div>
     );
@@ -81,7 +80,7 @@ export function AuthPage() {
     return (
       <div className="min-h-screen">
         {/* Main app content with Unified Sticky Top Bar & Mobile Floating Dock */}
-        <Suspense fallback={<div className="p-4">Loading app...</div>}>
+        <Suspense fallback={<div className="p-4">{t.common.loadingApp}</div>}>
           <MainPage
             profileName={profileName}
             profilePhoto={profilePhoto}
@@ -106,8 +105,10 @@ export function AuthPage() {
                   <LogOut size={20} />
                 </div>
                 <div>
-                  <h3 className="text-lg font-extrabold text-gray-900 tracking-tight">Sign Out</h3>
-                  <p className="text-xs text-gray-500 font-medium mt-0.5">Are you sure you want to sign out?</p>
+                  <h3 className="text-lg font-extrabold text-gray-900 tracking-tight">
+                    {t.nav.signOutTitle}
+                  </h3>
+                  <p className="text-xs text-gray-500 font-medium mt-0.5">{t.nav.signOutDesc}</p>
                 </div>
               </div>
               <div className="flex items-center gap-2.5 pt-2">
@@ -117,7 +118,7 @@ export function AuthPage() {
                   disabled={isSubmitting}
                   className="flex-1 min-h-[40px] rounded-xl border border-gray-200 bg-gray-100 hover:bg-gray-200 text-sm font-bold text-gray-700 transition disabled:opacity-50"
                 >
-                  Cancel
+                  {t.common.cancel}
                 </button>
                 <button
                   type="button"
@@ -125,7 +126,7 @@ export function AuthPage() {
                   disabled={isSubmitting}
                   className="flex-1 min-h-[40px] rounded-xl bg-gradient-to-r from-purple-600 via-fuchsia-600 to-pink-500 text-sm font-bold text-white shadow-md shadow-purple-500/25 hover:brightness-110 transition disabled:opacity-50"
                 >
-                  {isSubmitting ? 'Signing out...' : 'Sign Out'}
+                  {isSubmitting ? t.nav.signingOut : t.nav.signOut}
                 </button>
               </div>
             </div>
@@ -273,150 +274,226 @@ export function AuthPage() {
         <div className="absolute -bottom-24 -right-24 w-72 h-72 sm:w-96 sm:h-96 rounded-full bg-pink-400/20 blur-3xl" />
       </div>
 
-      {/* Main Split Showcase Card — engineered to fit cleanly in 100% viewport without scrolling */}
-      <div className="page-enter relative z-10 w-full max-w-[440px] lg:max-w-[900px] grid grid-cols-1 lg:grid-cols-12 rounded-3xl overflow-hidden bg-white border-2 border-purple-200/90 shadow-[0_24px_64px_rgba(88,28,135,0.2)]">
-        {/* Left Brand & Feature Showcase Panel (Desktop / iPad Landscape lg+) */}
-        <div className="hidden lg:flex lg:col-span-5 flex-col justify-between p-7 xl:p-8 bg-gradient-to-br from-[#3b0764] via-[#581c87] to-[#701a75] text-white relative overflow-hidden">
-          <div className="absolute -right-14 -top-14 w-48 h-48 rounded-full bg-pink-500/20 blur-3xl pointer-events-none" />
-          <div className="absolute -left-14 -bottom-14 w-52 h-52 rounded-full bg-purple-400/20 blur-3xl pointer-events-none" />
+      {/* Subtle quick language toggle on Auth screen */}
+      <div className="fixed top-3.5 right-3.5 sm:top-5 sm:right-5 z-20 inline-flex items-center p-1 rounded-xl bg-white/85 backdrop-blur-md border border-purple-200/80 shadow-sm">
+        <button
+          type="button"
+          data-sound="switch"
+          onClick={() => setLanguage('en')}
+          className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${
+            lang === 'en' ? 'bg-purple-600 text-white shadow-2xs' : 'text-slate-600 hover:text-purple-700'
+          }`}
+        >
+          EN
+        </button>
+        <button
+          type="button"
+          data-sound="switch"
+          onClick={() => setLanguage('th')}
+          className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${
+            lang === 'th' ? 'bg-purple-600 text-white shadow-2xs' : 'text-slate-600 hover:text-purple-700'
+          }`}
+        >
+          ไทย
+        </button>
+      </div>
 
-          {/* Top Brand */}
-          <div className="relative z-10">
-            <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/15 border border-white/25 backdrop-blur-md shadow-md">
-                <CheckSquare className="w-6 h-6 text-amber-300" />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="text-xl font-black tracking-tight text-white">TaskTracker</span>
+      {/* Main Split Card — visual-first, minimal copy, single viewport */}
+      <div className="page-enter relative z-10 w-full max-w-[420px] lg:max-w-[880px] grid grid-cols-1 lg:grid-cols-12 rounded-3xl overflow-hidden bg-white border border-purple-200/80 shadow-[0_24px_64px_rgba(88,28,135,0.18)]">
+        {/* Left Visual Showcase Panel (Desktop / iPad Landscape lg+) */}
+        <div className="hidden lg:flex lg:col-span-5 flex-col justify-between p-7 bg-gradient-to-br from-[#230942] via-[#3a1068] to-[#52156b] text-white relative overflow-hidden select-none">
+          {/* Subtle architectural dot pattern & soft light */}
+          <div
+            className="absolute inset-0 opacity-[0.07] pointer-events-none"
+            style={{
+              backgroundImage: 'radial-gradient(#ffffff 1px, transparent 1px)',
+              backgroundSize: '18px 18px',
+            }}
+          />
+          <div className="absolute -right-16 -top-16 w-52 h-52 rounded-full bg-fuchsia-500/20 blur-3xl pointer-events-none" />
+          <div className="absolute -left-16 -bottom-16 w-56 h-56 rounded-full bg-purple-400/15 blur-3xl pointer-events-none" />
+
+          {/* Top Minimal Brand */}
+          <div className="relative z-10 flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/15 border border-white/20 backdrop-blur-md">
+              <CheckSquare className="w-5 h-5 text-amber-300" />
+            </div>
+            <span className="text-lg font-extrabold tracking-tight text-white">TaskTracker</span>
+          </div>
+
+          {/* Center Product Visual Collage (Show, Don't Tell) */}
+          <div className="relative z-10 my-6 space-y-3">
+            {/* Mini Workspace Preview Card */}
+            <div className="rounded-2xl bg-white/[0.08] border border-white/15 backdrop-blur-md p-3.5 shadow-[0_12px_32px_rgba(15,5,30,0.3)] space-y-2.5">
+              {/* Signature 7-Day Color Dots + Live Pill */}
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-1">
+                  {[
+                    { l: 'S', bg: 'bg-rose-400/90' },
+                    { l: 'M', bg: 'bg-amber-300/95 text-purple-950' },
+                    { l: 'T', bg: 'bg-pink-400/90' },
+                    { l: 'W', bg: 'bg-emerald-400/90' },
+                    { l: 'T', bg: 'bg-orange-400/90' },
+                    { l: 'F', bg: 'bg-sky-400/90' },
+                    { l: 'S', bg: 'bg-violet-400/90' },
+                  ].map((d, i) => (
+                    <span
+                      key={i}
+                      className={`w-5 h-5 rounded-md text-[9px] font-black flex items-center justify-center ${d.bg} ${
+                        i === 1 ? 'ring-2 ring-white/80 scale-105' : 'opacity-80 text-white'
+                      }`}
+                    >
+                      {d.l}
+                    </span>
+                  ))}
                 </div>
-                <span className="text-[11px] font-medium text-purple-200/90">
-                  Minimal Task &amp; Habit Companion
+                <span className="text-[10px] font-bold text-emerald-300 bg-emerald-400/15 px-2 py-0.5 rounded-full">
+                  3 / 4
                 </span>
               </div>
+
+              {/* Mini Task & Habit Rows */}
+              <div className="space-y-1.5 pt-0.5">
+                <div className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-white/[0.07]">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="w-4 h-4 rounded-md bg-emerald-400 text-purple-950 flex items-center justify-center shrink-0">
+                      <Check className="w-2.5 h-2.5 stroke-[3.5]" />
+                    </span>
+                    <span className="text-[11.5px] font-semibold text-white/60 line-through truncate">
+                      {t.auth.morningReview}
+                    </span>
+                  </div>
+                  <span className="text-[10px] font-bold text-orange-300 inline-flex items-center gap-0.5 shrink-0">
+                    <Flame className="w-2.5 h-2.5" />
+                    {pick('28d', '28 วัน')}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-white/[0.11] border border-white/15">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="w-4 h-4 rounded-md border-[1.5px] border-purple-300/80 shrink-0" />
+                    <span className="text-[11.5px] font-bold text-white truncate">
+                      {t.auth.projectMilestone}
+                    </span>
+                  </div>
+                  <span className="text-[9.5px] font-bold text-amber-200 bg-amber-400/20 px-1.5 py-0.5 rounded-md shrink-0">
+                    {t.common.today}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-white/[0.06]">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="w-4 h-4 rounded-md bg-emerald-400 text-purple-950 flex items-center justify-center shrink-0">
+                      <Check className="w-2.5 h-2.5 stroke-[3.5]" />
+                    </span>
+                    <span className="text-[11.5px] font-semibold text-white/60 line-through truncate">
+                      {t.auth.dailyPractice}
+                    </span>
+                  </div>
+                  <span className="text-[10px] font-bold text-purple-200/80 shrink-0">
+                    08:00
+                  </span>
+                </div>
+              </div>
             </div>
 
-            <div className="mt-7">
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 border border-white/20 text-[11px] font-semibold text-pink-200 mb-3">
-                <Sparkles className="w-3 h-3 text-amber-300" />
-                <span>Stay focused, stress less</span>
+            {/* Mini Contribution Heatmap Card */}
+            <div className="rounded-2xl bg-white/[0.07] border border-white/15 backdrop-blur-md p-3.5 shadow-[0_10px_28px_rgba(15,5,30,0.25)]">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-[10.5px] font-bold text-purple-200/90">
+                  {t.auth.consistency}
+                </span>
+                <span className="text-[11px] font-black text-pink-300">94%</span>
               </div>
-              <h1 className="text-2xl xl:text-[26px] font-black leading-tight tracking-tight text-white">
-                Organize every day with clarity.
-              </h1>
-              <p className="mt-2 text-xs xl:text-[13px] text-purple-200/90 leading-relaxed">
-                Plan tasks with subtask deadlines, build lasting daily habits, and visualize your consistency in one calm workspace.
-              </p>
+              <div className="grid grid-cols-12 gap-1">
+                {[
+                  2, 3, 3, 2, 3, 1, 3, 3, 2, 3, 3, 3,
+                  3, 3, 1, 3, 3, 3, 2, 3, 3, 3, 2, 3,
+                  1, 2, 3, 3, 2, 3, 3, 1, 3, 3, 3, 3,
+                  3, 3, 3, 2, 3, 3, 3, 3, 2, 3, 3, 4,
+                ].map((lvl, idx) => (
+                  <span
+                    key={idx}
+                    className={`aspect-square rounded-[3px] ${
+                      lvl === 4
+                        ? 'bg-amber-300 ring-1 ring-amber-200'
+                        : lvl === 3
+                        ? 'bg-gradient-to-tr from-fuchsia-400 to-pink-300'
+                        : lvl === 2
+                        ? 'bg-purple-400/70'
+                        : 'bg-white/10'
+                    }`}
+                  />
+                ))}
+              </div>
             </div>
           </div>
 
-          {/* Feature Highlights */}
-          <div className="relative z-10 space-y-2.5 my-6">
-            <div className="flex items-start gap-3 p-2.5 rounded-2xl bg-white/10 border border-white/15 backdrop-blur-sm">
-              <div className="h-8 w-8 rounded-xl bg-amber-400/20 border border-amber-300/30 flex items-center justify-center shrink-0">
-                <CalendarDays className="w-4 h-4 text-amber-300" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-xs font-bold text-white">Smart Deadlines &amp; Calendar</p>
-                <p className="text-[11px] text-purple-200/85 leading-snug">
-                  Track tasks &amp; subtask milestones side by side
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-start gap-3 p-2.5 rounded-2xl bg-white/10 border border-white/15 backdrop-blur-sm">
-              <div className="h-8 w-8 rounded-xl bg-pink-400/20 border border-pink-300/30 flex items-center justify-center shrink-0">
-                <Flame className="w-4 h-4 text-pink-300" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-xs font-bold text-white">Daily Routines &amp; Streaks</p>
-                <p className="text-[11px] text-purple-200/85 leading-snug">
-                  Flexible schedules, multi-routines &amp; partial goals
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-start gap-3 p-2.5 rounded-2xl bg-white/10 border border-white/15 backdrop-blur-sm">
-              <div className="h-8 w-8 rounded-xl bg-emerald-400/20 border border-emerald-300/30 flex items-center justify-center shrink-0">
-                <BarChart3 className="w-4 h-4 text-emerald-300" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-xs font-bold text-white">Visual Consistency Insights</p>
-                <p className="text-[11px] text-purple-200/85 leading-snug">
-                  Activity heatmaps &amp; real-time cloud sync
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {/* Bottom Trust Note */}
-          <div className="relative z-10 flex items-center gap-1.5 text-[11px] font-medium text-purple-200/75">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
-            <span>Secured &amp; synced with Firebase Cloud</span>
-          </div>
+          {/* Quiet Minimal Footer Line */}
+          <p className="relative z-10 text-xs font-medium text-purple-200/75 tracking-tight">
+            {t.auth.tagline}
+          </p>
         </div>
 
-        {/* Mobile / Tablet Compact Brand Header Strip (< lg) */}
-        <div className="lg:hidden px-5 py-4 bg-gradient-to-br from-[#3b0764] via-[#581c87] to-[#701a75] text-white relative overflow-hidden">
-          <div className="absolute -right-8 -top-8 w-32 h-32 rounded-full bg-pink-500/25 blur-2xl pointer-events-none" />
-          <div className="relative z-10 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 border border-white/25 backdrop-blur-md shadow-sm shrink-0">
-                <CheckSquare className="w-5 h-5 text-amber-300" />
-              </div>
-              <div>
-                <h1 className="text-lg font-black tracking-tight text-white leading-tight">
-                  TaskTracker
-                </h1>
-                <p className="text-[11px] font-medium text-purple-200/90">
-                  Your minimal task &amp; habit companion
-                </p>
-              </div>
+        {/* Mobile / Tablet Minimal Header Strip (< lg) */}
+        <div className="lg:hidden px-5 pt-5 pb-3 bg-white border-b border-purple-100/80 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#3b0764] to-[#701a75] text-white shadow-sm shrink-0">
+              <CheckSquare className="w-5 h-5 text-amber-300" />
             </div>
-            <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 border border-white/20 text-[10px] font-bold text-pink-200">
-              <Sparkles className="w-3 h-3 text-amber-300" />
-              Cloud Sync
+            <span className="text-base font-black tracking-tight text-slate-900">
+              TaskTracker
             </span>
+          </div>
+          <div className="flex items-center gap-1" aria-hidden="true">
+            {[
+              'bg-rose-400',
+              'bg-amber-400',
+              'bg-pink-400',
+              'bg-emerald-400',
+              'bg-orange-400',
+              'bg-sky-400',
+              'bg-violet-500',
+            ].map((color, idx) => (
+              <span key={idx} className={`w-1.5 h-1.5 rounded-full ${color}`} />
+            ))}
           </div>
         </div>
 
         {/* Right Form Panel */}
-        <div className="lg:col-span-7 p-5 sm:p-7 lg:p-8 flex flex-col justify-center bg-white">
-          {/* Heading + Segmented Mode Switcher */}
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
+        <div className="lg:col-span-7 p-5 sm:p-7 lg:p-9 flex flex-col justify-center bg-white">
+          {/* Heading + Borderless Segmented Switcher */}
+          <div className="flex items-center justify-between gap-3 mb-5">
             <div>
-              <h2 className="text-xl sm:text-2xl font-black text-gray-900 tracking-tight leading-tight">
-                {mode === 'login' ? 'Welcome back' : 'Create account'}
+              <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight leading-tight">
+                {mode === 'login' ? t.auth.signIn : t.auth.createAccount}
               </h2>
-              <p className="text-xs text-gray-500 font-medium mt-0.5">
-                {mode === 'login'
-                  ? 'Sign in to access your tasks & habits'
-                  : 'Start organizing your day in seconds'}
-              </p>
             </div>
 
-            <div className="grid grid-cols-2 sm:inline-flex p-1 bg-purple-100/75 border border-purple-200/90 rounded-xl shrink-0">
+            <div className="inline-flex p-1 bg-purple-50/90 rounded-xl shrink-0">
               <button
                 type="button"
+                data-sound="switch"
                 onClick={switchToLogin}
-                className={`px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-center transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold text-center transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 ${
                   mode === 'login'
                     ? 'bg-white text-purple-800 shadow-xs'
-                    : 'text-gray-600 hover:text-purple-800'
+                    : 'text-slate-500 hover:text-purple-800'
                 }`}
               >
-                Sign In
+                {t.auth.signIn}
               </button>
               <button
                 type="button"
+                data-sound="switch"
                 onClick={switchToSignup}
-                className={`px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-center transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold text-center transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 ${
                   mode === 'signup'
                     ? 'bg-white text-purple-800 shadow-xs'
-                    : 'text-gray-600 hover:text-purple-800'
+                    : 'text-slate-500 hover:text-purple-800'
                 }`}
               >
-                Sign Up
+                {t.auth.signUp}
               </button>
             </div>
           </div>
@@ -433,7 +510,7 @@ export function AuthPage() {
             <form onSubmit={handleLoginSubmit} className="space-y-3.5">
               <div>
                 <label htmlFor="login-email" className="block text-xs font-bold text-gray-700 mb-1">
-                  Email Address
+                  {t.auth.emailAddress}
                 </label>
                 <div className="relative">
                   <Mail className="w-4 h-4 text-purple-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -446,14 +523,14 @@ export function AuthPage() {
                     placeholder="you@example.com"
                     autoComplete="email"
                     disabled={isSubmitting}
-                    className="w-full h-10 sm:h-11 pl-10 pr-3.5 bg-purple-50/35 border border-purple-200/90 rounded-xl text-sm text-gray-900 placeholder:text-gray-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-purple-500/30 focus:border-purple-500 disabled:opacity-60 transition-all"
+                    className="w-full h-10 sm:h-11 pl-10 pr-3.5 bg-slate-50/80 hover:bg-slate-100/70 border border-slate-200/90 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-purple-500/25 focus:border-purple-500 disabled:opacity-60 transition-all"
                   />
                 </div>
               </div>
 
               <div>
                 <label htmlFor="login-password" className="block text-xs font-bold text-gray-700 mb-1">
-                  Password
+                  {t.auth.password}
                 </label>
                 <div className="relative">
                   <Lock className="w-4 h-4 text-purple-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -466,7 +543,7 @@ export function AuthPage() {
                     placeholder="••••••••"
                     autoComplete="current-password"
                     disabled={isSubmitting}
-                    className="w-full h-10 sm:h-11 pl-10 pr-10 bg-purple-50/35 border border-purple-200/90 rounded-xl text-sm text-gray-900 placeholder:text-gray-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-purple-500/30 focus:border-purple-500 disabled:opacity-60 transition-all"
+                    className="w-full h-10 sm:h-11 pl-10 pr-10 bg-slate-50/80 hover:bg-slate-100/70 border border-slate-200/90 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-purple-500/25 focus:border-purple-500 disabled:opacity-60 transition-all"
                   />
                   <button
                     type="button"
@@ -485,7 +562,7 @@ export function AuthPage() {
                 disabled={isSubmitting}
                 className="w-full h-10 sm:h-11 mt-1 bg-gradient-to-r from-purple-600 to-pink-500 hover:from-purple-700 hover:to-pink-600 text-white text-sm font-bold rounded-xl shadow-md shadow-purple-500/25 hover:shadow-lg hover:-translate-y-0.5 transition-all disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 focus-visible:ring-offset-2"
               >
-                <span>{isSubmitting ? 'Signing in...' : 'Sign In'}</span>
+                <span>{isSubmitting ? t.auth.signingIn : t.auth.signIn}</span>
                 {!isSubmitting && <ArrowRight className="w-4 h-4" />}
               </button>
             </form>
@@ -494,7 +571,7 @@ export function AuthPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label htmlFor="signup-name" className="block text-xs font-bold text-gray-700 mb-1">
-                    Display Name
+                    {t.auth.displayName}
                   </label>
                   <div className="relative">
                     <UserIcon className="w-4 h-4 text-purple-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -504,17 +581,17 @@ export function AuthPage() {
                       name="displayName"
                       value={signupData.displayName}
                       onChange={handleSignupChange}
-                      placeholder="Your name"
+                      placeholder={t.auth.yourName}
                       autoComplete="name"
                       disabled={isSubmitting}
-                      className="w-full h-10 pl-9 pr-3 bg-purple-50/35 border border-purple-200/90 rounded-xl text-sm text-gray-900 placeholder:text-gray-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-purple-500/30 focus:border-purple-500 disabled:opacity-60 transition-all"
+                      className="w-full h-10 pl-9 pr-3 bg-slate-50/80 hover:bg-slate-100/70 border border-slate-200/90 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-purple-500/25 focus:border-purple-500 disabled:opacity-60 transition-all"
                     />
                   </div>
                 </div>
 
                 <div>
                   <label htmlFor="signup-email" className="block text-xs font-bold text-gray-700 mb-1">
-                    Email Address
+                    {t.auth.emailAddress}
                   </label>
                   <div className="relative">
                     <Mail className="w-4 h-4 text-purple-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -527,7 +604,7 @@ export function AuthPage() {
                       placeholder="you@example.com"
                       autoComplete="email"
                       disabled={isSubmitting}
-                      className="w-full h-10 pl-9 pr-3 bg-purple-50/35 border border-purple-200/90 rounded-xl text-sm text-gray-900 placeholder:text-gray-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-purple-500/30 focus:border-purple-500 disabled:opacity-60 transition-all"
+                      className="w-full h-10 pl-9 pr-3 bg-slate-50/80 hover:bg-slate-100/70 border border-slate-200/90 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-purple-500/25 focus:border-purple-500 disabled:opacity-60 transition-all"
                     />
                   </div>
                 </div>
@@ -536,7 +613,7 @@ export function AuthPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label htmlFor="signup-password" className="block text-xs font-bold text-gray-700 mb-1">
-                    Password
+                    {t.auth.password}
                   </label>
                   <div className="relative">
                     <Lock className="w-4 h-4 text-purple-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -546,10 +623,10 @@ export function AuthPage() {
                       name="password"
                       value={signupData.password}
                       onChange={handleSignupChange}
-                      placeholder="Min 6 chars"
+                      placeholder={t.auth.minChars}
                       autoComplete="new-password"
                       disabled={isSubmitting}
-                      className="w-full h-10 pl-9 pr-9 bg-purple-50/35 border border-purple-200/90 rounded-xl text-sm text-gray-900 placeholder:text-gray-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-purple-500/30 focus:border-purple-500 disabled:opacity-60 transition-all"
+                      className="w-full h-10 pl-9 pr-9 bg-slate-50/80 hover:bg-slate-100/70 border border-slate-200/90 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-purple-500/25 focus:border-purple-500 disabled:opacity-60 transition-all"
                     />
                     <button
                       type="button"
@@ -565,7 +642,7 @@ export function AuthPage() {
 
                 <div>
                   <label htmlFor="signup-confirm" className="block text-xs font-bold text-gray-700 mb-1">
-                    Confirm Password
+                    {t.auth.confirmPassword}
                   </label>
                   <div className="relative">
                     <Lock className="w-4 h-4 text-purple-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -575,10 +652,10 @@ export function AuthPage() {
                       name="confirmPassword"
                       value={signupData.confirmPassword}
                       onChange={handleSignupChange}
-                      placeholder="Repeat password"
+                      placeholder={t.auth.repeatPassword}
                       autoComplete="new-password"
                       disabled={isSubmitting}
-                      className="w-full h-10 pl-9 pr-3 bg-purple-50/35 border border-purple-200/90 rounded-xl text-sm text-gray-900 placeholder:text-gray-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-purple-500/30 focus:border-purple-500 disabled:opacity-60 transition-all"
+                      className="w-full h-10 pl-9 pr-3 bg-slate-50/80 hover:bg-slate-100/70 border border-slate-200/90 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-purple-500/25 focus:border-purple-500 disabled:opacity-60 transition-all"
                     />
                   </div>
                 </div>
@@ -589,7 +666,7 @@ export function AuthPage() {
                 disabled={isSubmitting}
                 className="w-full h-10 sm:h-11 mt-1 bg-gradient-to-r from-purple-600 to-pink-500 hover:from-purple-700 hover:to-pink-600 text-white text-sm font-bold rounded-xl shadow-md shadow-purple-500/25 hover:shadow-lg hover:-translate-y-0.5 transition-all disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 focus-visible:ring-offset-2"
               >
-                <span>{isSubmitting ? 'Creating account...' : 'Create Account'}</span>
+                <span>{isSubmitting ? t.auth.creatingAccount : t.auth.createAccount}</span>
                 {!isSubmitting && <ArrowRight className="w-4 h-4" />}
               </button>
             </form>
@@ -599,7 +676,7 @@ export function AuthPage() {
           <div className="my-4 flex items-center gap-3">
             <div className="flex-1 border-t border-purple-100" />
             <span className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">
-              or continue with
+              {t.auth.orContinueWith}
             </span>
             <div className="flex-1 border-t border-purple-100" />
           </div>
@@ -629,31 +706,31 @@ export function AuthPage() {
                 d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
               />
             </svg>
-            <span>{isSubmitting ? 'Signing in...' : 'Continue with Google'}</span>
+            <span>{isSubmitting ? t.auth.signingIn : t.auth.continueWithGoogle}</span>
           </button>
 
           {/* Footer Switch Link */}
           <p className="text-center text-gray-500 text-xs mt-4 font-medium">
             {mode === 'login' ? (
               <>
-                Don&apos;t have an account?{' '}
+                {t.auth.noAccount}{' '}
                 <button
                   type="button"
                   onClick={switchToSignup}
                   className="text-purple-700 hover:text-purple-900 font-bold hover:underline"
                 >
-                  Sign up
+                  {t.auth.signUp}
                 </button>
               </>
             ) : (
               <>
-                Already have an account?{' '}
+                {t.auth.haveAccount}{' '}
                 <button
                   type="button"
                   onClick={switchToLogin}
                   className="text-purple-700 hover:text-purple-900 font-bold hover:underline"
                 >
-                  Sign in
+                  {t.auth.signIn}
                 </button>
               </>
             )}

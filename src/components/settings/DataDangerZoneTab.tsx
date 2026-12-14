@@ -1,5 +1,6 @@
 import React from 'react';
 import { Download, RotateCcw, ShieldAlert, Trash2, Upload } from 'lucide-react';
+import { useLanguage } from '@/context/LanguageContext';
 
 interface DataDangerZoneTabProps {
   disabled: boolean;
@@ -20,6 +21,7 @@ export const DataDangerZoneTab: React.FC<DataDangerZoneTabProps> = ({
   onResetHabitsClick,
   onDeleteAccountClick,
 }) => {
+  const { t } = useLanguage();
   return (
     <div className="space-y-4">
       {/* Export / Import Backup JSON */}
@@ -29,9 +31,11 @@ export const DataDangerZoneTab: React.FC<DataDangerZoneTabProps> = ({
             <Download size={17} />
           </div>
           <div className="min-w-0">
-            <h3 className="font-bold text-slate-900 text-sm sm:text-base">Data Backup (JSON)</h3>
+            <h3 className="font-bold text-slate-900 text-sm sm:text-base">
+              {t.settings.dataBackupTitle}
+            </h3>
             <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
-              Download or restore your tasks, habits, link chips, presets, typography, and theme/sound settings.
+              {t.settings.dataBackupDesc}
             </p>
           </div>
         </div>
@@ -44,7 +48,7 @@ export const DataDangerZoneTab: React.FC<DataDangerZoneTabProps> = ({
             className="inline-flex items-center justify-center gap-2 min-h-[40px] px-4 py-2 bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:from-purple-700 hover:to-fuchsia-700 text-white font-bold rounded-xl transition-all disabled:opacity-50 text-xs sm:text-sm shadow-xs"
           >
             <Download size={15} />
-            <span>{isExporting ? 'Exporting...' : 'Export Backup'}</span>
+            <span>{isExporting ? t.settings.exporting : t.settings.exportBackup}</span>
           </button>
 
           <button
@@ -54,7 +58,7 @@ export const DataDangerZoneTab: React.FC<DataDangerZoneTabProps> = ({
             className="inline-flex items-center justify-center gap-2 min-h-[40px] px-4 py-2 bg-purple-50/70 border border-purple-200 text-purple-800 font-bold rounded-xl hover:bg-purple-100/80 transition-all disabled:opacity-50 text-xs sm:text-sm"
           >
             <Upload size={15} />
-            <span>Import Backup</span>
+            <span>{t.settings.importBackup}</span>
           </button>
         </div>
       </div>
@@ -66,9 +70,11 @@ export const DataDangerZoneTab: React.FC<DataDangerZoneTabProps> = ({
             <RotateCcw size={17} />
           </div>
           <div className="min-w-0">
-            <h3 className="font-bold text-slate-900 text-sm sm:text-base">Module Data Reset</h3>
+            <h3 className="font-bold text-slate-900 text-sm sm:text-base">
+              {t.settings.moduleResetTitle}
+            </h3>
             <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
-              Clear tasks or habits individually without deleting your account.
+              {t.settings.moduleResetDesc}
             </p>
           </div>
         </div>
@@ -81,7 +87,7 @@ export const DataDangerZoneTab: React.FC<DataDangerZoneTabProps> = ({
             className="inline-flex items-center justify-center gap-1.5 min-h-[38px] px-3 py-2 bg-amber-50/70 border border-amber-200 text-amber-900 font-bold rounded-xl hover:bg-amber-100/80 transition-all text-xs disabled:opacity-50"
           >
             <RotateCcw size={13} />
-            <span>Reset All Tasks</span>
+            <span>{t.settings.resetAllTasks}</span>
           </button>
 
           <button
@@ -91,7 +97,7 @@ export const DataDangerZoneTab: React.FC<DataDangerZoneTabProps> = ({
             className="inline-flex items-center justify-center gap-1.5 min-h-[38px] px-3 py-2 bg-amber-50/70 border border-amber-200 text-amber-900 font-bold rounded-xl hover:bg-amber-100/80 transition-all text-xs disabled:opacity-50"
           >
             <RotateCcw size={13} />
-            <span>Reset All Habits</span>
+            <span>{t.settings.resetAllHabits}</span>
           </button>
         </div>
       </div>
@@ -103,9 +109,11 @@ export const DataDangerZoneTab: React.FC<DataDangerZoneTabProps> = ({
             <ShieldAlert size={17} />
           </div>
           <div className="min-w-0">
-            <h3 className="font-bold text-rose-950 text-sm sm:text-base">Account Danger Zone</h3>
+            <h3 className="font-bold text-rose-950 text-sm sm:text-base">
+              {t.settings.dangerZoneTitle}
+            </h3>
             <p className="text-xs text-rose-700/90 mt-0.5 leading-relaxed">
-              Permanently remove your profile and all associated tasks, habits, and presets.
+              {t.settings.dangerZoneDesc}
             </p>
           </div>
         </div>
@@ -117,7 +125,7 @@ export const DataDangerZoneTab: React.FC<DataDangerZoneTabProps> = ({
           className="w-full inline-flex items-center justify-center gap-1.5 min-h-[40px] px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs sm:text-sm transition shadow-xs disabled:opacity-50"
         >
           <Trash2 size={15} />
-          <span>Delete Account Permanently</span>
+          <span>{t.settings.deleteAccountBtn}</span>
         </button>
       </div>
     </div>

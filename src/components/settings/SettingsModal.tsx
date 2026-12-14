@@ -11,6 +11,8 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useDataRefresh } from '@/context/DataRefreshContext';
+import { useLanguage } from '@/context/LanguageContext';
+import { AppLanguage, applyAppLanguage, getStoredLanguage } from '@/i18n';
 import {
   DEFAULT_AVATARS,
   normalizeProfilePhotoURL,
@@ -69,6 +71,7 @@ interface SettingsModalProps {
 
 export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
   const { user, userProfile, refreshUserProfile } = useAuth();
+  const { t, pick } = useLanguage();
   const {
     refreshTasks,
     refreshHabits,
@@ -81,6 +84,9 @@ export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: Se
   const [activeTab, setActiveTab] = useState<SettingsTab>('appearance');
   const [displayName, setDisplayName] = useState(userProfile?.displayName || '');
   const [selectedAvatar, setSelectedAvatar] = useState(userProfile?.photoURL || '');
+  const [selectedLanguage, setSelectedLanguage] = useState<AppLanguage>(
+    userProfile?.language || getStoredLanguage()
+  );
   const [selectedFont, setSelectedFont] = useState(userProfile?.selectedFont || getStoredFontId());
   const [selectedFontWeight, setSelectedFontWeight] = useState<FontWeightMode>(
     userProfile?.fontWeightMode || getStoredFontWeightMode()
@@ -118,6 +124,7 @@ export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: Se
 
   const initialNameRef = useRef<string>(userProfile?.displayName || '');
   const initialAvatarRef = useRef<string>(userProfile?.photoURL || '');
+  const initialLanguageRef = useRef<AppLanguage>(userProfile?.language || getStoredLanguage());
   const initialFontRef = useRef<string>(userProfile?.selectedFont || getStoredFontId());
   const initialFontWeightRef = useRef<FontWeightMode>(
     userProfile?.fontWeightMode || getStoredFontWeightMode()
@@ -141,6 +148,7 @@ export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: Se
     const name =
       userProfile?.displayName || user?.displayName || user?.email?.split('@')[0] || '';
     const avatar = userProfile?.photoURL || user?.photoURL || DEFAULT_AVATARS[0];
+    const language = userProfile?.language || getStoredLanguage();
     const font = userProfile?.selectedFont || getStoredFontId();
     const fontWeight = userProfile?.fontWeightMode || getStoredFontWeightMode();
     const letterSpacing = userProfile?.letterSpacingMode || getStoredLetterSpacingMode();
@@ -153,6 +161,7 @@ export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: Se
 
     initialNameRef.current = name;
     initialAvatarRef.current = avatar;
+    initialLanguageRef.current = language;
     initialFontRef.current = font;
     initialFontWeightRef.current = fontWeight;
     initialLetterSpacingRef.current = letterSpacing;
@@ -162,12 +171,14 @@ export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: Se
 
     setDisplayName(name);
     setSelectedAvatar(avatar);
+    setSelectedLanguage(language);
     setSelectedFont(font);
     setSelectedFontWeight(fontWeight);
     setSelectedLetterSpacing(letterSpacing);
     setSelectedGradientMode(gradientMode);
     setSelectedSoundTheme(soundTheme);
     setSelectedSoundVolume(soundVolume);
+    applyAppLanguage(language, false);
     applyAppFont(font, false);
     applyFontWeightMode(fontWeight, false);
     applyLetterSpacingMode(letterSpacing, false);
@@ -211,12 +222,18 @@ export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: Se
   const hasUnsavedChanges =
     displayName.trim() !== initialNameRef.current.trim() ||
     normalizeProfilePhotoURL(selectedAvatar) !== normalizeProfilePhotoURL(initialAvatarRef.current) ||
+    selectedLanguage !== initialLanguageRef.current ||
     selectedFont !== initialFontRef.current ||
     selectedFontWeight !== initialFontWeightRef.current ||
     selectedLetterSpacing !== initialLetterSpacingRef.current ||
     selectedGradientMode !== initialGradientModeRef.current ||
     selectedSoundTheme !== initialSoundThemeRef.current ||
     selectedSoundVolume !== initialSoundVolumeRef.current;
+
+  const handleLanguageSelect = (nextLang: AppLanguage) => {
+    setSelectedLanguage(nextLang);
+    applyAppLanguage(nextLang, false);
+  };
 
   const handleFontSelect = (fontId: string) => {
     setSelectedFont(fontId);
@@ -254,6 +271,7 @@ export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: Se
 
   const handleClose = () => {
     if (busy) return;
+    applyAppLanguage(initialLanguageRef.current, false);
     applyAppFont(initialFontRef.current, false);
     applyFontWeightMode(initialFontWeightRef.current, false);
     applyLetterSpacingMode(initialLetterSpacingRef.current, false);
@@ -292,6 +310,7 @@ export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: Se
       await updateUserProfile(user.uid, {
         displayName: displayName.trim(),
         photoURL: normalizeProfilePhotoURL(selectedAvatar),
+        language: selectedLanguage,
         selectedFont,
         fontWeightMode: selectedFontWeight,
         letterSpacingMode: selectedLetterSpacing,
@@ -302,6 +321,7 @@ export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: Se
 
       initialNameRef.current = displayName.trim();
       initialAvatarRef.current = selectedAvatar;
+      initialLanguageRef.current = selectedLanguage;
       initialFontRef.current = selectedFont;
       initialFontWeightRef.current = selectedFontWeight;
       initialLetterSpacingRef.current = selectedLetterSpacing;
@@ -309,6 +329,7 @@ export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: Se
       initialSoundThemeRef.current = selectedSoundTheme;
       initialSoundVolumeRef.current = selectedSoundVolume;
 
+      applyAppLanguage(selectedLanguage, true);
       applyAppFont(selectedFont, true);
       applyFontWeightMode(selectedFontWeight, true);
       applyLetterSpacingMode(selectedLetterSpacing, true);
@@ -339,10 +360,13 @@ export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: Se
       setIsExportDialogOpen(false);
       await exportUserBackupFile(user, userProfile);
       playActionSound();
-      showToast('Exported JSON backup file successfully!', 'success');
+      showToast(
+        pick('Exported JSON backup file successfully!', 'ส่งออกไฟล์สำรอง JSON เรียบร้อยแล้ว'),
+        'success'
+      );
     } catch (err) {
       console.error('Error exporting backup:', err);
-      showToast('Failed to export backup file.', 'error');
+      showToast(pick('Failed to export backup file.', 'ส่งออกไฟล์สำรองไม่สำเร็จ'), 'error');
     } finally {
       setIsExporting(false);
     }
@@ -358,13 +382,30 @@ export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: Se
 
       if (
         importMode === 'replace' &&
-        (result.importedFont ||
+        (result.importedDisplayName ||
+          result.importedPhotoURL ||
+          result.importedLanguage ||
+          result.importedFont ||
           result.importedFontWeightMode ||
           result.importedLetterSpacingMode ||
           result.importedGradient ||
           result.importedSoundTheme ||
           typeof result.importedSoundVolume === 'number')
       ) {
+        if (result.importedDisplayName) {
+          setDisplayName(result.importedDisplayName);
+          initialNameRef.current = result.importedDisplayName;
+        }
+        if (result.importedPhotoURL) {
+          const normalizedPhoto = normalizeProfilePhotoURL(result.importedPhotoURL);
+          setSelectedAvatar(normalizedPhoto);
+          initialAvatarRef.current = normalizedPhoto;
+        }
+        if (result.importedLanguage) {
+          setSelectedLanguage(result.importedLanguage);
+          initialLanguageRef.current = result.importedLanguage;
+          applyAppLanguage(result.importedLanguage, true);
+        }
         if (result.importedFont) {
           setSelectedFont(result.importedFont);
           initialFontRef.current = result.importedFont;
@@ -396,6 +437,11 @@ export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: Se
           initialSoundVolumeRef.current = resolvedVol;
         }
         await updateUserProfile(user.uid, {
+          ...(result.importedDisplayName ? { displayName: result.importedDisplayName } : {}),
+          ...(result.importedPhotoURL
+            ? { photoURL: normalizeProfilePhotoURL(result.importedPhotoURL) }
+            : {}),
+          language: result.importedLanguage || selectedLanguage,
           selectedFont: result.importedFont || selectedFont,
           fontWeightMode: result.importedFontWeightMode || selectedFontWeight,
           letterSpacingMode: result.importedLetterSpacingMode || selectedLetterSpacing,
@@ -420,20 +466,26 @@ export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: Se
 
       if (importMode === 'merge') {
         const details: string[] = [];
-        if (result.tasksAddedCount > 0) details.push(`+${result.tasksAddedCount} tasks`);
-        if (result.tasksUpdatedCount > 0) details.push(`${result.tasksUpdatedCount} tasks updated`);
-        if (result.habitsAddedCount > 0) details.push(`+${result.habitsAddedCount} habits`);
-        if (result.habitsMergedCount > 0) details.push(`${result.habitsMergedCount} habits merged`);
+        if (result.tasksAddedCount > 0) details.push(`+${result.tasksAddedCount} ${pick('tasks', 'งาน')}`);
+        if (result.tasksUpdatedCount > 0) details.push(`${result.tasksUpdatedCount} ${pick('tasks updated', 'งานอัปเดต')}`);
+        if (result.habitsAddedCount > 0) details.push(`+${result.habitsAddedCount} ${pick('habits', 'กิจวัตร')}`);
+        if (result.habitsMergedCount > 0) details.push(`${result.habitsMergedCount} ${pick('habits merged', 'กิจวัตรรวมแล้ว')}`);
         const summary = details.length > 0 ? ` (${details.join(', ')})` : '';
         playActionSound();
-        showToast(`Backup merged successfully!${summary}`, 'success');
+        showToast(
+          pick(`Backup merged successfully!${summary}`, `รวมข้อมูลสำรองเรียบร้อยแล้ว!${summary}`),
+          'success'
+        );
       } else {
         playActionSound();
-        showToast('Backup imported successfully!', 'success');
+        showToast(
+          pick('Backup imported successfully!', 'นำเข้าข้อมูลสำรองเรียบร้อยแล้ว!'),
+          'success'
+        );
       }
       setIsImportDialogOpen(false);
     } catch (err: any) {
-      const msg = err.message || 'Failed to import backup file';
+      const msg = err.message || pick('Failed to import backup file', 'นำเข้าไฟล์สำรองไม่สำเร็จ');
       setError(msg);
       showToast(msg, 'error');
     } finally {
@@ -452,10 +504,10 @@ export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: Se
       refreshTaskPresets();
       refreshAnalytics();
       playDeleteSound();
-      showToast('Reset all tasks and presets.', 'success');
+      showToast(pick('Reset all tasks and periods.', 'ล้างงานและ Period ทั้งหมดเรียบร้อย'), 'success');
     } catch (err) {
       console.error('Error resetting tasks:', err);
-      showToast('Failed to reset tasks', 'error');
+      showToast(pick('Failed to reset tasks', 'ล้างข้อมูลงานไม่สำเร็จ'), 'error');
     } finally {
       setIsResetting(false);
     }
@@ -472,10 +524,10 @@ export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: Se
       refreshHabitSets();
       refreshAnalytics();
       playDeleteSound();
-      showToast('Reset all habits and routine presets.', 'success');
+      showToast(pick('Reset all habits and routines.', 'ล้างกิจวัตรและ Routine ทั้งหมดเรียบร้อย'), 'success');
     } catch (err) {
       console.error('Error resetting habits:', err);
-      showToast('Failed to reset habits', 'error');
+      showToast(pick('Failed to reset habits', 'ล้างข้อมูลกิจวัตรไม่สำเร็จ'), 'error');
     } finally {
       setIsResetting(false);
     }
@@ -514,23 +566,23 @@ export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: Se
   }> = [
     {
       id: 'appearance',
-      label: 'Appearance & Sound',
-      mobileLabel: 'Appearance',
-      description: 'Font, weight, spacing & audio',
+      label: t.settings.tabAppearance,
+      mobileLabel: pick('Appearance', 'หน้าตา'),
+      description: pick('Language, font, theme & audio', 'ภาษา ฟอนต์ โทนสี และเสียง'),
       icon: Palette,
     },
     {
       id: 'profile',
-      label: 'Profile',
-      mobileLabel: 'Profile',
-      description: 'Display name & avatar',
+      label: t.settings.tabProfile,
+      mobileLabel: t.settings.tabProfile,
+      description: pick('Display name & avatar', 'ชื่อและรูปโปรไฟล์'),
       icon: User,
     },
     {
       id: 'data',
-      label: 'Data & Account',
-      mobileLabel: 'Data',
-      description: 'Backup, reset & danger zone',
+      label: t.settings.tabData,
+      mobileLabel: pick('Data', 'ข้อมูล'),
+      description: pick('Backup, reset & danger zone', 'สำรองข้อมูลและจัดการบัญชี'),
       icon: Database,
       danger: true,
     },
@@ -555,16 +607,16 @@ export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: Se
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <h2 className="text-base sm:text-xl font-black text-white leading-tight truncate">
-                    Settings
+                    {t.settings.title}
                   </h2>
                   {hasUnsavedChanges && (
                     <span className="px-2 py-0.5 rounded-full bg-amber-400/25 border border-amber-300/45 text-amber-200 text-[10px] font-bold whitespace-nowrap">
-                      Unsaved
+                      {pick('Unsaved', 'ยังไม่บันทึก')}
                     </span>
                   )}
                 </div>
                 <p className="text-[11px] sm:text-xs text-purple-200/85 truncate">
-                  Customize typography, theme, sound, and data
+                  {t.settings.subtitle}
                 </p>
               </div>
             </div>
@@ -684,12 +736,14 @@ export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: Se
             {success && (
               <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-700 text-xs sm:text-sm font-semibold flex items-center gap-2">
                 <Check className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span>Settings saved successfully!</span>
+                <span>{t.settings.saveSuccess}</span>
               </div>
             )}
 
             {activeTab === 'appearance' && (
               <AppearanceSoundSection
+                selectedLanguage={selectedLanguage}
+                onSelectLanguage={handleLanguageSelect}
                 selectedFont={selectedFont}
                 onSelectFont={handleFontSelect}
                 selectedFontWeight={selectedFontWeight}
@@ -748,15 +802,15 @@ export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: Se
                 disabled={busy}
                 className="min-h-[40px] px-6 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-bold rounded-xl border border-slate-200 transition disabled:opacity-50"
               >
-                Close
+                {t.common.close}
               </button>
             </div>
           ) : (
             <>
               <span className="hidden sm:inline text-xs text-slate-400 font-medium">
                 {hasUnsavedChanges
-                  ? 'Previewing live — click Save to keep changes'
-                  : 'All changes saved'}
+                  ? pick('Previewing live — click Save to keep changes', 'กำลังแสดงตัวอย่างจริง — กดบันทึกเพื่อเก็บค่า')
+                  : pick('All changes saved', 'บันทึกการตั้งค่าแล้ว')}
               </span>
               <div className="flex items-center gap-2.5 w-full sm:w-auto">
                 <button
@@ -765,7 +819,7 @@ export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: Se
                   disabled={busy}
                   className="flex-1 sm:flex-none min-h-[40px] px-5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-bold rounded-xl border border-slate-200 transition disabled:opacity-50"
                 >
-                  Cancel
+                  {t.common.cancel}
                 </button>
                 <button
                   type="button"
@@ -773,7 +827,7 @@ export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: Se
                   disabled={busy}
                   className="flex-1 sm:flex-none min-h-[40px] px-6 py-2 bg-gradient-to-r from-purple-600 via-fuchsia-600 to-pink-500 text-white text-xs sm:text-sm font-bold rounded-xl shadow-md shadow-purple-500/25 hover:brightness-105 transition disabled:opacity-50"
                 >
-                  {isSaving ? 'Saving...' : 'Save Changes'}
+                  {isSaving ? t.common.saving : t.common.saveChanges}
                 </button>
               </div>
             </>
@@ -784,10 +838,13 @@ export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: Se
       {/* Sub-Dialogs */}
       <ConfirmDialog
         isOpen={isResetTasksOpen}
-        title="Reset All Tasks?"
-        description="This action will delete all completed and pending tasks and reset your periods. This cannot be undone."
-        confirmLabel="Yes, Reset Tasks"
-        loadingLabel="Resetting..."
+        title={pick('Reset All Tasks?', 'ล้างงานทั้งหมด?')}
+        description={pick(
+          'This action will delete all completed and pending tasks and reset your periods. This cannot be undone.',
+          'การดำเนินการนี้จะลบงานทั้งหมด (ทั้งที่ค้างและเสร็จแล้ว) และรีเซ็ต Period ทั้งหมด ไม่สามารถกู้คืนได้'
+        )}
+        confirmLabel={pick('Yes, Reset Tasks', 'ยืนยันล้างงาน')}
+        loadingLabel={pick('Resetting...', 'กำลังล้าง...')}
         isLoading={isResetting}
         tone="warning"
         icon={<RotateCcw className="h-6 w-6 text-amber-600" />}
@@ -798,10 +855,13 @@ export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: Se
 
       <ConfirmDialog
         isOpen={isResetHabitsOpen}
-        title="Reset All Habits?"
-        description="This action will delete all daily habits, completion histories, and routines. This cannot be undone."
-        confirmLabel="Yes, Reset Habits"
-        loadingLabel="Resetting..."
+        title={pick('Reset All Habits?', 'ล้าง Habit ทั้งหมด?')}
+        description={pick(
+          'This action will delete all daily habits, completion histories, and routines. This cannot be undone.',
+          'การดำเนินการนี้จะลบ Habit ประวัติการทำ และ Routine ทั้งหมด ไม่สามารถกู้คืนได้'
+        )}
+        confirmLabel={pick('Yes, Reset Habits', 'ยืนยันล้าง Habit')}
+        loadingLabel={pick('Resetting...', 'กำลังล้าง...')}
         isLoading={isResetting}
         tone="warning"
         icon={<RotateCcw className="h-6 w-6 text-amber-600" />}
@@ -812,10 +872,13 @@ export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: Se
 
       <ConfirmDialog
         isOpen={isExportDialogOpen}
-        title="Export Data Backup?"
-        description="This will download a JSON file containing all your tasks (subtasks, deadlines & link chips), habits (schedules, targets, history & link chips), categories, periods/routines, and typography, theme & sound preferences."
-        confirmLabel="Yes, Export"
-        loadingLabel="Exporting..."
+        title={pick('Export Data Backup?', 'ส่งออกไฟล์ Backup?')}
+        description={pick(
+          'This will download a JSON file containing all your tasks, habits, schedules, categories, periods/routines, and preferences.',
+          'ระบบจะดาวน์โหลดไฟล์ JSON ที่มีข้อมูลงาน, Habit, ตารางเวลา, หมวดหมู่, Period/Routine และการตั้งค่าทั้งหมดของคุณ'
+        )}
+        confirmLabel={pick('Yes, Export', 'ส่งออกเลย')}
+        loadingLabel={t.settings.exporting}
         isLoading={isExporting}
         tone="primary"
         icon={<Download className="h-6 w-6 text-purple-600" />}

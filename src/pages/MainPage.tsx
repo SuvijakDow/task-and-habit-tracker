@@ -7,6 +7,7 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { useDataRefresh } from '@/context/DataRefreshContext';
+import { useLanguage } from '@/context/LanguageContext';
 
 const importTasksPage = () => import('@/pages/TasksPage');
 const importHabitsPage = () => import('@/pages/HabitsPage');
@@ -52,6 +53,7 @@ export function MainPage({
   const [currentPage, setCurrentPage] = useState<Page>('tasks');
   const [visitedPages, setVisitedPages] = useState<Set<Page>>(() => new Set(['tasks']));
   const { refreshAnalytics } = useDataRefresh();
+  const { t, pick } = useLanguage();
 
   // Prefetch sibling route chunks during browser idle time for 0ms first tab switch
   useEffect(() => {
@@ -130,9 +132,21 @@ export function MainPage({
     shortcut: string;
     icon: ComponentType<{ className?: string }>;
   }> = [
-    { key: 'tasks', label: 'Tasks', mobileLabel: 'Tasks', shortcut: '1', icon: ListChecks },
-    { key: 'habits', label: 'Daily Habits', mobileLabel: 'Habits', shortcut: '2', icon: Activity },
-    { key: 'analytics', label: 'Analytics', mobileLabel: 'Stats', shortcut: '3', icon: TrendingUp },
+    { key: 'tasks', label: t.nav.tasks, mobileLabel: t.nav.tasks, shortcut: '1', icon: ListChecks },
+    {
+      key: 'habits',
+      label: t.nav.habits,
+      mobileLabel: t.nav.habitsShort,
+      shortcut: '2',
+      icon: Activity,
+    },
+    {
+      key: 'analytics',
+      label: t.nav.analytics,
+      mobileLabel: t.nav.analyticsShort,
+      shortcut: '3',
+      icon: TrendingUp,
+    },
   ];
 
   return (
@@ -145,7 +159,7 @@ export function MainPage({
             type="button"
             onClick={onOpenSettings}
             className="min-w-0 flex items-center gap-2.5 text-left group rounded-xl py-1 pr-2 -ml-1 pl-1 hover:bg-white/5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400"
-            title="Profile & Settings"
+            title={pick('Profile & Settings', 'โปรไฟล์ & ตั้งค่า')}
           >
             <div className="p-[2px] rounded-full bg-gradient-to-tr from-purple-500 via-pink-500 to-amber-400 shadow-sm shadow-purple-500/30 shrink-0 group-hover:scale-105 transition-transform">
               {profilePhoto ? (
@@ -208,8 +222,8 @@ export function MainPage({
               type="button"
               onClick={onOpenSettings}
               className="h-9 w-9 rounded-xl bg-white/10 hover:bg-white/20 text-purple-100 hover:text-white border border-white/15 transition-all flex items-center justify-center shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400"
-              title="Settings"
-              aria-label="Open settings"
+              title={t.nav.settings}
+              aria-label={t.nav.settings}
             >
               <Settings size={16} />
             </button>
@@ -219,11 +233,11 @@ export function MainPage({
               onClick={onRequestSignOut}
               disabled={isSigningOut}
               className="h-9 px-2.5 sm:px-3.5 bg-white/10 hover:bg-rose-500/25 text-purple-100 hover:text-white font-bold rounded-xl border border-white/15 hover:border-rose-400/40 transition-all disabled:opacity-50 text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 whitespace-nowrap shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400"
-              title="Sign Out"
-              aria-label="Sign Out"
+              title={t.nav.signOut}
+              aria-label={t.nav.signOut}
             >
               <LogOut size={15} className="shrink-0" />
-              <span className="hidden sm:inline">Sign Out</span>
+              <span className="hidden sm:inline">{t.nav.signOut}</span>
             </button>
           </div>
         </div>

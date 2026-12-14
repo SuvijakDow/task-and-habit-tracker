@@ -13,6 +13,7 @@ import {
 } from '@/services/categoryService';
 import { DEFAULT_TASK_CATEGORY_NAME } from '@/constants/defaults';
 import { getCategoryErrorMessage } from '@/utils/categoryUtils';
+import { useLanguage } from '@/context/LanguageContext';
 
 interface CategoriesModalProps {
   isOpen: boolean;
@@ -22,6 +23,7 @@ interface CategoriesModalProps {
 
 export const CategoriesModal = memo(function CategoriesModal({ isOpen, onClose, onCategoriesUpdated }: CategoriesModalProps) {
   const { user } = useAuth();
+  const { t, pick } = useLanguage();
   const [categories, setCategories] = useState<Category[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [loading, setLoading] = useState(true);
@@ -87,13 +89,13 @@ export const CategoriesModal = memo(function CategoriesModal({ isOpen, onClose, 
 
     const name = formData.name.trim();
     if (!name) {
-      setError('Enter a category name.');
+      setError(pick('Enter a category name.', 'กรุณาใส่ชื่อหมวดหมู่'));
       return;
     }
 
     const duplicate = categories.some((category) => category.name.toLowerCase() === name.toLowerCase());
     if (duplicate) {
-      setError('A category with this name already exists.');
+      setError(pick('A category with this name already exists.', 'มีหมวดหมู่ชื่อนี้อยู่แล้ว'));
       return;
     }
 
@@ -119,7 +121,7 @@ export const CategoriesModal = memo(function CategoriesModal({ isOpen, onClose, 
 
   const handleDeleteCategory = (categoryToDelete: Category) => {
     if (categories.length <= 1) {
-      setError('Keep at least one category.');
+      setError(pick('Keep at least one category.', 'ต้องมีหมวดหมู่อย่างน้อย 1 รายการ'));
       return;
     }
 
@@ -191,7 +193,7 @@ export const CategoriesModal = memo(function CategoriesModal({ isOpen, onClose, 
 
     const name = editFormData.name.trim();
     if (!name) {
-      setError('Enter a category name.');
+      setError(pick('Enter a category name.', 'กรุณาใส่ชื่อหมวดหมู่'));
       return;
     }
 
@@ -200,7 +202,7 @@ export const CategoriesModal = memo(function CategoriesModal({ isOpen, onClose, 
         item.id !== category.id && item.name.toLowerCase() === name.toLowerCase()
     );
     if (duplicate) {
-      setError('A category with this name already exists.');
+      setError(pick('A category with this name already exists.', 'มีหมวดหมู่ชื่อนี้อยู่แล้ว'));
       return;
     }
 
@@ -252,9 +254,11 @@ export const CategoriesModal = memo(function CategoriesModal({ isOpen, onClose, 
         <div className="flex items-center justify-between mb-4">
           <div>
             <h2 className="text-lg sm:text-2xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-purple-700 to-pink-600">
-              Manage Categories
+              {pick('Manage Categories', 'จัดการหมวดหมู่')}
             </h2>
-            <p className="text-xs sm:text-sm text-gray-500 font-medium">Organize tasks into clear color groups.</p>
+            <p className="text-xs sm:text-sm text-gray-500 font-medium">
+              {pick('Organize tasks into clear color groups.', 'จัดกลุ่มงานด้วยสีให้แยกแยะง่ายขึ้น')}
+            </p>
           </div>
           <button
             type="button"
@@ -277,14 +281,14 @@ export const CategoriesModal = memo(function CategoriesModal({ isOpen, onClose, 
           onSubmit={handleCreateCategory}
           className="glass-card p-3 sm:p-4 mb-5 space-y-3 bg-white/80 border border-purple-100"
         >
-          <h3 className="text-sm font-bold text-purple-800">Add New Category</h3>
+          <h3 className="text-sm font-bold text-purple-800">{pick('Add New Category', 'เพิ่มหมวดหมู่ใหม่')}</h3>
           <input
             id="new-category-name"
             ref={categoryNameInputRef}
             type="text"
             value={formData.name}
             onChange={(e) => setFormData((prev) => ({ ...prev, name: e.target.value }))}
-            placeholder="Category name"
+            placeholder={pick('Category name', 'ชื่อหมวดหมู่')}
             className="w-full min-h-[38px] sm:min-h-[42px] px-3 py-2 text-xs sm:text-sm border border-purple-200 rounded-lg focus:ring-2 focus:ring-purple-400 focus:outline-none bg-white"
             disabled={isSubmitting || !!deletingCategoryId}
           />
@@ -311,7 +315,7 @@ export const CategoriesModal = memo(function CategoriesModal({ isOpen, onClose, 
             className="inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-[40px] px-3 py-2 text-xs sm:text-sm rounded-lg bg-purple-600 text-white font-semibold hover:bg-purple-700 disabled:bg-purple-300 transition"
           >
             <Plus className="h-4 w-4" />
-            {isSubmitting ? 'Adding...' : 'Add Category'}
+            {isSubmitting ? t.common.adding : pick('Add Category', 'เพิ่มหมวดหมู่')}
           </button>
         </form>
 
@@ -319,10 +323,10 @@ export const CategoriesModal = memo(function CategoriesModal({ isOpen, onClose, 
         {loading ? (
           <div className="py-8 text-center text-gray-500">
             <div className="w-6 h-6 border-2 border-purple-200 border-t-purple-600 rounded-full animate-spin mx-auto mb-2"></div>
-            Loading categories...
+            {pick('Loading categories...', 'กำลังโหลดหมวดหมู่...')}
           </div>
         ) : categories.length === 0 ? (
-          <div className="p-6 text-center text-gray-500">No categories found.</div>
+          <div className="p-6 text-center text-gray-500">{pick('No categories found.', 'ไม่พบหมวดหมู่')}</div>
         ) : (
           <div className="space-y-2 max-h-[320px] overflow-y-auto pr-1">
             {categories.map((category) => (
@@ -338,7 +342,9 @@ export const CategoriesModal = memo(function CategoriesModal({ isOpen, onClose, 
                     />
                     <div className="min-w-0">
                       <p className="font-semibold text-xs sm:text-sm text-gray-900 truncate">{category.name}</p>
-                      <p className="text-[11px] text-gray-500">{getTaskCount(category)} task(s)</p>
+                      <p className="text-[11px] text-gray-500">
+                        {pick(`${getTaskCount(category)} task(s)`, `${getTaskCount(category)} งาน`)}
+                      </p>
                     </div>
                   </div>
                   <div className="flex items-center gap-1.5">
@@ -349,7 +355,7 @@ export const CategoriesModal = memo(function CategoriesModal({ isOpen, onClose, 
                       className="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold rounded bg-indigo-100 text-indigo-700 hover:bg-indigo-200 disabled:opacity-60 transition"
                     >
                       <Pencil className="h-3 w-3" />
-                      Edit
+                      {t.common.edit}
                     </button>
                     <button
                       type="button"
@@ -358,7 +364,7 @@ export const CategoriesModal = memo(function CategoriesModal({ isOpen, onClose, 
                       className="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold rounded bg-rose-100 text-rose-700 hover:bg-rose-200 disabled:opacity-60 transition"
                     >
                       <Trash2 className="h-3 w-3" />
-                      {deletingCategoryId === category.id ? '...' : 'Delete'}
+                      {deletingCategoryId === category.id ? '...' : t.common.delete}
                     </button>
                   </div>
                 </div>
@@ -369,7 +375,7 @@ export const CategoriesModal = memo(function CategoriesModal({ isOpen, onClose, 
                       type="text"
                       value={editFormData.name}
                       onChange={(e) => setEditFormData((prev) => ({ ...prev, name: e.target.value }))}
-                      placeholder="Category name"
+                      placeholder={pick('Category name', 'ชื่อหมวดหมู่')}
                       className="w-full min-h-[38px] px-3 py-1.5 text-xs sm:text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none transition bg-white"
                       disabled={!!savingCategoryId}
                     />
@@ -397,7 +403,7 @@ export const CategoriesModal = memo(function CategoriesModal({ isOpen, onClose, 
                         disabled={!!savingCategoryId}
                         className="px-3 py-1.5 text-xs font-semibold rounded bg-indigo-600 text-white hover:bg-indigo-700 disabled:bg-indigo-300 transition"
                       >
-                        {savingCategoryId === category.id ? 'Saving...' : 'Save'}
+                        {savingCategoryId === category.id ? t.common.saving : t.common.save}
                       </button>
                       <button
                         type="button"
@@ -405,7 +411,7 @@ export const CategoriesModal = memo(function CategoriesModal({ isOpen, onClose, 
                         disabled={!!savingCategoryId}
                         className="px-3 py-1.5 text-xs font-semibold rounded bg-gray-200 text-gray-700 hover:bg-gray-300 transition"
                       >
-                        Cancel
+                        {t.common.cancel}
                       </button>
                     </div>
                   </div>
@@ -418,9 +424,14 @@ export const CategoriesModal = memo(function CategoriesModal({ isOpen, onClose, 
         {deleteTarget && createPortal(
           <div className="fixed inset-0 bg-gradient-to-b from-slate-950/35 via-purple-900/20 to-fuchsia-900/30 backdrop-blur-0 sm:backdrop-blur-[2px] flex items-center justify-center z-[10000] p-4">
             <div className="modal-enter max-w-sm w-full max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl border border-rose-100/80 bg-white/95 backdrop-blur-none sm:backdrop-blur-xl p-5 sm:p-6 shadow-[0_24px_56px_rgba(244,63,94,0.22)]">
-              <h3 className="text-base sm:text-lg font-semibold text-gray-900 mb-2 text-center">Delete Category?</h3>
+              <h3 className="text-base sm:text-lg font-semibold text-gray-900 mb-2 text-center">
+                {pick('Delete Category?', 'ลบหมวดหมู่นี้ไหม?')}
+              </h3>
               <p className="text-gray-700 text-xs sm:text-sm text-center mb-6">
-                Delete "{deleteTarget.category.name}" and move its tasks to "{deleteTarget.fallback.name}"?
+                {pick(
+                  `Delete "${deleteTarget.category.name}" and move its tasks to "${deleteTarget.fallback.name}"?`,
+                  `ลบ "${deleteTarget.category.name}" แล้วย้ายงานทั้งหมดไปไว้ที่ "${deleteTarget.fallback.name}" ใช่ไหม?`
+                )}
               </p>
               <div className="flex gap-3">
                 <button
@@ -428,14 +439,14 @@ export const CategoriesModal = memo(function CategoriesModal({ isOpen, onClose, 
                   disabled={!!deletingCategoryId}
                   className="flex-1 px-3 py-2 text-xs sm:text-sm text-gray-700 bg-white border border-gray-200 hover:bg-gray-50 font-semibold rounded-lg transition"
                 >
-                  Cancel
+                  {t.common.cancel}
                 </button>
                 <button
                   onClick={handleConfirmDeleteCategory}
                   disabled={!!deletingCategoryId}
                   className="flex-1 px-3 py-2 text-xs sm:text-sm bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-700 hover:to-red-700 text-white font-semibold rounded-lg transition disabled:from-rose-300 disabled:to-red-300"
                 >
-                  {deletingCategoryId ? 'Deleting...' : 'Delete'}
+                  {deletingCategoryId ? t.common.deleting : t.common.delete}
                 </button>
               </div>
             </div>

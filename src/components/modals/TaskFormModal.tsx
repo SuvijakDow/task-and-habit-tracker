@@ -8,6 +8,7 @@ import { findCategoryByTaskValue, getDefaultCategoryValue } from '@/utils/catego
 import { playCheckSound, playUncheckSound } from '@/utils/audio';
 import { CHIP_ICON_OPTIONS, TaskSmartChip, autoDetectLinkChip } from '@/components/tasks/TaskSmartChip';
 import { SubtaskDateControl } from '@/components/tasks/SubtaskDateControl';
+import { useLanguage } from '@/context/LanguageContext';
 
 export interface TaskFormSubmitData {
   title: string;
@@ -58,6 +59,7 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
   onClose,
   onSubmit,
 }) => {
+  const { t, pick } = useLanguage();
   const [formData, setFormData] = useState<LocalFormState>({
     title: '',
     description: '',
@@ -217,7 +219,7 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
   const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.title.trim()) {
-      setError('Add a task title.');
+      setError(pick('Add a task title.', 'กรุณาใส่ชื่องาน'));
       return;
     }
 
@@ -246,8 +248,8 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
     } catch (err) {
       setError(
         isEdit
-          ? 'Could not save task changes. Please try again.'
-          : 'Could not create the task. Check your connection and try again.'
+          ? pick('Could not save task changes. Please try again.', 'บันทึกการแก้ไขไม่สำเร็จ ลองใหม่อีกครั้ง')
+          : pick('Could not create the task. Check your connection and try again.', 'สร้างงานไม่สำเร็จ กรุณาตรวจสอบการเชื่อมต่อแล้วลองใหม่')
       );
       console.error(isEdit ? 'Error updating task:' : 'Error creating task:', err);
     } finally {
@@ -268,12 +270,12 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
               {isEdit ? (
                 <>
                   <Settings2 className="w-5 h-5 text-purple-600" />
-                  Edit Task
+                  {t.tasks.editTask}
                 </>
               ) : (
                 <>
                   <Plus className="w-5 h-5 text-purple-600" />
-                  Add New Task
+                  {pick('Add New Task', 'เพิ่มงานใหม่')}
                 </>
               )}
             </h2>
@@ -299,14 +301,14 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
             {/* Title Input */}
             <div>
               <label htmlFor={`${idPrefix}title`} className="block text-xs font-semibold text-gray-700 mb-1">
-                Task Title *
+                {pick('Task Title *', 'ชื่องาน *')}
               </label>
               <input
                 id={`${idPrefix}title`}
                 type="text"
                 value={formData.title}
                 onChange={(e) => setFormData((prev) => ({ ...prev, title: e.target.value }))}
-                placeholder="Enter task title"
+                placeholder={pick('Enter task title', 'ระบุชื่องาน...')}
                 className="w-full min-h-[42px] rounded-xl border border-purple-200 bg-white px-3.5 py-2 text-sm text-gray-800 placeholder:text-gray-400 shadow-2xs transition focus:border-purple-500 focus:ring-2 focus:ring-purple-400/30 focus:outline-none"
                 disabled={isSubmitting}
                 autoFocus={!isEdit}
@@ -316,13 +318,13 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
             {/* Description Textarea */}
             <div>
               <label htmlFor={`${idPrefix}description`} className="block text-xs font-semibold text-gray-700 mb-1">
-                Description
+                {pick('Description', 'รายละเอียดเพิ่มเติม')}
               </label>
               <textarea
                 id={`${idPrefix}description`}
                 value={formData.description}
                 onChange={(e) => setFormData((prev) => ({ ...prev, description: e.target.value }))}
-                placeholder="Enter task description (optional)"
+                placeholder={pick('Enter task description (optional)', 'บันทึกรายละเอียดเพิ่มเติม (ไม่บังคับ)')}
                 rows={2}
                 className="w-full rounded-xl border border-purple-200 bg-white px-3.5 py-2 text-sm text-gray-800 placeholder:text-gray-400 shadow-2xs transition resize-none focus:border-purple-500 focus:ring-2 focus:ring-purple-400/30 focus:outline-none"
                 disabled={isSubmitting}
@@ -334,7 +336,7 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
               <div className="flex items-center justify-between">
                 <label className="text-xs font-bold text-purple-900 flex items-center gap-1.5">
                   <Sparkles className="w-4 h-4 text-purple-600" />
-                  Link Smart Chip (Optional)
+                  {pick('Link Smart Chip (Optional)', 'แนบลิงก์ Smart Chip (ไม่บังคับ)')}
                 </label>
                 {formData.linkUrl && (
                   <button
@@ -344,7 +346,7 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
                     }
                     className="text-[11px] font-semibold text-rose-600 hover:text-rose-700 hover:underline"
                   >
-                    Clear
+                    {t.common.clear}
                   </button>
                 )}
               </div>
@@ -354,7 +356,7 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
                   type="url"
                   value={formData.linkUrl}
                   onChange={(e) => handleLinkUrlChange(e.target.value)}
-                  placeholder="Paste URL (e.g. https://github.com/user/repo, Drive link...)"
+                  placeholder={pick('Paste URL (e.g. https://github.com/user/repo, Drive link...)', 'วางลิงก์ URL (เช่น GitHub, Google Drive, Docs...)')}
                   className="w-full min-h-[38px] rounded-xl border border-purple-200 bg-white px-3.5 py-1.5 text-xs sm:text-sm text-gray-800 placeholder:text-gray-400 shadow-2xs transition focus:border-purple-500 focus:ring-2 focus:ring-purple-400/30 focus:outline-none"
                   disabled={isSubmitting}
                 />
@@ -364,13 +366,13 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
                 <div className="space-y-2 pt-1 border-t border-purple-100/70">
                   <div>
                     <label className="block text-[11px] font-semibold text-gray-600 mb-1">
-                      Display Text (Label)
+                      {pick('Display Text (Label)', 'ข้อความที่แสดง')}
                     </label>
                     <input
                       type="text"
                       value={formData.linkLabel}
                       onChange={(e) => setFormData((prev) => ({ ...prev, linkLabel: e.target.value }))}
-                      placeholder="Display text for link (e.g. GitHub Repo)"
+                      placeholder={pick('Display text for link (e.g. GitHub Repo)', 'ชื่อเรียกสั้น ๆ ของลิงก์ (เช่น สไลด์นำเสนอ)')}
                       className="w-full min-h-[36px] rounded-xl border border-purple-200 bg-white px-3 py-1 text-xs text-gray-800 placeholder:text-gray-400 shadow-2xs transition focus:border-purple-500 focus:ring-2 focus:ring-purple-400/30 focus:outline-none"
                       disabled={isSubmitting}
                     />
@@ -378,7 +380,7 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
 
                   <div>
                     <label className="block text-[11px] font-semibold text-gray-600 mb-1.5">
-                      Chip Icon
+                      {pick('Chip Icon', 'ไอคอน')}
                     </label>
                     <div className="grid grid-cols-3 gap-1.5">
                       {CHIP_ICON_OPTIONS.map((opt) => {
@@ -405,7 +407,7 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
 
                   {/* Live Chip Preview */}
                   <div className="pt-1.5 flex items-center gap-2">
-                    <span className="text-[11px] font-semibold text-gray-500">Preview:</span>
+                    <span className="text-[11px] font-semibold text-gray-500">{t.common.preview}:</span>
                     <TaskSmartChip
                       chip={{
                         url: formData.linkUrl,
@@ -423,7 +425,7 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
               {/* Category */}
               <div>
                 <label htmlFor={`${idPrefix}category`} className="block text-xs font-semibold text-gray-700 mb-1">
-                  Category
+                  {pick('Category', 'หมวดหมู่')}
                 </label>
                 <select
                   id={`${idPrefix}category`}
@@ -450,7 +452,7 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
               {/* Task Preset */}
               <div>
                 <label htmlFor={`${idPrefix}task-preset`} className="block text-xs font-semibold text-gray-700 mb-1">
-                  Preset
+                  {t.tasks.period}
                 </label>
                 <select
                   id={`${idPrefix}task-preset`}
@@ -470,7 +472,7 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
               {/* Due Date */}
               <div>
                 <label htmlFor={`${idPrefix}dueDate`} className="block text-xs font-semibold text-gray-700 mb-1">
-                  Due Date
+                  {pick('Due Date', 'วันครบกำหนด')}
                 </label>
                 <input
                   id={`${idPrefix}dueDate`}
@@ -488,11 +490,11 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
               <div className="flex items-center justify-between">
                 <label className="text-xs font-bold text-purple-900 flex items-center gap-1.5">
                   <ListChecks className="w-4 h-4 text-purple-700" />
-                  Subtasks (Checklist)
+                  {pick('Subtasks (Checklist)', 'งานย่อย (Checklist)')}
                 </label>
                 {formData.subtasks.length > 0 && (
                   <span className="text-[11px] font-semibold text-purple-700 bg-white/90 px-2 py-0.5 rounded-full border border-purple-200/80">
-                    {formData.subtasks.filter((s) => s.isCompleted).length}/{formData.subtasks.length} Completed
+                    {formData.subtasks.filter((s) => s.isCompleted).length}/{formData.subtasks.length} {t.tasks.done}
                   </span>
                 )}
               </div>
@@ -508,7 +510,7 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
                       handleAddSubtask();
                     }
                   }}
-                  placeholder="Type subtask title and press Enter..."
+                  placeholder={pick('Type subtask title and press Enter...', 'พิมพ์ชื่องานย่อยแล้วกด Enter...')}
                   className="flex-1 min-w-0 min-h-[38px] rounded-xl border border-purple-200 bg-white px-3 py-1.5 text-xs sm:text-sm text-gray-800 placeholder:text-gray-400 focus:border-purple-500 focus:ring-2 focus:ring-purple-400/30 focus:outline-none"
                   disabled={isSubmitting}
                 />
@@ -525,7 +527,7 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
                   className="min-h-[38px] px-3 text-xs font-semibold text-white bg-gradient-to-r from-purple-600 to-pink-500 hover:from-purple-700 hover:to-pink-600 disabled:opacity-50 rounded-xl transition inline-flex items-center gap-1 shadow-2xs shrink-0"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  Add
+                  {t.common.add}
                 </button>
               </div>
 
@@ -559,7 +561,7 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
                           className={`flex-1 min-w-0 bg-transparent text-xs sm:text-sm focus:outline-none focus:bg-white focus:ring-1 focus:ring-purple-400 rounded px-2 py-1 transition ${
                             st.isCompleted ? 'line-through text-gray-400' : 'text-gray-800 font-medium'
                           }`}
-                          placeholder="Subtask title..."
+                          placeholder={pick('Subtask title...', 'ชื่องานย่อย...')}
                         />
                       </div>
 
@@ -615,14 +617,14 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
               disabled={isSubmitting}
               className="flex-1 min-h-[42px] bg-white hover:bg-gray-50 text-gray-700 border border-purple-200/80 disabled:opacity-50 text-sm font-semibold py-2 px-4 rounded-xl transition shadow-2xs"
             >
-              Cancel
+              {t.common.cancel}
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
               className="flex-1 min-h-[42px] bg-gradient-to-r from-purple-600 to-pink-500 hover:from-purple-700 hover:to-pink-600 disabled:from-gray-400 disabled:to-gray-400 text-white text-sm font-semibold py-2 px-4 rounded-xl transition shadow-md"
             >
-              {isSubmitting ? (isEdit ? 'Saving...' : 'Adding...') : isEdit ? 'Save Changes' : 'Add Task'}
+              {isSubmitting ? (isEdit ? t.common.saving : t.common.adding) : isEdit ? t.common.saveChanges : t.tasks.addTask}
             </button>
           </div>
         </form>

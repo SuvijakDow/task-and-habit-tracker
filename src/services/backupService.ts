@@ -26,6 +26,7 @@ import {
 } from '@/utils/fontUtils';
 import { GradientMode, getStoredGradientMode } from '@/utils/gradientUtils';
 import { SoundTheme, getStoredSoundTheme, getStoredSoundVolume } from '@/utils/audio';
+import { AppLanguage, getStoredLanguage, isValidLanguage } from '@/i18n';
 import { toLocalDate } from '@/utils/dateUtils';
 
 export type BackupImportMode = 'replace' | 'merge';
@@ -35,6 +36,9 @@ export interface ImportBackupResult {
   tasksUpdatedCount: number;
   habitsAddedCount: number;
   habitsMergedCount: number;
+  importedDisplayName?: string;
+  importedPhotoURL?: string;
+  importedLanguage?: AppLanguage;
   importedFont?: string;
   importedFontWeightMode?: FontWeightMode;
   importedLetterSpacingMode?: LetterSpacingMode;
@@ -63,7 +67,7 @@ const sanitizeLinkChip = (raw: unknown): TaskLinkChip | undefined => {
 };
 
 export const exportUserBackupFile = async (
-  user: { uid: string; email?: string | null; displayName?: string | null },
+  user: { uid: string; email?: string | null; displayName?: string | null; photoURL?: string | null },
   userProfile?: UserProfile | null
 ): Promise<void> => {
   const [userTasks, userHabits, userCategories, userSets, userTaskPresets] = await Promise.all([
@@ -74,6 +78,9 @@ export const exportUserBackupFile = async (
     getUserTaskPresets(user.uid),
   ]);
 
+  const displayName = userProfile?.displayName || user.displayName || '';
+  const photoURL = userProfile?.photoURL || user.photoURL || '';
+  const language = userProfile?.language || getStoredLanguage();
   const selectedFont = userProfile?.selectedFont || getStoredFontId();
   const fontWeightMode = userProfile?.fontWeightMode || getStoredFontWeightMode();
   const letterSpacingMode = userProfile?.letterSpacingMode || getStoredLetterSpacingMode();
@@ -87,11 +94,13 @@ export const exportUserBackupFile = async (
   const backupObj = {
     exportDate: new Date().toISOString(),
     appName: 'Task & Habit Tracker',
-    version: '2.3',
+    version: '2.4',
     user: {
       uid: user.uid,
       email: user.email,
-      displayName: userProfile?.displayName || user.displayName,
+      displayName,
+      photoURL,
+      language,
       selectedFont,
       fontWeightMode,
       letterSpacingMode,
@@ -106,6 +115,9 @@ export const exportUserBackupFile = async (
       habitSets: userSets,
       taskPresets: userTaskPresets,
       settings: {
+        displayName,
+        photoURL,
+        language,
         selectedFont,
         fontWeightMode,
         letterSpacingMode,
@@ -575,6 +587,14 @@ export const importUserBackupFile = async (
     }
   }
 
+  const rawDisplayName = backupObj.data?.settings?.displayName ?? backupObj.user?.displayName;
+  const importedDisplayName =
+    typeof rawDisplayName === 'string' && rawDisplayName.trim() ? rawDisplayName.trim() : undefined;
+  const rawPhotoURL = backupObj.data?.settings?.photoURL ?? backupObj.user?.photoURL;
+  const importedPhotoURL =
+    typeof rawPhotoURL === 'string' && rawPhotoURL.trim() ? rawPhotoURL.trim() : undefined;
+  const rawImportedLang = backupObj.data?.settings?.language || backupObj.user?.language;
+  const importedLanguage = isValidLanguage(rawImportedLang) ? rawImportedLang : undefined;
   const importedFont = backupObj.data?.settings?.selectedFont || backupObj.user?.selectedFont;
   const importedFontWeightMode =
     backupObj.data?.settings?.fontWeightMode || backupObj.user?.fontWeightMode;
@@ -590,6 +610,9 @@ export const importUserBackupFile = async (
     tasksUpdatedCount,
     habitsAddedCount,
     habitsMergedCount,
+    importedDisplayName,
+    importedPhotoURL,
+    importedLanguage,
     importedFont,
     importedFontWeightMode,
     importedLetterSpacingMode,

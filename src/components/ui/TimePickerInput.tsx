@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { Clock, Keyboard, X } from 'lucide-react';
+import { useLanguage } from '@/context/LanguageContext';
 
 interface TimePickerInputProps {
   value: string; // Format: "HH:MM"
@@ -18,6 +19,7 @@ export const TimePickerInput: React.FC<TimePickerInputProps> = React.memo(({
   disabled = false,
   required = false,
 }) => {
+  const { t, pick } = useLanguage();
   const [isOpen, setIsOpen] = useState(false);
   const [displayValue, setDisplayValue] = useState(value);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -293,7 +295,7 @@ export const TimePickerInput: React.FC<TimePickerInputProps> = React.memo(({
             <div className="flex items-center justify-between mb-2 sm:mb-3">
               <span className="text-xs font-extrabold text-purple-300 tracking-wider uppercase flex items-center gap-1.5">
                 <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-pink-400" />
-                Select Time
+                {pick('Select Time', 'เลือกเวลา')}
               </span>
               
               <button
@@ -323,7 +325,7 @@ export const TimePickerInput: React.FC<TimePickerInputProps> = React.memo(({
                     >
                       {String(tempHours).padStart(2, '0')}
                     </button>
-                    <span className="text-[10px] sm:text-[11px] font-bold text-gray-400 mt-0.5">Hours</span>
+                    <span className="text-[10px] sm:text-[11px] font-bold text-gray-400 mt-0.5">{pick('Hours', 'ชั่วโมง')}</span>
                   </div>
 
                   <span className="text-2xl sm:text-3xl font-black text-purple-400/90 pb-4 animate-pulse">:</span>
@@ -340,7 +342,7 @@ export const TimePickerInput: React.FC<TimePickerInputProps> = React.memo(({
                     >
                       {String(tempMinutes).padStart(2, '0')}
                     </button>
-                    <span className="text-[10px] sm:text-[11px] font-bold text-gray-400 mt-0.5">Minutes</span>
+                    <span className="text-[10px] sm:text-[11px] font-bold text-gray-400 mt-0.5">{pick('Minutes', 'นาที')}</span>
                   </div>
                 </div>
               </div>
@@ -368,7 +370,7 @@ export const TimePickerInput: React.FC<TimePickerInputProps> = React.memo(({
                           : 'bg-slate-800/90 text-gray-300 border border-slate-700/80'
                       }`}
                     />
-                    <span className="text-[10px] sm:text-[11px] font-bold text-gray-400 mt-0.5">Hours</span>
+                    <span className="text-[10px] sm:text-[11px] font-bold text-gray-400 mt-0.5">{pick('Hours', 'ชั่วโมง')}</span>
                   </div>
 
                   <span className="text-2xl sm:text-3xl font-black text-purple-400/90 pb-4 animate-pulse">:</span>
@@ -393,7 +395,7 @@ export const TimePickerInput: React.FC<TimePickerInputProps> = React.memo(({
                           : 'bg-slate-800/90 text-gray-300 border border-slate-700/80'
                       }`}
                     />
-                    <span className="text-[10px] sm:text-[11px] font-bold text-gray-400 mt-0.5">Minutes</span>
+                    <span className="text-[10px] sm:text-[11px] font-bold text-gray-400 mt-0.5">{pick('Minutes', 'นาที')}</span>
                   </div>
                 </div>
               </div>
@@ -525,7 +527,7 @@ export const TimePickerInput: React.FC<TimePickerInputProps> = React.memo(({
             ) : (
               /* Keyboard Mode Extra Options (Quick Presets) */
               <div className="py-1 px-1 my-1">
-                <label className="block text-[10px] font-bold text-purple-300/80 mb-1.5 uppercase tracking-wider text-center">Quick Select</label>
+                <label className="block text-[10px] font-bold text-purple-300/80 mb-1.5 uppercase tracking-wider text-center">{pick('Quick Select', 'เลือกเวลาด่วน')}</label>
                 <div className="grid grid-cols-4 gap-1.5">
                   {['06:00', '09:00', '12:00', '13:00', '17:00', '18:00', '20:00', '21:00'].map((timeStr) => (
                     <button
@@ -563,14 +565,14 @@ export const TimePickerInput: React.FC<TimePickerInputProps> = React.memo(({
                   onClick={handleCancel}
                   className="px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-xl text-xs font-bold text-gray-300 hover:text-white hover:bg-slate-800 transition"
                 >
-                  Cancel
+                  {t.common.cancel}
                 </button>
                 <button
                   type="button"
                   onClick={handleConfirm}
                   className="px-5 sm:px-6 py-1.5 sm:py-2 rounded-xl text-xs font-extrabold bg-gradient-to-r from-purple-600 to-pink-500 text-white shadow-lg shadow-purple-600/40 hover:opacity-95 active:scale-95 transition"
                 >
-                  OK
+                  {pick('OK', 'ตกลง')}
                 </button>
               </div>
             </div>

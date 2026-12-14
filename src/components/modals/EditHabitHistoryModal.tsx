@@ -5,6 +5,8 @@ import { DailyHabit } from '@/types';
 import { HabitDateStatus } from '@/services/habitService';
 import { ALL_WEEKDAYS } from '@/constants/defaults';
 import { getEffectiveHabitStartDate } from '@/utils/habitStats';
+import { useLanguage } from '@/context/LanguageContext';
+import { formatFullWeekdayDate } from '@/i18n';
 
 interface EditHabitHistoryModalProps {
   isOpen: boolean;
@@ -56,6 +58,7 @@ export const EditHabitHistoryModal: React.FC<EditHabitHistoryModalProps> = ({
   dateString,
   onSave,
 }) => {
+  const { lang, t, pick } = useLanguage();
   const [selectedStatus, setSelectedStatus] = useState<HabitDateStatus>('completed');
   const [progressVal, setProgressVal] = useState<number>(1);
   const [isSaving, setIsSaving] = useState(false);
@@ -85,12 +88,7 @@ export const EditHabitHistoryModal: React.FC<EditHabitHistoryModalProps> = ({
 
   const [yearStr, monthStr, dayStr] = dateString.split('-');
   const dateObj = new Date(parseInt(yearStr, 10), parseInt(monthStr, 10) - 1, parseInt(dayStr, 10));
-  const formattedDateTitle = dateObj.toLocaleDateString('en-US', {
-    weekday: 'long',
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
+  const formattedDateTitle = formatFullWeekdayDate(dateObj, lang);
 
   const handleSave = async () => {
     try {
@@ -149,7 +147,7 @@ export const EditHabitHistoryModal: React.FC<EditHabitHistoryModalProps> = ({
         {/* Body Options */}
         <div className="p-3.5 sm:p-5 space-y-2.5 sm:space-y-3 flex-1 overflow-y-auto min-h-0 scrollbar-thin scrollbar-thumb-purple-200 scrollbar-track-transparent">
           <p className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">
-            Select Status for this Day
+            {t.analytics.editHistoryPrompt}
           </p>
 
           {/* Option 1: Completed */}
@@ -175,14 +173,14 @@ export const EditHabitHistoryModal: React.FC<EditHabitHistoryModalProps> = ({
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
-                  <p className="text-sm font-bold text-gray-900">Completed</p>
+                  <p className="text-sm font-bold text-gray-900">{t.analytics.statusCompleted}</p>
                   {currentSavedStatus === 'completed' && (
                     <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-purple-100 text-purple-700">
-                      Current
+                      {t.analytics.current}
                     </span>
                   )}
                 </div>
-                <p className="text-xs text-gray-500">Marked as fully completed on this date</p>
+                <p className="text-xs text-gray-500">{t.analytics.statusCompletedDesc}</p>
               </div>
             </div>
             {selectedStatus === 'completed' && (
@@ -213,14 +211,14 @@ export const EditHabitHistoryModal: React.FC<EditHabitHistoryModalProps> = ({
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
-                  <p className="text-sm font-bold text-gray-900">Not Scheduled</p>
+                  <p className="text-sm font-bold text-gray-900">{t.analytics.statusNotScheduled}</p>
                   {currentSavedStatus === 'not_scheduled' && (
                     <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-slate-200 text-slate-700">
-                      Current
+                      {t.analytics.current}
                     </span>
                   )}
                 </div>
-                <p className="text-xs text-gray-500">Day off or not scheduled</p>
+                <p className="text-xs text-gray-500">{t.analytics.statusNotScheduledDesc}</p>
               </div>
             </div>
             {selectedStatus === 'not_scheduled' && (
@@ -251,14 +249,14 @@ export const EditHabitHistoryModal: React.FC<EditHabitHistoryModalProps> = ({
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
-                  <p className="text-sm font-bold text-gray-900">Missed</p>
+                  <p className="text-sm font-bold text-gray-900">{t.analytics.statusMissed}</p>
                   {currentSavedStatus === 'missed' && (
                     <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-rose-100 text-rose-700">
-                      Current
+                      {t.analytics.current}
                     </span>
                   )}
                 </div>
-                <p className="text-xs text-gray-500">Scheduled day that was not completed</p>
+                <p className="text-xs text-gray-500">{t.analytics.statusMissedDesc}</p>
               </div>
             </div>
             {selectedStatus === 'missed' && (
@@ -287,14 +285,14 @@ export const EditHabitHistoryModal: React.FC<EditHabitHistoryModalProps> = ({
                   </div>
                   <div>
                     <div className="flex items-center gap-1.5">
-                      <p className="text-sm font-bold text-gray-900">Partial Progress</p>
+                      <p className="text-sm font-bold text-gray-900">{t.analytics.statusPartial}</p>
                       {currentSavedStatus === 'partial' && (
                         <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-800">
-                          Current
+                          {t.analytics.current}
                         </span>
                       )}
                     </div>
-                    <p className="text-xs text-gray-500">Logged partial progress for target goal</p>
+                    <p className="text-xs text-gray-500">{t.analytics.statusPartialDesc}</p>
                   </div>
                 </div>
               </button>
@@ -307,21 +305,21 @@ export const EditHabitHistoryModal: React.FC<EditHabitHistoryModalProps> = ({
                     </div>
                     <div>
                       <div className="flex items-center gap-1.5">
-                        <p className="text-sm font-bold text-gray-900">Partial Progress</p>
+                        <p className="text-sm font-bold text-gray-900">{t.analytics.statusPartial}</p>
                         {currentSavedStatus === 'partial' && (
                           <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-amber-200 text-amber-900">
-                            Current
+                            {t.analytics.current}
                           </span>
                         )}
                       </div>
-                      <p className="text-xs text-gray-500">Logged partial progress for target goal</p>
+                      <p className="text-xs text-gray-500">{t.analytics.statusPartialDesc}</p>
                     </div>
                   </div>
                   <span className="w-3 h-3 rounded-full bg-amber-500 shrink-0" />
                 </div>
 
                 <div className="mt-3 pt-3 border-t border-amber-200/80 flex items-center justify-between gap-3">
-                  <span className="text-xs font-bold text-amber-900 shrink-0">Logged Value:</span>
+                  <span className="text-xs font-bold text-amber-900 shrink-0">{pick('Logged Value:', 'จำนวนที่ทำได้:')}</span>
                   <div className="flex items-center gap-1.5 bg-amber-100/60 p-1 rounded-xl border border-amber-200/80">
                     <button
                       type="button"
@@ -387,7 +385,7 @@ export const EditHabitHistoryModal: React.FC<EditHabitHistoryModalProps> = ({
             disabled={isSaving}
             className="px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-200/60 rounded-xl transition"
           >
-            Cancel
+            {t.common.cancel}
           </button>
 
           <button
@@ -399,10 +397,10 @@ export const EditHabitHistoryModal: React.FC<EditHabitHistoryModalProps> = ({
             {isSaving ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Saving...</span>
+                <span>{t.common.saving}</span>
               </>
             ) : (
-              <span>Save Status</span>
+              <span>{pick('Save Status', 'บันทึกสถานะ')}</span>
             )}
           </button>
         </div>

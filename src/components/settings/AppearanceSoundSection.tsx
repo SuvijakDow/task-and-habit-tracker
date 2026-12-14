@@ -2,6 +2,7 @@ import React from 'react';
 import {
   CalendarDays,
   Check,
+  Globe,
   Palette,
   RotateCcw,
   SlidersHorizontal,
@@ -21,8 +22,12 @@ import {
 } from '@/utils/fontUtils';
 import { GradientMode } from '@/utils/gradientUtils';
 import { SOUND_THEMES, SoundTheme } from '@/utils/audio';
+import { AppLanguage } from '@/i18n';
+import { useLanguage } from '@/context/LanguageContext';
 
 interface AppearanceSoundSectionProps {
+  selectedLanguage: AppLanguage;
+  onSelectLanguage: (lang: AppLanguage) => void;
   selectedFont: string;
   onSelectFont: (fontId: string) => void;
   selectedFontWeight: FontWeightMode;
@@ -39,6 +44,8 @@ interface AppearanceSoundSectionProps {
 }
 
 export const AppearanceSoundSection: React.FC<AppearanceSoundSectionProps> = ({
+  selectedLanguage,
+  onSelectLanguage,
   selectedFont,
   onSelectFont,
   selectedFontWeight,
@@ -53,19 +60,92 @@ export const AppearanceSoundSection: React.FC<AppearanceSoundSectionProps> = ({
   onSelectSoundVolume,
   disabled,
 }) => {
+  const { t, isThai } = useLanguage();
   const activeFont = APP_FONTS.find((f) => f.id === selectedFont) || APP_FONTS[0];
   const isCustomTypography =
     selectedFontWeight !== DEFAULT_FONT_WEIGHT_MODE ||
     selectedLetterSpacing !== DEFAULT_LETTER_SPACING_MODE;
 
+  const weightLabels: Record<FontWeightMode, { label: string; hint: string }> = {
+    light: { label: t.settings.weightLight, hint: t.settings.weightLightHint },
+    balanced: { label: t.settings.weightBalanced, hint: t.settings.weightBalancedHint },
+    bold: { label: t.settings.weightBold, hint: t.settings.weightBoldHint },
+  };
+
+  const spacingLabels: Record<LetterSpacingMode, string> = {
+    tight: t.settings.spacingTight,
+    normal: t.settings.spacingNormal,
+    relaxed: t.settings.spacingRelaxed,
+    wide: t.settings.spacingWide,
+  };
+
+  const soundDescriptions: Record<SoundTheme, string> = {
+    bubble: t.settings.soundBubbleDesc,
+    crisp: t.settings.soundCrispDesc,
+    arcade: t.settings.soundArcadeDesc,
+    off: t.settings.soundOffDesc,
+  };
+
   return (
     <div className="space-y-4">
+      {/* Language Selector */}
+      <div className="p-4 rounded-2xl bg-white border border-purple-200/80 shadow-xs space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+            <Globe className="w-3.5 h-3.5 text-purple-600" />
+            <span>{t.settings.languageTitle}</span>
+          </span>
+          <span className="text-[11px] text-slate-400 font-medium">{t.settings.languageHint}</span>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2">
+          {(
+            [
+              { id: 'en' as AppLanguage, label: 'English', sub: 'Default · EN' },
+              { id: 'th' as AppLanguage, label: 'ภาษาไทย', sub: 'ไทยผสมคำสากล · TH' },
+            ] as const
+          ).map((item) => {
+            const isSelected = selectedLanguage === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                data-sound="switch"
+                disabled={disabled}
+                onClick={() => onSelectLanguage(item.id)}
+                className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                  isSelected
+                    ? 'bg-purple-50/90 border-purple-500 ring-2 ring-purple-500/20 shadow-2xs'
+                    : 'bg-slate-50/60 border-purple-100 hover:border-purple-300 hover:bg-white'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="text-xs sm:text-sm font-bold text-slate-900 truncate">
+                    {item.label}
+                  </span>
+                  {isSelected && (
+                    <span className="h-4 w-4 bg-purple-600 rounded-full flex items-center justify-center shrink-0">
+                      <Check className="w-2.5 h-2.5 text-white" />
+                    </span>
+                  )}
+                </div>
+                <p className="text-[10.5px] text-slate-500 mt-0.5 leading-tight truncate">
+                  {item.sub}
+                </p>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       {/* Live Typography Preview Card */}
       <div className="p-3.5 sm:p-4 rounded-2xl bg-white border border-purple-200/85 shadow-xs space-y-2.5">
         <div className="flex items-center justify-between gap-2 min-w-0">
           <div className="text-[11px] font-bold text-purple-800 uppercase tracking-wider flex items-center gap-1.5 min-w-0">
             <Sparkles className="w-3.5 h-3.5 text-pink-500 shrink-0" />
-            <span className="truncate">Preview · {activeFont.name}</span>
+            <span className="truncate">
+              {t.settings.livePreview} · {activeFont.name}
+            </span>
           </div>
           {isCustomTypography && (
             <button
@@ -79,7 +159,7 @@ export const AppearanceSoundSection: React.FC<AppearanceSoundSectionProps> = ({
               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200/90 text-[10.5px] font-bold transition whitespace-nowrap shrink-0"
             >
               <RotateCcw className="w-3 h-3 shrink-0" />
-              <span>Reset</span>
+              <span>{t.settings.resetTuning}</span>
             </button>
           )}
         </div>
@@ -100,7 +180,7 @@ export const AppearanceSoundSection: React.FC<AppearanceSoundSectionProps> = ({
               </span>
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                 <CalendarDays className="w-3 h-3" />
-                <span>31 Dec · 17d left</span>
+                <span>{isThai ? '31 ธ.ค. · อีก 17 วัน' : '31 Dec · 17d left'}</span>
               </span>
             </div>
           </div>
@@ -112,17 +192,18 @@ export const AppearanceSoundSection: React.FC<AppearanceSoundSectionProps> = ({
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
             <SlidersHorizontal className="w-3.5 h-3.5 text-purple-600" />
-            <span>Typography Tuning</span>
+            <span>{t.settings.typographyTuning}</span>
           </span>
-          <span className="text-[11px] text-slate-400 font-medium">Thai-optimized</span>
+          <span className="text-[11px] text-slate-400 font-medium">{t.settings.thaiOptimized}</span>
         </div>
 
         {/* Weight Selector */}
         <div className="space-y-1.5">
-          <span className="text-xs font-semibold text-slate-600 block">Font Weight (ความหนา)</span>
+          <span className="text-xs font-semibold text-slate-600 block">{t.settings.fontWeight}</span>
           <div className="grid grid-cols-3 gap-2">
             {FONT_WEIGHT_OPTIONS.map((opt) => {
               const isSelected = selectedFontWeight === opt.id;
+              const localized = weightLabels[opt.id];
               return (
                 <button
                   key={opt.id}
@@ -137,7 +218,9 @@ export const AppearanceSoundSection: React.FC<AppearanceSoundSectionProps> = ({
                   }`}
                 >
                   <div className="flex items-center justify-between gap-1">
-                    <span className="text-xs font-bold text-slate-900 truncate">{opt.label}</span>
+                    <span className="text-xs font-bold text-slate-900 truncate">
+                      {localized.label}
+                    </span>
                     {isSelected && (
                       <span className="w-3.5 h-3.5 rounded-full bg-purple-600 text-white flex items-center justify-center shrink-0">
                         <Check className="w-2.5 h-2.5" />
@@ -145,7 +228,7 @@ export const AppearanceSoundSection: React.FC<AppearanceSoundSectionProps> = ({
                     )}
                   </div>
                   <p className="text-[10px] sm:text-[10.5px] text-slate-500 mt-0.5 leading-tight truncate">
-                    {opt.hint}
+                    {localized.hint}
                   </p>
                 </button>
               );
@@ -156,7 +239,7 @@ export const AppearanceSoundSection: React.FC<AppearanceSoundSectionProps> = ({
         {/* Letter Spacing Selector */}
         <div className="space-y-1.5">
           <span className="text-xs font-semibold text-slate-600 block">
-            Letter Spacing (ระยะห่างตัวอักษร)
+            {t.settings.letterSpacing}
           </span>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             {LETTER_SPACING_OPTIONS.map((opt) => {
@@ -175,7 +258,9 @@ export const AppearanceSoundSection: React.FC<AppearanceSoundSectionProps> = ({
                   }`}
                 >
                   <div className="flex items-center justify-between gap-1">
-                    <span className="text-xs font-bold text-slate-900 truncate">{opt.label}</span>
+                    <span className="text-xs font-bold text-slate-900 truncate">
+                      {spacingLabels[opt.id]}
+                    </span>
                     {isSelected && (
                       <span className="w-3.5 h-3.5 rounded-full bg-purple-600 text-white flex items-center justify-center shrink-0">
                         <Check className="w-2.5 h-2.5" />
@@ -197,10 +282,10 @@ export const AppearanceSoundSection: React.FC<AppearanceSoundSectionProps> = ({
         <div className="flex items-center justify-between gap-2">
           <label className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
             <Type className="w-3.5 h-3.5 text-purple-600" />
-            <span>Website Font</span>
+            <span>{t.settings.websiteFont}</span>
           </label>
           <span className="text-[11px] font-semibold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-md border border-purple-100">
-            Thai &amp; English
+            {t.settings.thaiEnglish}
           </span>
         </div>
 
@@ -253,9 +338,9 @@ export const AppearanceSoundSection: React.FC<AppearanceSoundSectionProps> = ({
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
             <Palette className="w-3.5 h-3.5 text-purple-600" />
-            <span>Color Style</span>
+            <span>{t.settings.colorStyle}</span>
           </span>
-          <span className="text-[11px] text-slate-400 font-medium">Theme Mode</span>
+          <span className="text-[11px] text-slate-400 font-medium">{t.settings.themeMode}</span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -273,7 +358,9 @@ export const AppearanceSoundSection: React.FC<AppearanceSoundSectionProps> = ({
             <div className="flex items-center justify-between gap-1.5 w-full mb-0.5">
               <div className="flex items-center gap-2">
                 <div className="w-4 h-4 rounded-full bg-purple-600 border border-purple-400 shrink-0" />
-                <span className="text-xs sm:text-sm font-bold text-slate-900">Solid Color</span>
+                <span className="text-xs sm:text-sm font-bold text-slate-900">
+                  {t.settings.solidColor}
+                </span>
               </div>
               {selectedGradientMode === 'solid' && (
                 <span className="h-4 w-4 bg-purple-600 rounded-full flex items-center justify-center shrink-0">
@@ -281,8 +368,8 @@ export const AppearanceSoundSection: React.FC<AppearanceSoundSectionProps> = ({
                 </span>
               )}
             </div>
-            <p className="text-[11px] text-slate-500 leading-tight">
-              Flat &amp; high-contrast without gradients
+            <p className="text-[11px] text-slate-500 leading-tight truncate w-full">
+              {t.settings.solidColorDesc}
             </p>
           </button>
 
@@ -307,7 +394,7 @@ export const AppearanceSoundSection: React.FC<AppearanceSoundSectionProps> = ({
                 />
                 <span className="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-1">
                   <Sparkles className="w-3.5 h-3.5 text-pink-500" />
-                  Gradient Theme
+                  {t.settings.gradientTheme}
                 </span>
               </div>
               {selectedGradientMode === 'gradient' && (
@@ -316,8 +403,8 @@ export const AppearanceSoundSection: React.FC<AppearanceSoundSectionProps> = ({
                 </span>
               )}
             </div>
-            <p className="text-[11px] text-slate-500 leading-tight">
-              Vibrant glass gradients (Default)
+            <p className="text-[11px] text-slate-500 leading-tight truncate w-full">
+              {t.settings.gradientThemeDesc}
             </p>
           </button>
         </div>
@@ -332,9 +419,9 @@ export const AppearanceSoundSection: React.FC<AppearanceSoundSectionProps> = ({
             ) : (
               <Volume2 className="w-3.5 h-3.5 text-purple-600" />
             )}
-            <span>Sound Effects</span>
+            <span>{t.settings.soundEffects}</span>
           </span>
-          <span className="text-[11px] text-slate-400 font-medium">Tap to preview</span>
+          <span className="text-[11px] text-slate-400 font-medium">{t.settings.tapToPreview}</span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -375,7 +462,7 @@ export const AppearanceSoundSection: React.FC<AppearanceSoundSectionProps> = ({
                   )}
                 </div>
                 <p className="text-[11px] text-slate-500 leading-tight truncate w-full">
-                  {sound.description}
+                  {soundDescriptions[sound.id]}
                 </p>
               </button>
             );
@@ -389,7 +476,7 @@ export const AppearanceSoundSection: React.FC<AppearanceSoundSectionProps> = ({
                 htmlFor="settings-sound-volume"
                 className="text-xs font-bold text-slate-700 flex items-center gap-1.5"
               >
-                <span>Volume</span>
+                <span>{t.settings.volume}</span>
                 <span className="px-1.5 py-0.5 rounded-md bg-purple-50 border border-purple-200/80 text-[11px] font-bold text-purple-700 tabular-nums">
                   {selectedSoundVolume}%
                 </span>
@@ -397,9 +484,9 @@ export const AppearanceSoundSection: React.FC<AppearanceSoundSectionProps> = ({
 
               <div className="flex items-center gap-1">
                 {[
-                  { label: 'Soft', value: 40 },
-                  { label: 'Medium', value: 75 },
-                  { label: 'Loud', value: 100 },
+                  { label: t.settings.volSoft, value: 40 },
+                  { label: t.settings.volMedium, value: 75 },
+                  { label: t.settings.volLoud, value: 100 },
                 ].map((preset) => {
                   const isActive = Math.abs(selectedSoundVolume - preset.value) <= 5;
                   return (
