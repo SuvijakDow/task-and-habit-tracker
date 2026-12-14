@@ -28,6 +28,7 @@ export {
 export {
   calculateTotalCompletions,
   calculateStreak,
+  calculateBestStreak,
   calculateConsistency,
   getPast7DaysStatus,
   getDayAbbreviation,

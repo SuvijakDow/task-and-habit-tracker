@@ -1,6 +1,67 @@
+import { DailyHabit } from '@/types';
 import { ALL_WEEKDAYS } from '@/constants/defaults';
 import { WEEKDAY_SHORT_LABELS } from '@/constants/calendar';
-import { formatToDateString } from '@/utils/dateUtils';
+import { formatToDateString, toLocalDate } from '@/utils/dateUtils';
+
+export interface HabitComputedMetrics {
+  streak: number;
+  bestStreak: number;
+  totalCompletions: number;
+  consistency: number;
+  isDueToday: boolean;
+  isCompletedToday: boolean;
+  todayRatio: number;
+  totalDaysTracked: number;
+  startDateObj: Date;
+}
+
+export interface DailyTrendPoint {
+  dateStr: string;
+  dayLabel: string;
+  shortDate: string;
+  dayNumber: number;
+  dayOfWeek: number;
+  isToday: boolean;
+  completedScore: number;
+  scheduledCount: number;
+  rate: number; // 0-100, or -1 if no habits were scheduled
+}
+
+export interface WeekdayPerformancePoint {
+  dayIndex: number;
+  label: string;
+  completedScore: number;
+  scheduledCount: number;
+  rate: number; // 0-100, or -1 if never scheduled
+}
+
+const getProgressRatioForDate = (
+  dateStr: string,
+  completedSet: Set<string>,
+  targetValue?: number,
+  dailyProgress?: Record<string, number>
+): number => {
+  const isCompleted = completedSet.has(dateStr);
+  if (targetValue && targetValue > 0) {
+    const logged = dailyProgress?.[dateStr] ?? (isCompleted ? targetValue : 0);
+    return Math.min(1.0, Math.max(0, logged / targetValue));
+  }
+  return isCompleted ? 1.0 : 0;
+};
+
+const isDateValidForStreak = (
+  dateStr: string,
+  completedSet: Set<string>,
+  targetValue?: number,
+  dailyProgress?: Record<string, number>
+): boolean => {
+  if (completedSet.has(dateStr)) return true;
+  if (targetValue && targetValue > 0) {
+    const logged = dailyProgress?.[dateStr] ?? 0;
+    return logged / targetValue >= 0.5;
+  }
+  return false;
+};
 
 /**
  * Calculate total completion score incorporating partial progress ratios
@@ -35,7 +96,9 @@ export const calculateTotalCompletions = (
 };
 
 /**
- * Calculate current streak for a habit (consecutive completed scheduled days or >= 50% progress)
+ * Calculate current streak for a habit (consecutive completed scheduled days or >= 50% progress).
+ * If today is scheduled and not completed yet, today is skipped so an active streak from yesterday
+ * is preserved until the day ends.
  */
 export const calculateStreak = (
   completedDates: string[],
@@ -50,6 +113,7 @@ export const calculateStreak = (
 
   let streak = 0;
   const currentDate = new Date();
+  currentDate.setHours(0, 0, 0, 0);
 
   for (let i = 0; i < 365; i++) {
     const dayOfWeek = currentDate.getDay();
@@ -57,17 +121,12 @@ export const calculateStreak = (
     const isNotScheduled = notScheduledSet.has(dateStr) || !schedule.includes(dayOfWeek);
 
     if (!isNotScheduled) {
-      let isStreakValid = completedSet.has(dateStr);
-
-      if (!isStreakValid && targetValue && targetValue > 0) {
-        const logged = dailyProgress?.[dateStr] ?? 0;
-        if (logged / targetValue >= 0.5) {
-          isStreakValid = true;
-        }
-      }
+      const isStreakValid = isDateValidForStreak(dateStr, completedSet, targetValue, dailyProgress);
 
       if (isStreakValid) {
         streak++;
+      } else if (i === 0) {
+        // Today is still in progress — keep counting backwards from yesterday
       } else {
         break;
       }
@@ -77,6 +136,54 @@ export const calculateStreak = (
   }
 
   return streak;
+};
+
+/**
+ * Calculate the longest (best) streak across the habit's tracked history up to today.
+ */
+export const calculateBestStreak = (
+  completedDates: string[],
+  scheduledDays?: number[],
+  startDateInput?: Date,
+  targetValue?: number,
+  dailyProgress?: Record<string, number>,
+  notScheduledDates?: string[]
+): number => {
+  const schedule = scheduledDays || [...ALL_WEEKDAYS];
+  const notScheduledSet = new Set(notScheduledDates || []);
+  const completedSet = new Set(completedDates);
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const startDate = startDateInput ? new Date(startDateInput) : new Date(today);
+  startDate.setHours(0, 0, 0, 0);
+
+  if (startDate > today) return 0;
+
+  let best = 0;
+  let running = 0;
+
+  const currentDate = new Date(startDate);
+  while (currentDate <= today) {
+    const dayOfWeek = currentDate.getDay();
+    const dateStr = formatToDateString(currentDate);
+    const isNotScheduled = notScheduledSet.has(dateStr) || !schedule.includes(dayOfWeek);
+
+    if (!isNotScheduled) {
+      const isValid = isDateValidForStreak(dateStr, completedSet, targetValue, dailyProgress);
+      if (isValid) {
+        running++;
+        if (running > best) best = running;
+      } else if (currentDate.getTime() < today.getTime()) {
+        running = 0;
+      }
+    }
+
+    currentDate.setDate(currentDate.getDate() + 1);
+  }
+
+  return best;
 };
 
 /**
@@ -112,20 +219,216 @@ export const calculateConsistency = (
 
     if (!isNotScheduled) {
       scheduledDayCount++;
-      const isCompleted = completedSet.has(dateStr);
-
-      if (targetValue && targetValue > 0) {
-        const logged = dailyProgress?.[dateStr] ?? (isCompleted ? targetValue : 0);
-        totalProgressScore += Math.min(1.0, Math.max(0, logged / targetValue));
-      } else if (isCompleted) {
-        totalProgressScore += 1.0;
-      }
+      totalProgressScore += getProgressRatioForDate(dateStr, completedSet, targetValue, dailyProgress);
     }
     currentDate.setDate(currentDate.getDate() + 1);
   }
 
   if (scheduledDayCount === 0) return 0;
   return Math.min(100, Math.round((totalProgressScore / scheduledDayCount) * 100));
+};
+
+/**
+ * Compute all core analytics metrics for a single habit in one reusable call.
+ */
+export const computeHabitMetrics = (habit: DailyHabit): HabitComputedMetrics => {
+  const scheduledDays = habit.scheduledDays || [...ALL_WEEKDAYS];
+  const completedDates = habit.completedDates || [];
+  const notScheduledDates = habit.notScheduledDates || [];
+  const startDateObj = toLocalDate(habit.trackingStartDate || habit.createdAt) || new Date();
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const todayStr = formatToDateString(today);
+  const startMidnight = new Date(startDateObj);
+  startMidnight.setHours(0, 0, 0, 0);
+
+  const totalDaysTracked = Math.max(
+    1,
+    Math.floor((today.getTime() - startMidnight.getTime()) / (1000 * 60 * 60 * 24)) + 1
+  );
+
+  const completedSet = new Set(completedDates);
+  const isDueToday =
+    startMidnight <= today &&
+    !notScheduledDates.includes(todayStr) &&
+    scheduledDays.includes(today.getDay());
+  const todayRatio = getProgressRatioForDate(
+    todayStr,
+    completedSet,
+    habit.targetValue,
+    habit.dailyProgress
+  );
+  const isCompletedToday = completedSet.has(todayStr) || todayRatio >= 1;
+
+  const streak = calculateStreak(
+    completedDates,
+    scheduledDays,
+    habit.targetValue,
+    habit.dailyProgress,
+    notScheduledDates
+  );
+  const bestStreak = Math.max(
+    streak,
+    calculateBestStreak(
+      completedDates,
+      scheduledDays,
+      startDateObj,
+      habit.targetValue,
+      habit.dailyProgress,
+      notScheduledDates
+    )
+  );
+  const totalCompletions = calculateTotalCompletions(
+    completedDates,
+    habit.targetValue,
+    habit.dailyProgress,
+    notScheduledDates
+  );
+  const consistency = calculateConsistency(
+    completedDates,
+    scheduledDays,
+    startDateObj,
+    habit.targetValue,
+    habit.dailyProgress,
+    notScheduledDates
+  );
+
+  return {
+    streak,
+    bestStreak,
+    totalCompletions,
+    consistency,
+    isDueToday,
+    isCompletedToday,
+    todayRatio,
+    totalDaysTracked,
+    startDateObj,
+  };
+};
+
+/**
+ * Aggregate daily completion momentum across a list of habits for the last N days (default 14).
+ */
+export const calculateDailyHabitTrend = (
+  habits: DailyHabit[],
+  daysCount = 14
+): DailyTrendPoint[] => {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const prepared = habits.map((habit) => {
+    const startDate = toLocalDate(habit.trackingStartDate || habit.createdAt) || new Date(today);
+    startDate.setHours(0, 0, 0, 0);
+    return {
+      startTime: startDate.getTime(),
+      scheduledSet: new Set(habit.scheduledDays || [...ALL_WEEKDAYS]),
+      completedSet: new Set(habit.completedDates || []),
+      notScheduledSet: new Set(habit.notScheduledDates || []),
+      targetValue: habit.targetValue,
+      dailyProgress: habit.dailyProgress,
+    };
+  });
+
+  const points: DailyTrendPoint[] = [];
+
+  for (let offset = daysCount - 1; offset >= 0; offset--) {
+    const date = new Date(today);
+    date.setDate(today.getDate() - offset);
+    const dateTime = date.getTime();
+    const dateStr = formatToDateString(date);
+    const dayOfWeek = date.getDay();
+
+    let scheduledCount = 0;
+    let completedScore = 0;
+
+    for (const h of prepared) {
+      if (dateTime < h.startTime) continue;
+      if (h.notScheduledSet.has(dateStr) || !h.scheduledSet.has(dayOfWeek)) continue;
+
+      scheduledCount++;
+      completedScore += getProgressRatioForDate(
+        dateStr,
+        h.completedSet,
+        h.targetValue,
+        h.dailyProgress
+      );
+    }
+
+    const rate = scheduledCount > 0 ? Math.min(100, Math.round((completedScore / scheduledCount) * 100)) : -1;
+
+    points.push({
+      dateStr,
+      dayLabel: WEEKDAY_SHORT_LABELS[dayOfWeek],
+      shortDate: date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }),
+      dayNumber: date.getDate(),
+      dayOfWeek,
+      isToday: offset === 0,
+      completedScore: Number(completedScore.toFixed(1)),
+      scheduledCount,
+      rate,
+    });
+  }
+
+  return points;
+};
+
+/**
+ * Aggregate habit completion rate by day of week (Sun..Sat) over the recent tracking window.
+ */
+export const calculateWeekdayPerformance = (
+  habits: DailyHabit[],
+  lookbackDays = 90
+): WeekdayPerformancePoint[] => {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const buckets = WEEKDAY_SHORT_LABELS.map((label, dayIndex) => ({
+    dayIndex,
+    label,
+    completedScore: 0,
+    scheduledCount: 0,
+  }));
+
+  const earliestAllowed = new Date(today);
+  earliestAllowed.setDate(today.getDate() - (lookbackDays - 1));
+
+  for (const habit of habits) {
+    const startRaw = toLocalDate(habit.trackingStartDate || habit.createdAt) || new Date(today);
+    startRaw.setHours(0, 0, 0, 0);
+    const iterStart = startRaw > earliestAllowed ? startRaw : earliestAllowed;
+    if (iterStart > today) continue;
+
+    const scheduledSet = new Set(habit.scheduledDays || [...ALL_WEEKDAYS]);
+    const completedSet = new Set(habit.completedDates || []);
+    const notScheduledSet = new Set(habit.notScheduledDates || []);
+
+    const cursor = new Date(iterStart);
+    while (cursor <= today) {
+      const dayOfWeek = cursor.getDay();
+      const dateStr = formatToDateString(cursor);
+
+      if (!notScheduledSet.has(dateStr) && scheduledSet.has(dayOfWeek)) {
+        buckets[dayOfWeek].scheduledCount++;
+        buckets[dayOfWeek].completedScore += getProgressRatioForDate(
+          dateStr,
+          completedSet,
+          habit.targetValue,
+          habit.dailyProgress
+        );
+      }
+
+      cursor.setDate(cursor.getDate() + 1);
+    }
+  }
+
+  return buckets.map((b) => ({
+    dayIndex: b.dayIndex,
+    label: b.label,
+    completedScore: Number(b.completedScore.toFixed(1)),
+    scheduledCount: b.scheduledCount,
+    rate: b.scheduledCount > 0 ? Math.min(100, Math.round((b.completedScore / b.scheduledCount) * 100)) : -1,
+  }));
 };
 
 /**

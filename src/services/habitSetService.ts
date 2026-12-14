@@ -11,7 +11,7 @@ import {
   where,
 } from 'firebase/firestore';
 import { db } from '@/config/firebase';
-import { HabitSet } from '@/types';
+import { HabitSet, getHabitSetIds } from '@/types';
 import { DEFAULT_PRESET_COLOR, DEFAULT_PRESET_NAME } from '@/constants/defaults';
 
 const DAILY_HABITS_COLLECTION = 'dailyHabits';
@@ -203,13 +203,24 @@ export const deleteHabitSet = async (setId: string, userId?: string): Promise<vo
     await deleteDoc(doc(db, HABIT_SETS_COLLECTION, setId));
 
     if (userId) {
-      const q = query(
-        collection(db, DAILY_HABITS_COLLECTION),
-        where('userId', '==', userId),
-        where('setId', '==', setId)
-      );
+      const q = query(collection(db, DAILY_HABITS_COLLECTION), where('userId', '==', userId));
       const snapshot = await getDocs(q);
-      await Promise.all(snapshot.docs.map((d) => deleteDoc(d.ref)));
+      await Promise.all(
+        snapshot.docs.map(async (d) => {
+          const ids = getHabitSetIds(d.data());
+          if (!ids.includes(setId)) return;
+          const remaining = ids.filter((id) => id !== setId);
+          if (remaining.length === 0) {
+            await deleteDoc(d.ref);
+          } else {
+            await updateDoc(d.ref, {
+              setIds: remaining,
+              setId: remaining[0],
+              updatedAt: Timestamp.now(),
+            });
+          }
+        })
+      );
     }
   } catch (error) {
     console.error('Error deleting habit set:', error);

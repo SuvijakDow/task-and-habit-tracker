@@ -1,23 +1,37 @@
-import React, { useState } from 'react';
-import { Award, Calendar, CheckCircle2, Clock, Flame, Minus, RefreshCw, Sparkles, TrendingUp, X } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import {
+  Award,
+  Calendar,
+  CheckCircle2,
+  Clock,
+  Flame,
+  History,
+  Minus,
+  RefreshCw,
+  Sparkles,
+  Trophy,
+  X,
+} from 'lucide-react';
 import { DailyHabit, HabitSet, getHabitSetIds } from '@/types';
-import { ALL_WEEKDAYS } from '@/constants/defaults';
-import { toLocalDate } from '@/utils/dateUtils';
-import { getHabitColorHex } from '@/utils/colorUtils';
+import { ALL_WEEKDAYS, DEFAULT_PRESET_COLOR } from '@/constants/defaults';
+import { getHabitColorHex, hexToRgba } from '@/utils/colorUtils';
 import { formatScheduledDays } from '@/utils/habitSchedule';
 import {
-  calculateConsistency,
-  calculateStreak,
-  calculateTotalCompletions,
+  computeHabitMetrics,
   getDayAbbreviation,
   getPast7DaysStatus,
+  HabitComputedMetrics,
 } from '@/utils/habitStats';
 import { ContributionHeatmap } from '@/components/habits/ContributionHeatmap';
+import { TaskSmartChip } from '@/components/tasks/TaskSmartChip';
 
 interface HabitAnalyticsCardProps {
   habit: DailyHabit;
   habits: DailyHabit[];
   habitSets: HabitSet[];
+  metrics?: HabitComputedMetrics;
+  showRoutineBadge?: boolean;
+  forceFullSpan?: boolean;
   onRequestReset: (habit: DailyHabit) => void;
   isResetting: boolean;
   onEditHistoryDate: (habit: DailyHabit, dateString: string) => void;
@@ -26,22 +40,26 @@ interface HabitAnalyticsCardProps {
 const getConsistencyTier = (pct: number) => {
   if (pct >= 80) {
     return {
-      label: `Master (${pct}%)`,
-      badgeClass: 'bg-gradient-to-r from-amber-500 via-orange-500 to-pink-500 text-white shadow-2xs',
-      icon: <Award className="w-3.5 h-3.5 text-white" />,
+      label: 'Master',
+      badgeClass:
+        'bg-gradient-to-r from-amber-500 via-orange-500 to-pink-500 text-white shadow-2xs',
+      ringStroke: '#ec4899',
+      icon: <Award className="w-3 h-3 text-white" />,
     };
   }
   if (pct >= 50) {
     return {
-      label: `High Momentum (${pct}%)`,
+      label: 'Momentum',
       badgeClass: 'bg-gradient-to-r from-purple-600 to-pink-500 text-white shadow-2xs',
-      icon: <Flame className="w-3.5 h-3.5 text-white" />,
+      ringStroke: '#9333ea',
+      icon: <Flame className="w-3 h-3 text-white" />,
     };
   }
   return {
-    label: `Building Habit (${pct}%)`,
+    label: 'Building',
     badgeClass: 'bg-purple-100 text-purple-800 border border-purple-200/90',
-    icon: <Sparkles className="w-3.5 h-3.5 text-purple-600" />,
+    ringStroke: '#a855f7',
+    icon: <Sparkles className="w-3 h-3 text-purple-600" />,
   };
 };
 
@@ -50,50 +68,44 @@ export const HabitAnalyticsCard: React.FC<HabitAnalyticsCardProps> = React.memo(
     habit,
     habits,
     habitSets,
+    metrics: precomputedMetrics,
+    showRoutineBadge = false,
+    forceFullSpan = false,
     onRequestReset,
     isResetting,
     onEditHistoryDate,
   }) {
     const [showFullHistory, setShowFullHistory] = useState(false);
 
+    const metrics = useMemo(
+      () => precomputedMetrics ?? computeHabitMetrics(habit),
+      [precomputedMetrics, habit]
+    );
+
     const setIds = getHabitSetIds(habit);
+    const matchedHabitSets = useMemo(() => {
+      if (setIds.length === 0) {
+        return habitSets[0] ? [habitSets[0]] : [];
+      }
+      return setIds
+        .map((id) => habitSets.find((s) => s.id === id))
+        .filter((s): s is HabitSet => Boolean(s));
+    }, [setIds, habitSets]);
+
     const isPresetActive =
       setIds.length === 0
         ? habitSets[0]
           ? habitSets[0].isActive
           : true
-        : setIds.some((id) => {
-            const s = habitSets.find((set) => set.id === id);
-            return s ? s.isActive : false;
-          });
+        : matchedHabitSets.some((s) => s.isActive);
 
     const rawScheduledDays = habit.scheduledDays || [...ALL_WEEKDAYS];
     const completedDatesList = habit.completedDates || [];
-    const streak = calculateStreak(
-      completedDatesList,
-      rawScheduledDays,
-      habit.targetValue,
-      habit.dailyProgress,
-      habit.notScheduledDates
-    );
-    const totalCompletions = calculateTotalCompletions(
-      completedDatesList,
-      habit.targetValue,
-      habit.dailyProgress,
-      habit.notScheduledDates
-    );
-    const startDateObj = toLocalDate(habit.trackingStartDate || habit.createdAt) || new Date();
-    const consistency = calculateConsistency(
-      completedDatesList,
-      rawScheduledDays,
-      startDateObj,
-      habit.targetValue,
-      habit.dailyProgress,
-      habit.notScheduledDates
-    );
-
     const displayScheduledDays = isPresetActive ? rawScheduledDays : [];
-    const past7Days = getPast7DaysStatus(completedDatesList);
+    const past7Days = useMemo(() => getPast7DaysStatus(completedDatesList), [completedDatesList]);
+
+    const { streak, bestStreak, totalCompletions, consistency, totalDaysTracked, startDateObj } =
+      metrics;
 
     const sinceDateLabel = startDateObj.toLocaleDateString('en-GB', {
       day: 'numeric',
@@ -105,114 +117,227 @@ export const HabitAnalyticsCard: React.FC<HabitAnalyticsCardProps> = React.memo(
     todayMidnight.setHours(0, 0, 0, 0);
     const startMidnight = new Date(startDateObj);
     startMidnight.setHours(0, 0, 0, 0);
-    const totalDaysTracked = Math.max(
-      1,
-      Math.floor((todayMidnight.getTime() - startMidnight.getTime()) / (1000 * 60 * 60 * 24)) + 1
-    );
-    const daysAgoLabel = totalDaysTracked === 1 ? '1 day' : `${totalDaysTracked} days`;
+    const daysAgoLabel = totalDaysTracked === 1 ? '1d' : `${totalDaysTracked}d`;
 
     const tier = getConsistencyTier(consistency);
+    const habitColor = getHabitColorHex(habit, habits);
+
+    // SVG circular ring calculations (radius = 23)
+    const radius = 23;
+    const circumference = 2 * Math.PI * radius;
+    const dashOffset = circumference - (consistency / 100) * circumference;
 
     return (
-      <div className="glass-card perf-list-item p-4 sm:p-5 lg:p-6 border border-purple-200/80 rounded-2xl lg:rounded-3xl transition-all duration-300 relative overflow-hidden bg-white/95 backdrop-blur-xl space-y-3.5 lg:space-y-5 shadow-sm hover:shadow-md">
-        {/* Top Header Row */}
-        <div className="flex items-center justify-between gap-2 border-b border-purple-100/70 pb-3 lg:pb-4">
-          <div className="flex items-center gap-2.5 lg:gap-3.5 min-w-0">
-            <span
-              className="w-2.5 h-6 sm:w-3 sm:h-7 lg:w-3.5 lg:h-8 rounded-full shrink-0 shadow-2xs"
-              style={{ backgroundColor: getHabitColorHex(habit, habits) }}
-            />
-            <h2 className="text-xl sm:text-2xl lg:text-3xl font-black text-slate-900 tracking-tight truncate">
-              {habit.title}
-            </h2>
+      <div
+        className={`glass-card perf-list-item p-4 sm:p-5 border border-purple-200/80 rounded-2xl transition-all duration-300 relative overflow-hidden bg-white/95 backdrop-blur-xl flex flex-col justify-between gap-3.5 shadow-sm hover:shadow-md ${
+          showFullHistory || forceFullSpan ? 'lg:col-span-2' : ''
+        }`}
+      >
+        {/* Top Header + Meta */}
+        <div className="space-y-2.5">
+          <div className="flex items-start justify-between gap-2.5">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span
+                className="w-2 h-6 sm:w-2.5 sm:h-7 rounded-full shrink-0 shadow-2xs"
+                style={{ backgroundColor: habitColor }}
+              />
+              <div className="min-w-0">
+                <h3 className="text-base sm:text-lg font-extrabold text-slate-900 tracking-tight truncate leading-snug">
+                  {habit.title}
+                </h3>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              <span
+                className={`px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-extrabold inline-flex items-center gap-1 ${tier.badgeClass}`}
+              >
+                {tier.icon}
+                <span>{tier.label}</span>
+              </span>
+
+              <button
+                type="button"
+                onClick={() => onRequestReset(habit)}
+                disabled={isResetting}
+                className="p-1.5 rounded-xl bg-slate-50 hover:bg-rose-50 text-slate-400 hover:text-rose-600 border border-slate-200/75 hover:border-rose-200 transition disabled:opacity-50"
+                title="Reset Habit Data"
+                aria-label={`Reset tracking for ${habit.title}`}
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+              </button>
+            </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => onRequestReset(habit)}
-            disabled={isResetting}
-            className="shrink-0 p-1.5 lg:p-2 rounded-xl bg-gray-50 hover:bg-rose-50 text-gray-400 hover:text-rose-600 border border-gray-200/70 hover:border-rose-200 transition disabled:opacity-50"
-            title="Reset Habit Data"
-            aria-label={`Reset tracking for ${habit.title}`}
-          >
-            <RefreshCw className="h-4 w-4 lg:h-5 lg:w-5" />
-          </button>
-        </div>
+          {/* Meta Pills + Smart Chip */}
+          <div className="flex items-center gap-1.5 flex-wrap text-[10.5px] sm:text-xs font-medium">
+            {showRoutineBadge &&
+              matchedHabitSets.slice(0, 2).map((routine) => {
+                const routineColor = routine.color || DEFAULT_PRESET_COLOR;
+                return (
+                  <span
+                    key={routine.id}
+                    className="px-2 py-0.5 rounded-md font-bold inline-flex items-center gap-1.5 border text-slate-800 max-w-[150px]"
+                    style={{
+                      backgroundColor: hexToRgba(routineColor, 0.14),
+                      borderColor: hexToRgba(routineColor, 0.45),
+                    }}
+                    title={`Routine: ${routine.name}`}
+                  >
+                    <span
+                      className="w-2 h-2 rounded-full shrink-0"
+                      style={{ backgroundColor: routineColor }}
+                    />
+                    <span className="truncate">{routine.name}</span>
+                  </span>
+                );
+              })}
 
-        {/* Meta Pills Bar */}
-        <div className="flex items-center gap-1.5 lg:gap-2.5 flex-wrap text-[11px] sm:text-xs lg:text-sm font-medium">
-          <span className="bg-purple-50 text-purple-700 border border-purple-200/80 px-2 py-0.5 lg:px-3 lg:py-1 rounded-md lg:rounded-lg font-semibold inline-flex items-center gap-1 lg:gap-1.5">
-            <Calendar className="w-3 h-3 lg:w-4 lg:h-4 text-purple-500" />
-            {formatScheduledDays(rawScheduledDays)}
-          </span>
+            {showRoutineBadge && matchedHabitSets.length > 2 && (
+              <span
+                className="bg-slate-100 text-slate-600 border border-slate-200 px-1.5 py-0.5 rounded-md font-bold"
+                title={matchedHabitSets.map((r) => r.name).join(', ')}
+              >
+                +{matchedHabitSets.length - 2}
+              </span>
+            )}
 
-          <span className="bg-indigo-50 text-indigo-700 border border-indigo-200/80 px-2 py-0.5 lg:px-3 lg:py-1 rounded-md lg:rounded-lg font-semibold inline-flex items-center gap-1 lg:gap-1.5">
-            <Clock className="w-3 h-3 lg:w-4 lg:h-4 text-indigo-500" />
-            {habit.customSchedule && Object.keys(habit.customSchedule).length > 0
-              ? 'Flexible Times'
-              : `${habit.startTime} - ${habit.endTime}`}
-          </span>
-
-          <span className="bg-slate-50 text-slate-700 border border-slate-200/80 px-2.5 py-0.5 lg:px-3.5 lg:py-1 rounded-md lg:rounded-lg font-semibold inline-flex items-center gap-1.5">
-            <span>🗓️</span>
-            <span>Since {sinceDateLabel}</span>
-            <span className="text-purple-600 font-bold">• {daysAgoLabel}</span>
-          </span>
-
-          {!isPresetActive && (
-            <span className="bg-amber-50 text-amber-700 border border-amber-200/80 px-2 py-0.5 lg:px-3 lg:py-1 rounded-md lg:rounded-lg font-semibold inline-flex items-center gap-1 lg:gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
-              Inactive Routine
+            <span className="bg-purple-50 text-purple-700 border border-purple-200/75 px-2 py-0.5 rounded-md font-semibold inline-flex items-center gap-1">
+              <Calendar className="w-3 h-3 text-purple-500" />
+              {formatScheduledDays(rawScheduledDays)}
             </span>
-          )}
-        </div>
 
-        {/* Stats Cards Grid */}
-        <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:gap-5">
-          <div className="bg-gradient-to-br from-amber-500/10 via-orange-500/5 to-pink-500/10 border border-orange-200/80 rounded-xl lg:rounded-2xl p-3 sm:p-4 lg:p-5 shadow-2xs">
-            <div className="flex items-center justify-between text-gray-700 text-xs lg:text-sm font-bold">
-              <span>Current Streak</span>
-              <Flame className="w-4 h-4 lg:w-5 lg:h-5 text-orange-500 animate-pulse" />
-            </div>
-            <div className="mt-1 lg:mt-2 flex items-baseline gap-1.5">
-              <span className="text-xl sm:text-2xl lg:text-4xl font-black text-orange-600">
-                {streak}
-              </span>
-              <span className="text-xs lg:text-sm font-bold text-orange-800/80">
-                {streak === 1 ? 'day' : 'days'}
-              </span>
-            </div>
-          </div>
+            <span className="bg-indigo-50 text-indigo-700 border border-indigo-200/75 px-2 py-0.5 rounded-md font-semibold inline-flex items-center gap-1">
+              <Clock className="w-3 h-3 text-indigo-500" />
+              {habit.customSchedule && Object.keys(habit.customSchedule).length > 0
+                ? 'Flexible'
+                : `${habit.startTime}–${habit.endTime}`}
+            </span>
 
-          <div className="bg-gradient-to-br from-purple-500/10 via-fuchsia-500/5 to-indigo-500/10 border border-purple-200/80 rounded-xl lg:rounded-2xl p-3 sm:p-4 lg:p-5 shadow-2xs">
-            <div className="flex items-center justify-between text-gray-700 text-xs lg:text-sm font-bold">
-              <span>Total Completions</span>
-              <CheckCircle2 className="w-4 h-4 lg:w-5 lg:h-5 text-purple-600" />
-            </div>
-            <div className="mt-1 lg:mt-2 flex items-baseline gap-1.5">
-              <span className="text-xl sm:text-2xl lg:text-4xl font-black text-purple-600">
-                {totalCompletions}
+            <span className="bg-slate-50 text-slate-600 border border-slate-200/75 px-2 py-0.5 rounded-md font-semibold inline-flex items-center gap-1">
+              <span>Since {sinceDateLabel}</span>
+              <span className="text-purple-600 font-bold">• {daysAgoLabel}</span>
+            </span>
+
+            {!isPresetActive && (
+              <span className="bg-amber-50 text-amber-700 border border-amber-200/80 px-2 py-0.5 rounded-md font-semibold inline-flex items-center gap-1">
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
+                Inactive
               </span>
-              <span className="text-xs lg:text-sm font-bold text-purple-800/80">
-                {totalCompletions === 1 ? 'time' : 'times'}
-              </span>
-            </div>
+            )}
+
+            {habit.linkChip?.url && <TaskSmartChip chip={habit.linkChip} />}
           </div>
         </div>
 
-        {/* History Toggle Container */}
-        <div className="p-3 sm:p-4 lg:p-5 border border-purple-100/90 rounded-xl lg:rounded-2xl bg-purple-50/30 space-y-3">
-          <div className="flex justify-between items-center">
-            <p className="text-gray-800 text-xs lg:text-sm font-bold flex items-center gap-1.5">
-              <Calendar className="w-3.5 h-3.5 lg:w-4.5 lg:h-4.5 text-purple-600" />
-              Habit History
+        {/* Metrics Bento Strip: 3 Stat Pills + Circular Consistency Gauge */}
+        <div className="flex items-center gap-2.5 sm:gap-3">
+          <div className="flex-1 grid grid-cols-3 gap-2">
+            {/* Current Streak */}
+            <div className="bg-gradient-to-br from-amber-500/10 via-orange-500/5 to-pink-500/10 border border-orange-200/80 rounded-xl px-2.5 py-2 sm:px-3 sm:py-2.5">
+              <div className="flex items-center justify-between text-[10px] sm:text-[11px] font-bold text-orange-800/85">
+                <span className="truncate">Streak</span>
+                <Flame
+                  className={`w-3.5 h-3.5 text-orange-500 shrink-0 ${
+                    streak >= 3 ? 'animate-pulse' : ''
+                  }`}
+                />
+              </div>
+              <div className="mt-0.5 flex items-baseline gap-1">
+                <span className="text-lg sm:text-xl font-black text-orange-600 leading-tight">
+                  {streak}
+                </span>
+                <span className="text-[10px] sm:text-xs font-bold text-orange-800/75">
+                  {streak === 1 ? 'day' : 'days'}
+                </span>
+              </div>
+            </div>
+
+            {/* Best Streak */}
+            <div className="bg-gradient-to-br from-amber-400/10 via-yellow-400/5 to-amber-500/10 border border-amber-200/80 rounded-xl px-2.5 py-2 sm:px-3 sm:py-2.5">
+              <div className="flex items-center justify-between text-[10px] sm:text-[11px] font-bold text-amber-900/80">
+                <span className="truncate">Best</span>
+                <Trophy className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+              </div>
+              <div className="mt-0.5 flex items-baseline gap-1">
+                <span className="text-lg sm:text-xl font-black text-amber-700 leading-tight">
+                  {bestStreak}
+                </span>
+                <span className="text-[10px] sm:text-xs font-bold text-amber-800/75">
+                  {bestStreak === 1 ? 'day' : 'days'}
+                </span>
+              </div>
+            </div>
+
+            {/* Total Completions */}
+            <div className="bg-gradient-to-br from-purple-500/10 via-fuchsia-500/5 to-indigo-500/10 border border-purple-200/80 rounded-xl px-2.5 py-2 sm:px-3 sm:py-2.5">
+              <div className="flex items-center justify-between text-[10px] sm:text-[11px] font-bold text-purple-900/80">
+                <span className="truncate">Total</span>
+                <CheckCircle2 className="w-3.5 h-3.5 text-purple-600 shrink-0" />
+              </div>
+              <div className="mt-0.5 flex items-baseline gap-1">
+                <span className="text-lg sm:text-xl font-black text-purple-700 leading-tight">
+                  {totalCompletions}
+                </span>
+                <span className="text-[10px] sm:text-xs font-bold text-purple-800/75">
+                  {totalCompletions === 1 ? 'done' : 'done'}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Circular Consistency Ring */}
+          <div
+            className="shrink-0 relative w-[60px] h-[60px] sm:w-[66px] sm:h-[66px] flex items-center justify-center"
+            title={`Overall Consistency: ${consistency}%`}
+          >
+            <svg className="w-full h-full -rotate-90" viewBox="0 0 56 56">
+              <circle
+                cx="28"
+                cy="28"
+                r={radius}
+                fill="none"
+                stroke="#f3e8ff"
+                strokeWidth="5.5"
+              />
+              <circle
+                cx="28"
+                cy="28"
+                r={radius}
+                fill="none"
+                stroke={tier.ringStroke}
+                strokeWidth="5.5"
+                strokeLinecap="round"
+                strokeDasharray={circumference}
+                strokeDashoffset={dashOffset}
+                className="transition-all duration-500"
+              />
+            </svg>
+            <div className="absolute inset-0 flex flex-col items-center justify-center">
+              <span className="text-xs sm:text-sm font-black text-slate-900 leading-none">
+                {consistency}%
+              </span>
+              <span className="text-[8px] font-bold uppercase tracking-wider text-slate-400 mt-0.5">
+                Rate
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* History Strip / Full Contribution Heatmap */}
+        <div className="p-3 sm:p-3.5 border border-purple-100/90 rounded-xl bg-purple-50/35 space-y-2.5">
+          <div className="flex justify-between items-center gap-2">
+            <p className="text-slate-800 text-xs font-bold flex items-center gap-1.5">
+              <History className="w-3.5 h-3.5 text-purple-600" />
+              <span>{showFullHistory ? 'Full Contribution Heatmap' : 'Last 7 Days'}</span>
             </p>
             <button
               type="button"
-              onClick={() => setShowFullHistory(!showFullHistory)}
-              className="text-[11px] lg:text-xs font-bold text-purple-700 hover:text-purple-900 bg-purple-100/80 hover:bg-purple-200 px-2.5 py-1 lg:px-3 lg:py-1.5 rounded-lg lg:rounded-xl transition"
+              data-sound="switch"
+              onClick={() => setShowFullHistory((prev) => !prev)}
+              className="text-[11px] font-bold text-purple-700 hover:text-purple-900 bg-purple-100/85 hover:bg-purple-200 px-2.5 py-1 rounded-lg transition"
             >
-              {showFullHistory ? 'Show Last 7 Days' : 'View Full History'}
+              {showFullHistory ? 'Compact 7 Days' : 'Full Heatmap'}
             </button>
           </div>
 
@@ -228,10 +353,14 @@ export const HabitAnalyticsCard: React.FC<HabitAnalyticsCardProps> = React.memo(
               onCellClick={(dateStr) => onEditHistoryDate(habit, dateStr)}
             />
           ) : (
-            <div className="flex justify-between items-center pt-1 px-1">
+            <div className="grid grid-cols-7 gap-1 pt-0.5">
               {past7Days.map((dayStatus) => {
                 const [year, month, day] = dayStatus.date.split('-');
-                const localDate = new Date(parseInt(year, 10), parseInt(month, 10) - 1, parseInt(day, 10));
+                const localDate = new Date(
+                  parseInt(year, 10),
+                  parseInt(month, 10) - 1,
+                  parseInt(day, 10)
+                );
                 const dayOfWeek = localDate.getDay();
 
                 const isBeforeTrackingStart = localDate < startMidnight;
@@ -242,6 +371,7 @@ export const HabitAnalyticsCard: React.FC<HabitAnalyticsCardProps> = React.memo(
                     : displayScheduledDays.includes(dayOfWeek);
 
                 const isPast = localDate < todayMidnight;
+                const isToday = localDate.getTime() === todayMidnight.getTime();
                 const loggedVal = habit.dailyProgress?.[dayStatus.date];
                 const target = habit.targetValue;
                 const ratio = dayStatus.completed
@@ -251,9 +381,13 @@ export const HabitAnalyticsCard: React.FC<HabitAnalyticsCardProps> = React.memo(
                   : 0;
 
                 let circleClass =
-                  'w-7 h-7 sm:w-8 sm:h-8 lg:w-11 lg:h-11 rounded-full flex items-center justify-center transition-all ';
+                  'w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center transition-all ';
                 if (isPast) {
-                  circleClass += 'cursor-pointer hover:scale-110 hover:ring-2 hover:ring-purple-300 ';
+                  circleClass +=
+                    'cursor-pointer hover:scale-110 hover:ring-2 hover:ring-purple-300 ';
+                }
+                if (isToday) {
+                  circleClass += 'ring-2 ring-amber-400 ring-offset-1 ';
                 }
 
                 let content: React.ReactNode = null;
@@ -262,31 +396,43 @@ export const HabitAnalyticsCard: React.FC<HabitAnalyticsCardProps> = React.memo(
                 if (ratio > 0) {
                   circleClass +=
                     'bg-gradient-to-tr from-purple-600 via-fuchsia-500 to-pink-400 text-white shadow-xs border border-purple-300/60';
-                  content = <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 lg:w-6 lg:h-6" />;
-                  styleObj = { opacity: Math.max(0.3, ratio) };
+                  content = <CheckCircle2 className="w-4 h-4 sm:w-4.5 sm:h-4.5" />;
+                  styleObj = { opacity: Math.max(0.35, ratio) };
                 } else if (!isScheduled) {
-                  circleClass += 'bg-transparent border border-dashed border-gray-300 text-gray-300';
-                  content = <Minus className="w-3 h-3 lg:w-4 lg:h-4" />;
+                  circleClass += 'bg-white/70 border border-dashed border-slate-300 text-slate-300';
+                  content = <Minus className="w-3.5 h-3.5" />;
                 } else if (isPast) {
                   circleClass += 'bg-rose-50 border border-rose-200 text-rose-500';
-                  content = <X className="w-3.5 h-3.5 lg:w-4.5 lg:h-4.5" />;
+                  content = <X className="w-3.5 h-3.5" />;
                 } else {
                   circleClass += 'bg-slate-100 border border-slate-200 text-slate-400';
                 }
 
                 return (
-                  <div
+                  <button
                     key={dayStatus.date}
-                    className={`flex flex-col items-center gap-1 lg:gap-1.5 group ${
-                      isPast ? 'cursor-pointer' : ''
-                    }`}
+                    type="button"
+                    disabled={!isPast}
                     onClick={() => isPast && onEditHistoryDate(habit, dayStatus.date)}
-                    title={isPast ? `Click to edit status for ${dayStatus.date}` : undefined}
+                    title={
+                      isPast
+                        ? `Click to edit status for ${dayStatus.date}`
+                        : isToday
+                        ? 'Today'
+                        : undefined
+                    }
+                    className={`flex flex-col items-center gap-1 group focus:outline-none ${
+                      isPast ? 'cursor-pointer' : 'cursor-default'
+                    }`}
                   >
                     <span
-                      className={`text-[10px] lg:text-xs text-gray-600 font-bold ${
-                        isPast ? 'group-hover:text-purple-600' : ''
-                      } transition-colors`}
+                      className={`text-[10px] font-bold transition-colors ${
+                        isToday
+                          ? 'text-amber-600 font-black'
+                          : isPast
+                          ? 'text-slate-600 group-hover:text-purple-600'
+                          : 'text-slate-500'
+                      }`}
                     >
                       {getDayAbbreviation(dayStatus.date)}
                     </span>
@@ -294,40 +440,21 @@ export const HabitAnalyticsCard: React.FC<HabitAnalyticsCardProps> = React.memo(
                       {content}
                     </div>
                     <span
-                      className={`text-[9px] lg:text-xs text-gray-400 font-bold ${
-                        isPast ? 'group-hover:text-purple-600' : ''
-                      } transition-colors`}
+                      className={`text-[10px] font-bold transition-colors ${
+                        isToday
+                          ? 'text-amber-600'
+                          : isPast
+                          ? 'text-slate-400 group-hover:text-purple-600'
+                          : 'text-slate-400'
+                      }`}
                     >
                       {parseInt(day, 10)}
                     </span>
-                  </div>
+                  </button>
                 );
               })}
             </div>
           )}
-        </div>
-
-        {/* Completion Rate & Rank Tier */}
-        <div className="p-3 sm:p-4 lg:p-5 border border-purple-100/90 rounded-xl lg:rounded-2xl bg-purple-50/30 space-y-2 lg:space-y-3">
-          <div className="flex items-center justify-between gap-2 flex-wrap mb-1">
-            <p className="text-gray-800 text-xs lg:text-sm font-bold flex items-center gap-1.5">
-              <TrendingUp className="w-3.5 h-3.5 lg:w-4.5 lg:h-4.5 text-purple-600" />
-              Overall Consistency
-            </p>
-            <div
-              className={`px-2 py-0.5 lg:px-3.5 lg:py-1 rounded-full text-[10px] sm:text-xs lg:text-sm font-extrabold flex items-center gap-1 lg:gap-1.5 ${tier.badgeClass}`}
-            >
-              {tier.icon}
-              <span>{tier.label}</span>
-            </div>
-          </div>
-
-          <div className="w-full h-3.5 sm:h-4 lg:h-5 rounded-full bg-gradient-to-r from-purple-100/90 via-pink-100/90 to-indigo-100/90 p-0.5 shadow-inner border border-purple-200/50">
-            <div
-              className="h-full bg-gradient-to-r from-purple-600 via-fuchsia-600 to-pink-500 rounded-full transition-all duration-500 shadow-xs"
-              style={{ width: `${consistency}%` }}
-            />
-          </div>
         </div>
       </div>
     );

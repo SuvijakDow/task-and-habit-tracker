@@ -1,5 +1,16 @@
 import React, { useMemo, useEffect, useRef, useState } from 'react';
-import { startOfWeek, endOfWeek, eachDayOfInterval, format, startOfDay, isBefore, isAfter, subWeeks, getYear } from 'date-fns';
+import {
+  startOfWeek,
+  endOfWeek,
+  eachDayOfInterval,
+  format,
+  startOfDay,
+  isBefore,
+  isAfter,
+  subWeeks,
+  getYear,
+} from 'date-fns';
+import { MousePointerClick } from 'lucide-react';
 
 interface ContributionHeatmapProps {
   startDate: Date;
@@ -12,89 +23,143 @@ interface ContributionHeatmapProps {
   onCellClick?: (dateStr: string) => void;
 }
 
-export const ContributionHeatmap: React.FC<ContributionHeatmapProps> = React.memo(({
-  startDate,
-  completedDates,
-  scheduledDays,
-  targetValue,
-  targetUnit,
-  dailyProgress,
-  notScheduledDates,
-  onCellClick,
-}) => {
-  const scrollRef = useRef<HTMLDivElement>(null);
+interface HoveredDayInfo {
+  dateLabel: string;
+  statusLabel: string;
+  badgeClass: string;
+  editable: boolean;
+}
 
-  const today = useMemo(() => startOfDay(new Date()), []);
-  const todayTime = today.getTime();
-  const trackingStart = useMemo(() => startOfDay(startDate), [startDate]);
-  const trackingStartTime = trackingStart.getTime();
-  const currentYear = getYear(today);
-  const startYear = getYear(trackingStart);
+export const ContributionHeatmap: React.FC<ContributionHeatmapProps> = React.memo(
+  ({
+    startDate,
+    completedDates,
+    scheduledDays,
+    targetValue,
+    targetUnit,
+    dailyProgress,
+    notScheduledDates,
+    onCellClick,
+  }) => {
+    const scrollRef = useRef<HTMLDivElement>(null);
 
-  const [selectedYear, setSelectedYear] = useState<number>(currentYear);
+    const today = useMemo(() => startOfDay(new Date()), []);
+    const todayTime = today.getTime();
+    const trackingStart = useMemo(() => startOfDay(startDate), [startDate]);
+    const trackingStartTime = trackingStart.getTime();
+    const currentYear = getYear(today);
+    const startYear = getYear(trackingStart);
 
-  const completedSet = useMemo(() => new Set(completedDates), [completedDates]);
-  const notScheduledSet = useMemo(() => new Set(notScheduledDates || []), [notScheduledDates]);
-  const scheduledSet = useMemo(() => new Set(scheduledDays), [scheduledDays]);
+    const [selectedYear, setSelectedYear] = useState<number>(currentYear);
+    const [hoveredDay, setHoveredDay] = useState<HoveredDayInfo | null>(null);
 
-  const availableYears = useMemo(() => {
-    const years = [];
-    for (let y = currentYear; y >= startYear; y--) {
-      years.push(y);
-    }
-    return years;
-  }, [currentYear, startYear]);
+    const completedSet = useMemo(() => new Set(completedDates), [completedDates]);
+    const notScheduledSet = useMemo(() => new Set(notScheduledDates || []), [notScheduledDates]);
+    const scheduledSet = useMemo(() => new Set(scheduledDays), [scheduledDays]);
 
-  const weeks = useMemo(() => {
-    let gridStart: Date;
-    let gridEnd: Date;
-
-    if (selectedYear === currentYear) {
-      const yearStart = new Date(currentYear, 0, 1);
-      const baseStart = isAfter(trackingStart, yearStart) ? trackingStart : yearStart;
-      const minStart = subWeeks(today, 16);
-      const actualStart = isBefore(baseStart, minStart) ? baseStart : minStart;
-
-      gridStart = startOfWeek(actualStart, { weekStartsOn: 0 }); // 0 = Sunday
-      gridEnd = endOfWeek(today, { weekStartsOn: 0 });
-    } else {
-      gridStart = startOfWeek(new Date(selectedYear, 0, 1), { weekStartsOn: 0 });
-      gridEnd = endOfWeek(new Date(selectedYear, 11, 31), { weekStartsOn: 0 });
-    }
-
-    const days = eachDayOfInterval({ start: gridStart, end: gridEnd });
-
-    const weeksArray: Date[][] = [];
-    let currentWeek: Date[] = [];
-
-    days.forEach((day) => {
-      currentWeek.push(day);
-      if (currentWeek.length === 7) {
-        weeksArray.push(currentWeek);
-        currentWeek = [];
+    const availableYears = useMemo(() => {
+      const years = [];
+      for (let y = currentYear; y >= startYear; y--) {
+        years.push(y);
       }
-    });
+      return years;
+    }, [currentYear, startYear]);
 
-    return weeksArray;
-  }, [selectedYear, currentYear, todayTime, trackingStartTime]);
+    const weeks = useMemo(() => {
+      let gridStart: Date;
+      let gridEnd: Date;
 
-  useEffect(() => {
-    if (scrollRef.current) {
-      scrollRef.current.scrollLeft = scrollRef.current.scrollWidth;
-    }
-  }, [weeks]);
+      if (selectedYear === currentYear) {
+        const yearStart = new Date(currentYear, 0, 1);
+        const baseStart = isAfter(trackingStart, yearStart) ? trackingStart : yearStart;
+        const minStart = subWeeks(today, 16);
+        const actualStart = isBefore(baseStart, minStart) ? baseStart : minStart;
 
-  return (
-    <div className="w-full flex flex-col-reverse md:flex-row gap-4 md:gap-6">
-      <div className="flex-1 overflow-hidden">
+        gridStart = startOfWeek(actualStart, { weekStartsOn: 0 });
+        gridEnd = endOfWeek(today, { weekStartsOn: 0 });
+      } else {
+        gridStart = startOfWeek(new Date(selectedYear, 0, 1), { weekStartsOn: 0 });
+        gridEnd = endOfWeek(new Date(selectedYear, 11, 31), { weekStartsOn: 0 });
+      }
+
+      const days = eachDayOfInterval({ start: gridStart, end: gridEnd });
+
+      const weeksArray: Date[][] = [];
+      let currentWeek: Date[] = [];
+
+      days.forEach((day) => {
+        currentWeek.push(day);
+        if (currentWeek.length === 7) {
+          weeksArray.push(currentWeek);
+          currentWeek = [];
+        }
+      });
+
+      return weeksArray;
+    }, [selectedYear, currentYear, todayTime, trackingStartTime]);
+
+    useEffect(() => {
+      if (scrollRef.current) {
+        scrollRef.current.scrollLeft = scrollRef.current.scrollWidth;
+      }
+    }, [weeks]);
+
+    return (
+      <div className="w-full space-y-2.5">
+        {/* Instant Live Readout Bar + Year Switcher */}
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white/85 border border-purple-100/90 px-3 py-1.5 min-h-[34px]">
+          {hoveredDay ? (
+            <div className="flex items-center flex-wrap gap-1.5 text-[11px] sm:text-xs">
+              <span className="font-bold text-slate-800">{hoveredDay.dateLabel}</span>
+              <span
+                className={`px-2 py-0.5 rounded-md text-[10px] sm:text-[11px] font-bold ${hoveredDay.badgeClass}`}
+              >
+                {hoveredDay.statusLabel}
+              </span>
+              {hoveredDay.editable && (
+                <span className="text-[10px] text-purple-600 font-semibold hidden sm:inline">
+                  • Click to edit
+                </span>
+              )}
+            </div>
+          ) : (
+            <div className="flex items-center gap-1.5 text-[11px] text-slate-500 font-medium">
+              <MousePointerClick className="w-3.5 h-3.5 text-purple-400 shrink-0" />
+              <span>Hover a day to inspect • Tap past days to edit</span>
+            </div>
+          )}
+
+          {availableYears.length > 0 && (
+            <div className="flex items-center gap-1 ml-auto">
+              {availableYears.map((year) => (
+                <button
+                  key={year}
+                  type="button"
+                  data-sound="switch"
+                  onClick={() => setSelectedYear(year)}
+                  className={`px-2.5 py-0.5 text-[11px] sm:text-xs font-bold rounded-lg transition-all whitespace-nowrap ${
+                    selectedYear === year
+                      ? 'bg-purple-600 text-white shadow-xs shadow-purple-500/20'
+                      : 'bg-slate-100 text-slate-600 hover:bg-purple-50 hover:text-purple-700'
+                  }`}
+                >
+                  {year}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Scrollable Heatmap Grid */}
         <div
           ref={scrollRef}
-          className="flex w-full overflow-x-auto pb-4 scrollbar-thin scrollbar-thumb-purple-200 scrollbar-track-transparent"
+          onMouseLeave={() => setHoveredDay(null)}
+          className="flex w-full overflow-x-auto pb-2 scrollbar-thin scrollbar-thumb-purple-200 scrollbar-track-transparent"
         >
-          <div className="flex flex-col min-w-max ml-auto">
+          <div className="flex flex-col min-w-max mx-auto sm:ml-auto sm:mr-0 pl-1 pr-3 pt-1 pb-1">
             {/* Month Labels */}
-            <div className="flex h-6 mb-1">
-              <div className="w-7 sm:w-8 flex-shrink-0"></div>
+            <div className="flex h-5 mb-1">
+              <div className="w-7 sm:w-8 flex-shrink-0" />
               <div className="inline-flex gap-1">
                 {weeks.map((week, i) => {
                   const midWeekDay = week[3];
@@ -103,13 +168,12 @@ export const ContributionHeatmap: React.FC<ContributionHeatmapProps> = React.mem
 
                   const isFirstWeekOfMonth = month !== prevMonth;
                   const hasSpace = i + 1 < weeks.length && weeks[i + 1][3].getMonth() === month;
-
                   const showLabel = isFirstWeekOfMonth && hasSpace;
 
                   return (
                     <div key={i} className="w-3 sm:w-3.5 relative">
                       {showLabel && (
-                        <span className="absolute bottom-0 left-0 text-[10px] sm:text-xs text-slate-500 font-medium whitespace-nowrap">
+                        <span className="absolute bottom-0 left-0 text-[10px] sm:text-[11px] text-slate-500 font-semibold whitespace-nowrap">
                           {format(midWeekDay, 'MMM')}
                         </span>
                       )}
@@ -121,7 +185,7 @@ export const ContributionHeatmap: React.FC<ContributionHeatmapProps> = React.mem
 
             <div className="flex">
               {/* Day of Week Labels */}
-              <div className="w-7 sm:w-8 flex-shrink-0 flex flex-col gap-1 pr-2 text-[9px] sm:text-[10px] text-slate-400 font-medium">
+              <div className="w-7 sm:w-8 flex-shrink-0 flex flex-col gap-1 pr-2 text-[9px] sm:text-[10px] text-slate-400 font-semibold">
                 <span className="h-3 sm:h-3.5 leading-none flex items-center">Sun</span>
                 <span className="h-3 sm:h-3.5 leading-none flex items-center opacity-0">Mon</span>
                 <span className="h-3 sm:h-3.5 leading-none flex items-center">Tue</span>
@@ -145,54 +209,91 @@ export const ContributionHeatmap: React.FC<ContributionHeatmapProps> = React.mem
                       const isFuture = selectedYear === currentYear && dayTime > todayTime;
                       const isBeforeStart = dayTime < trackingStartTime;
                       const isPast = dayTime < todayTime;
+                      const isToday = dayTime === todayTime;
 
                       const loggedVal = dailyProgress?.[dayStr];
-                      const hasPartialProgress = !isCompleted && targetValue !== undefined && targetValue > 0 && loggedVal !== undefined && loggedVal > 0 && loggedVal < targetValue;
-                      const partialPercent = hasPartialProgress ? Math.round((loggedVal! / targetValue!) * 100) : 0;
-
-                      let cellClass = "w-3 h-3 sm:w-3.5 sm:h-3.5 rounded-sm transition-transform duration-150 ";
-                      let title = format(day, 'MMM d, yyyy');
+                      const hasPartialProgress =
+                        !isCompleted &&
+                        targetValue !== undefined &&
+                        targetValue > 0 &&
+                        loggedVal !== undefined &&
+                        loggedVal > 0 &&
+                        loggedVal < targetValue;
+                      const partialPercent = hasPartialProgress
+                        ? Math.round((loggedVal! / targetValue!) * 100)
+                        : 0;
 
                       if (isFuture) {
-                        cellClass += "opacity-0";
-                      } else if (isPast) {
-                        cellClass += "cursor-pointer hover:ring-2 hover:ring-purple-400 hover:scale-125 hover:z-10 ";
-                        if (isCompleted) {
-                          cellClass += "bg-gradient-to-tr from-purple-500 to-fuchsia-400 shadow-sm shadow-purple-500/20";
-                          title += " (Completed • Click to edit)";
-                        } else if (hasPartialProgress) {
-                          cellClass += "bg-gradient-to-tr from-amber-400 to-purple-400 shadow-2xs border border-purple-300/60";
-                          title += ` (Partial: ${loggedVal}/${targetValue} ${targetUnit || ''} - ${partialPercent}% • Click to edit)`;
-                        } else if (isBeforeStart || isExplicitlyNotScheduled || !isScheduled) {
-                          cellClass += "bg-transparent border border-dashed border-slate-300";
-                          title += " (Not scheduled • Click to edit)";
-                        } else {
-                          cellClass += "bg-rose-50/80 border border-rose-200";
-                          title += " (Missed • Click to edit)";
-                        }
-                      } else {
-                        // Today
-                        if (isCompleted) {
-                          cellClass += "bg-gradient-to-tr from-purple-500 to-fuchsia-400 shadow-sm shadow-purple-500/20";
-                          title += " (Completed)";
-                        } else if (hasPartialProgress) {
-                          cellClass += "bg-gradient-to-tr from-amber-400 to-purple-400 shadow-2xs border border-purple-300/60";
-                          title += ` (Partial: ${loggedVal}/${targetValue} ${targetUnit || ''} - ${partialPercent}%)`;
-                        } else if (isBeforeStart || isExplicitlyNotScheduled || !isScheduled) {
-                          cellClass += "bg-transparent border border-dashed border-slate-300";
-                          title += " (Not scheduled)";
-                        } else {
-                          cellClass += "bg-slate-100 border border-slate-200";
-                          title += " (Today)";
-                        }
+                        return (
+                          <div
+                            key={dayIndex}
+                            className="w-3 h-3 sm:w-3.5 sm:h-3.5 rounded-[3px] opacity-0 pointer-events-none"
+                          />
+                        );
                       }
 
-                      return (
+                      let cellClass =
+                        'w-3 h-3 sm:w-3.5 sm:h-3.5 rounded-[3px] transition-transform duration-150 ';
+                      let statusLabel = '';
+                      let badgeClass = '';
+
+                      if (isCompleted) {
+                        cellClass +=
+                          'bg-gradient-to-tr from-purple-600 to-fuchsia-400 shadow-2xs shadow-purple-500/20 ';
+                        statusLabel = 'Completed';
+                        badgeClass = 'bg-purple-100 text-purple-800';
+                      } else if (hasPartialProgress) {
+                        cellClass +=
+                          'bg-gradient-to-tr from-amber-400 to-purple-400 border border-purple-300/60 ';
+                        statusLabel = `Partial (${loggedVal}/${targetValue}${
+                          targetUnit ? ` ${targetUnit}` : ''
+                        } • ${partialPercent}%)`;
+                        badgeClass = 'bg-amber-100 text-amber-800';
+                      } else if (isBeforeStart || isExplicitlyNotScheduled || !isScheduled) {
+                        cellClass += 'bg-transparent border border-dashed border-slate-300 ';
+                        statusLabel = 'Not Scheduled';
+                        badgeClass = 'bg-slate-100 text-slate-600';
+                      } else if (isPast) {
+                        cellClass += 'bg-rose-50/90 border border-rose-200 ';
+                        statusLabel = 'Missed';
+                        badgeClass = 'bg-rose-100 text-rose-700';
+                      } else {
+                        cellClass += 'bg-slate-100 border border-slate-300 ';
+                        statusLabel = 'Today (In Progress)';
+                        badgeClass = 'bg-amber-100 text-amber-900';
+                      }
+
+                      if (isToday) {
+                        cellClass += 'ring-2 ring-amber-400 ring-offset-1 ';
+                      }
+                      if (isPast) {
+                        cellClass +=
+                          'cursor-pointer hover:ring-2 hover:ring-purple-500 hover:scale-125 hover:z-10 ';
+                      }
+
+                      const dateLabel = format(day, 'EEE, d MMM yyyy');
+                      const info: HoveredDayInfo = {
+                        dateLabel,
+                        statusLabel,
+                        badgeClass,
+                        editable: isPast,
+                      };
+
+                      return isPast ? (
+                        <button
+                          key={dayIndex}
+                          type="button"
+                          className={cellClass}
+                          aria-label={`${dateLabel}: ${statusLabel}`}
+                          onMouseEnter={() => setHoveredDay(info)}
+                          onFocus={() => setHoveredDay(info)}
+                          onClick={() => onCellClick?.(dayStr)}
+                        />
+                      ) : (
                         <div
                           key={dayIndex}
                           className={cellClass}
-                          title={isFuture ? undefined : title}
-                          onClick={() => isPast && onCellClick?.(dayStr)}
+                          onMouseEnter={() => setHoveredDay(info)}
                         />
                       );
                     })}
@@ -204,47 +305,29 @@ export const ContributionHeatmap: React.FC<ContributionHeatmapProps> = React.mem
         </div>
 
         {/* Legend */}
-        <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-3 mt-3 text-[8.5px] min-[375px]:text-[9px] sm:text-xs text-slate-500 font-medium">
-          <div className="flex items-center gap-1 sm:gap-1.5">
-            <div className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-[2px] sm:rounded-sm bg-transparent border border-dashed border-slate-300"></div>
-            <span className="whitespace-nowrap">Not Scheduled</span>
+        <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3 pt-0.5 text-[9.5px] sm:text-[11px] text-slate-500 font-semibold">
+          <div className="flex items-center gap-1">
+            <div className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-[3px] bg-transparent border border-dashed border-slate-300" />
+            <span>Off</span>
           </div>
-          <div className="flex items-center gap-1 sm:gap-1.5">
-            <div className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-[2px] sm:rounded-sm bg-slate-100 border border-slate-200"></div>
-            <span className="whitespace-nowrap">Today</span>
+          <div className="flex items-center gap-1">
+            <div className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-[3px] bg-slate-100 border border-slate-300 ring-1 ring-amber-400" />
+            <span>Today</span>
           </div>
-          <div className="flex items-center gap-1 sm:gap-1.5">
-            <div className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-[2px] sm:rounded-sm bg-gradient-to-tr from-amber-400 to-purple-400 border border-purple-300/60"></div>
-            <span className="whitespace-nowrap">Partial</span>
+          <div className="flex items-center gap-1">
+            <div className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-[3px] bg-gradient-to-tr from-amber-400 to-purple-400 border border-purple-300/60" />
+            <span>Partial</span>
           </div>
-          <div className="flex items-center gap-1 sm:gap-1.5">
-            <div className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-[2px] sm:rounded-sm bg-rose-50/80 border border-rose-200"></div>
-            <span className="whitespace-nowrap">Missed</span>
+          <div className="flex items-center gap-1">
+            <div className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-[3px] bg-rose-50/90 border border-rose-200" />
+            <span>Missed</span>
           </div>
-          <div className="flex items-center gap-1 sm:gap-1.5">
-            <div className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-[2px] sm:rounded-sm bg-gradient-to-tr from-purple-500 to-fuchsia-400 shadow-sm shadow-purple-500/20"></div>
-            <span className="whitespace-nowrap">Completed</span>
+          <div className="flex items-center gap-1">
+            <div className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-[3px] bg-gradient-to-tr from-purple-600 to-fuchsia-400 shadow-2xs" />
+            <span>Done</span>
           </div>
         </div>
       </div>
-
-      {/* Year Selector */}
-      {availableYears.length > 0 && (
-        <div className="flex md:flex-col gap-2 overflow-x-auto md:w-20 flex-shrink-0 pb-2 md:pb-0 scrollbar-hide">
-          {availableYears.map(year => (
-            <button
-              key={year}
-              onClick={() => setSelectedYear(year)}
-              className={`px-3 py-1.5 md:py-2 text-xs md:text-sm font-medium rounded-lg transition-all whitespace-nowrap ${selectedYear === year
-                  ? 'bg-purple-600 text-white shadow-md shadow-purple-500/20 md:-translate-x-1'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                }`}
-            >
-              {year}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-});
+    );
+  }
+);

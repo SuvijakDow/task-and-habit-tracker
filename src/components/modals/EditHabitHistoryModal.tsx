@@ -1,16 +1,53 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { X, CheckCircle2, CalendarOff, XCircle, Sparkles, Calendar, Loader2 } from 'lucide-react';
 import { DailyHabit } from '@/types';
 import { HabitDateStatus } from '@/services/habitService';
+import { ALL_WEEKDAYS } from '@/constants/defaults';
+import { toLocalDate } from '@/utils/dateUtils';
 
 interface EditHabitHistoryModalProps {
   isOpen: boolean;
   onClose: () => void;
   habit: DailyHabit | null;
   dateString: string | null; // Format: 'YYYY-MM-DD'
-  onSave: (habitId: string, dateString: string, newStatus: HabitDateStatus, progressValue?: number) => Promise<void>;
+  onSave: (
+    habitId: string,
+    dateString: string,
+    newStatus: HabitDateStatus,
+    progressValue?: number
+  ) => Promise<void>;
 }
+
+const resolveInitialStatus = (habit: DailyHabit, dateString: string): HabitDateStatus => {
+  const isCompleted = habit.completedDates?.includes(dateString);
+  if (isCompleted) return 'completed';
+
+  const target = habit.targetValue;
+  const loggedVal = habit.dailyProgress?.[dateString];
+  if (target && target > 0 && loggedVal && loggedVal > 0 && loggedVal < target) {
+    return 'partial';
+  }
+
+  const [yearStr, monthStr, dayStr] = dateString.split('-');
+  const localDate = new Date(parseInt(yearStr, 10), parseInt(monthStr, 10) - 1, parseInt(dayStr, 10));
+  localDate.setHours(0, 0, 0, 0);
+
+  const startDateObj = toLocalDate(habit.trackingStartDate || habit.createdAt);
+  if (startDateObj) {
+    const startMidnight = new Date(startDateObj);
+    startMidnight.setHours(0, 0, 0, 0);
+    if (localDate < startMidnight) return 'not_scheduled';
+  }
+
+  const scheduledDays = habit.scheduledDays || [...ALL_WEEKDAYS];
+  const isExplicitlyNotScheduled = habit.notScheduledDates?.includes(dateString);
+  if (isExplicitlyNotScheduled || !scheduledDays.includes(localDate.getDay())) {
+    return 'not_scheduled';
+  }
+
+  return 'missed';
+};
 
 export const EditHabitHistoryModal: React.FC<EditHabitHistoryModalProps> = ({
   isOpen,
@@ -20,16 +57,28 @@ export const EditHabitHistoryModal: React.FC<EditHabitHistoryModalProps> = ({
   onSave,
 }) => {
   const [selectedStatus, setSelectedStatus] = useState<HabitDateStatus>('completed');
-  const [progressVal, setProgressVal] = useState<number>(0);
+  const [progressVal, setProgressVal] = useState<number>(1);
   const [isSaving, setIsSaving] = useState(false);
 
-  useEffect(() => {
-    if (!habit || !dateString) return;
+  const currentSavedStatus = useMemo<HabitDateStatus | null>(() => {
+    if (!habit || !dateString) return null;
+    return resolveInitialStatus(habit, dateString);
+  }, [habit, dateString]);
 
-    setSelectedStatus('completed');
+  useEffect(() => {
+    if (!isOpen || !habit || !dateString) return;
+
+    const initial = resolveInitialStatus(habit, dateString);
+    setSelectedStatus(initial);
     const target = habit.targetValue;
     const loggedVal = habit.dailyProgress?.[dateString];
-    setProgressVal(target && target > 0 ? (loggedVal && loggedVal > 0 ? Math.min(target - 1, loggedVal) : 1) : 1);
+    setProgressVal(
+      target && target > 0
+        ? loggedVal && loggedVal > 0
+          ? Math.min(Math.max(1, target - 1), loggedVal)
+          : 1
+        : 1
+    );
   }, [habit, dateString, isOpen]);
 
   if (!isOpen || !habit || !dateString) return null;
@@ -46,7 +95,12 @@ export const EditHabitHistoryModal: React.FC<EditHabitHistoryModalProps> = ({
   const handleSave = async () => {
     try {
       setIsSaving(true);
-      await onSave(habit.id, dateString, selectedStatus, selectedStatus === 'partial' ? progressVal : undefined);
+      await onSave(
+        habit.id,
+        dateString,
+        selectedStatus,
+        selectedStatus === 'partial' ? progressVal : undefined
+      );
       onClose();
     } catch (err) {
       console.error('Error saving date status:', err);
@@ -58,17 +112,22 @@ export const EditHabitHistoryModal: React.FC<EditHabitHistoryModalProps> = ({
   const target = habit.targetValue;
 
   return createPortal(
-    <div className="fixed inset-0 bg-gradient-to-b from-slate-950/40 via-purple-950/25 to-slate-900/40 backdrop-blur-sm flex items-center justify-center z-[9999] p-2 sm:p-4 overflow-y-auto">
+    <div
+      className="fixed inset-0 bg-gradient-to-b from-slate-950/40 via-purple-950/25 to-slate-900/40 backdrop-blur-sm flex items-center justify-center z-[9999] p-2 sm:p-4 overflow-y-auto"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !isSaving) onClose();
+      }}
+    >
       <div className="modal-enter w-full max-w-md max-h-[calc(100dvh-1rem)] sm:max-h-[88dvh] bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-purple-100 overflow-hidden flex flex-col my-auto">
         {/* Header */}
-        <div className="px-4 py-3 sm:px-5 sm:py-4 border-b border-purple-100 bg-gradient-to-r from-purple-50 via-pink-50/40 to-white flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-3">
+        <div className="px-4 py-3 sm:px-5 sm:py-4 border-b border-purple-100 bg-gradient-to-r from-purple-50 via-pink-50/40 to-white flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
             <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-purple-600 text-white flex items-center justify-center shadow-md shrink-0">
               <Calendar className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h3 className="text-sm sm:text-base font-bold text-gray-900 truncate">
-                Edit Habit History
+                {habit.title}
               </h3>
               <p className="text-[11px] sm:text-xs text-purple-700 font-semibold truncate">
                 {formattedDateTitle}
@@ -96,21 +155,33 @@ export const EditHabitHistoryModal: React.FC<EditHabitHistoryModalProps> = ({
           {/* Option 1: Completed */}
           <button
             type="button"
+            data-sound="switch"
             onClick={() => setSelectedStatus('completed')}
-            className={`w-full p-3.5 rounded-xl border-2 transition-all text-left flex items-center justify-between ${
+            className={`w-full p-3.5 rounded-xl border-2 transition-all text-left flex items-center justify-between gap-2 ${
               selectedStatus === 'completed'
                 ? 'bg-purple-50/80 border-purple-500 ring-2 ring-purple-500/20 shadow-xs'
                 : 'bg-white border-gray-200 hover:border-purple-200 hover:bg-purple-50/30'
             }`}
           >
-            <div className="flex items-center gap-3">
-              <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-                selectedStatus === 'completed' ? 'bg-purple-600 text-white' : 'bg-purple-100 text-purple-600'
-              }`}>
+            <div className="flex items-center gap-3 min-w-0">
+              <div
+                className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                  selectedStatus === 'completed'
+                    ? 'bg-purple-600 text-white'
+                    : 'bg-purple-100 text-purple-600'
+                }`}
+              >
                 <CheckCircle2 className="w-5 h-5" />
               </div>
-              <div>
-                <p className="text-sm font-bold text-gray-900">Completed</p>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <p className="text-sm font-bold text-gray-900">Completed</p>
+                  {currentSavedStatus === 'completed' && (
+                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-purple-100 text-purple-700">
+                      Current
+                    </span>
+                  )}
+                </div>
                 <p className="text-xs text-gray-500">Marked as fully completed on this date</p>
               </div>
             </div>
@@ -122,21 +193,33 @@ export const EditHabitHistoryModal: React.FC<EditHabitHistoryModalProps> = ({
           {/* Option 2: Not Scheduled */}
           <button
             type="button"
+            data-sound="switch"
             onClick={() => setSelectedStatus('not_scheduled')}
-            className={`w-full p-3.5 rounded-xl border-2 transition-all text-left flex items-center justify-between ${
+            className={`w-full p-3.5 rounded-xl border-2 transition-all text-left flex items-center justify-between gap-2 ${
               selectedStatus === 'not_scheduled'
                 ? 'bg-slate-50 border-slate-500 ring-2 ring-slate-400/20 shadow-xs'
                 : 'bg-white border-gray-200 hover:border-slate-300 hover:bg-slate-50/50'
             }`}
           >
-            <div className="flex items-center gap-3">
-              <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-                selectedStatus === 'not_scheduled' ? 'bg-slate-700 text-white' : 'bg-slate-100 text-slate-600'
-              }`}>
+            <div className="flex items-center gap-3 min-w-0">
+              <div
+                className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                  selectedStatus === 'not_scheduled'
+                    ? 'bg-slate-700 text-white'
+                    : 'bg-slate-100 text-slate-600'
+                }`}
+              >
                 <CalendarOff className="w-5 h-5" />
               </div>
-              <div>
-                <p className="text-sm font-bold text-gray-900">Not Scheduled</p>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <p className="text-sm font-bold text-gray-900">Not Scheduled</p>
+                  {currentSavedStatus === 'not_scheduled' && (
+                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-slate-200 text-slate-700">
+                      Current
+                    </span>
+                  )}
+                </div>
                 <p className="text-xs text-gray-500">Day off or not scheduled</p>
               </div>
             </div>
@@ -148,21 +231,33 @@ export const EditHabitHistoryModal: React.FC<EditHabitHistoryModalProps> = ({
           {/* Option 3: Missed */}
           <button
             type="button"
+            data-sound="switch"
             onClick={() => setSelectedStatus('missed')}
-            className={`w-full p-3.5 rounded-xl border-2 transition-all text-left flex items-center justify-between ${
+            className={`w-full p-3.5 rounded-xl border-2 transition-all text-left flex items-center justify-between gap-2 ${
               selectedStatus === 'missed'
                 ? 'bg-rose-50/80 border-rose-500 ring-2 ring-rose-500/20 shadow-xs'
                 : 'bg-white border-gray-200 hover:border-rose-200 hover:bg-rose-50/30'
             }`}
           >
-            <div className="flex items-center gap-3">
-              <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-                selectedStatus === 'missed' ? 'bg-rose-600 text-white' : 'bg-rose-100 text-rose-600'
-              }`}>
+            <div className="flex items-center gap-3 min-w-0">
+              <div
+                className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                  selectedStatus === 'missed'
+                    ? 'bg-rose-600 text-white'
+                    : 'bg-rose-100 text-rose-600'
+                }`}
+              >
                 <XCircle className="w-5 h-5" />
               </div>
-              <div>
-                <p className="text-sm font-bold text-gray-900">Missed</p>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <p className="text-sm font-bold text-gray-900">Missed</p>
+                  {currentSavedStatus === 'missed' && (
+                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-rose-100 text-rose-700">
+                      Current
+                    </span>
+                  )}
+                </div>
                 <p className="text-xs text-gray-500">Scheduled day that was not completed</p>
               </div>
             </div>
@@ -172,10 +267,12 @@ export const EditHabitHistoryModal: React.FC<EditHabitHistoryModalProps> = ({
           </button>
 
           {/* Option 4: Partial Progress (only if quantitative habit) */}
-          {target && target > 0 && (
-            selectedStatus !== 'partial' ? (
+          {target &&
+            target > 0 &&
+            (selectedStatus !== 'partial' ? (
               <button
                 type="button"
+                data-sound="switch"
                 onClick={() => {
                   setSelectedStatus('partial');
                   if (progressVal <= 0 || progressVal >= target) {
@@ -189,7 +286,14 @@ export const EditHabitHistoryModal: React.FC<EditHabitHistoryModalProps> = ({
                     <Sparkles className="w-5 h-5" />
                   </div>
                   <div>
-                    <p className="text-sm font-bold text-gray-900">Partial Progress</p>
+                    <div className="flex items-center gap-1.5">
+                      <p className="text-sm font-bold text-gray-900">Partial Progress</p>
+                      {currentSavedStatus === 'partial' && (
+                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-800">
+                          Current
+                        </span>
+                      )}
+                    </div>
                     <p className="text-xs text-gray-500">Logged partial progress for target goal</p>
                   </div>
                 </div>
@@ -202,7 +306,14 @@ export const EditHabitHistoryModal: React.FC<EditHabitHistoryModalProps> = ({
                       <Sparkles className="w-5 h-5" />
                     </div>
                     <div>
-                      <p className="text-sm font-bold text-gray-900">Partial Progress</p>
+                      <div className="flex items-center gap-1.5">
+                        <p className="text-sm font-bold text-gray-900">Partial Progress</p>
+                        {currentSavedStatus === 'partial' && (
+                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-amber-200 text-amber-900">
+                            Current
+                          </span>
+                        )}
+                      </div>
                       <p className="text-xs text-gray-500">Logged partial progress for target goal</p>
                     </div>
                   </div>
@@ -210,9 +321,7 @@ export const EditHabitHistoryModal: React.FC<EditHabitHistoryModalProps> = ({
                 </div>
 
                 <div className="mt-3 pt-3 border-t border-amber-200/80 flex items-center justify-between gap-3">
-                  <span className="text-xs font-bold text-amber-900 shrink-0">
-                    Logged Value:
-                  </span>
+                  <span className="text-xs font-bold text-amber-900 shrink-0">Logged Value:</span>
                   <div className="flex items-center gap-1.5 bg-amber-100/60 p-1 rounded-xl border border-amber-200/80">
                     <button
                       type="button"
@@ -267,8 +376,7 @@ export const EditHabitHistoryModal: React.FC<EditHabitHistoryModalProps> = ({
                   </div>
                 </div>
               </div>
-            )
-          )}
+            ))}
         </div>
 
         {/* Footer Actions */}

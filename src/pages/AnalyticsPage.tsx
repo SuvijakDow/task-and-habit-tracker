@@ -1,31 +1,86 @@
-import { useEffect, useState, useMemo, useDeferredValue } from 'react';
-import { CheckCircle2, ChevronDown, RefreshCw, Search, TrendingUp, X } from 'lucide-react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
+import {
+  Activity,
+  AlertTriangle,
+  ArrowUpDown,
+  Award,
+  CheckCircle2,
+  ChevronDown,
+  Flame,
+  ListChecks,
+  RefreshCw,
+  Search,
+  Sparkles,
+  Trash2,
+  TrendingUp,
+  X,
+} from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useDataRefresh } from '@/context/DataRefreshContext';
 import {
+  deleteDailyHabit,
   getUserDailyHabits,
+  HabitDateStatus,
   resetHabitData,
   updateHabitDateStatus,
-  HabitDateStatus,
 } from '@/services/habitService';
 import { getUserHabitSets } from '@/services/habitSetService';
-import { DailyHabit, HabitSet, getHabitSetIds } from '@/types';
-import { ALL_WEEKDAYS } from '@/constants/defaults';
-import { toLocalDate } from '@/utils/dateUtils';
-import { calculateConsistency, calculateTotalCompletions } from '@/utils/habitStats';
+import { getUserTasks } from '@/services/taskService';
+import { getUserCategories } from '@/services/categoryService';
+import { getUserTaskPresets } from '@/services/taskPresetService';
+import { Category, DailyHabit, getHabitSetIds, HabitSet, Task, TaskPreset } from '@/types';
+import { getHabitColorHex } from '@/utils/colorUtils';
+import {
+  computeHabitMetrics,
+  HabitComputedMetrics,
+} from '@/utils/habitStats';
+import { computeTaskAnalytics } from '@/utils/taskStats';
+import {
+  playActionSound,
+  playDeleteSound,
+  playErrorSound,
+  playSuccessSound,
+} from '@/utils/audio';
 import { HabitAnalyticsCard } from '@/components/analytics/HabitAnalyticsCard';
+import { HabitsOverviewBento } from '@/components/analytics/HabitsOverviewBento';
+import { TasksAnalyticsView } from '@/components/analytics/TasksAnalyticsView';
 import { RoutineSelectorDropdown } from '@/components/habits/RoutineSelectorDropdown';
 import { EditHabitHistoryModal } from '@/components/modals/EditHabitHistoryModal';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { showToast } from '@/components/ui/Toast';
 
+type AnalyticsMode = 'habits' | 'tasks';
+type HabitSortOption = 'schedule' | 'consistency_desc' | 'consistency_asc' | 'streak_desc' | 'best_streak_desc';
+type HabitTierFilter = 'all' | 'master' | 'focus';
+
+const SORT_OPTIONS: Array<{ value: HabitSortOption; label: string }> = [
+  { value: 'schedule', label: 'Schedule Order' },
+  { value: 'consistency_desc', label: 'Consistency: High → Low' },
+  { value: 'consistency_asc', label: 'Consistency: Low → High' },
+  { value: 'streak_desc', label: 'Current Streak: High → Low' },
+  { value: 'best_streak_desc', label: 'Best Streak: High → Low' },
+];
+
 export function AnalyticsPage() {
   const { user } = useAuth();
-  const { registerRefreshAnalytics } = useDataRefresh();
+  const { registerRefreshAnalytics, refreshHabits } = useDataRefresh();
+
+  const [activeMode, setActiveMode] = useState<AnalyticsMode>('habits');
+
+  // Habits data
   const [habits, setHabits] = useState<DailyHabit[]>([]);
   const [habitSets, setHabitSets] = useState<HabitSet[]>([]);
   const [selectedSetId, setSelectedSetId] = useState<string>('');
+
+  // Tasks data
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [taskPresets, setTaskPresets] = useState<TaskPreset[]>([]);
+  const [selectedTaskPresetId, setSelectedTaskPresetId] = useState<string>('');
+
+  // Loading & UI state
   const [loading, setLoading] = useState(true);
+  const [isSyncing, setIsSyncing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [resetTargetHabit, setResetTargetHabit] = useState<DailyHabit | null>(null);
   const [isResetting, setIsResetting] = useState(false);
@@ -33,19 +88,144 @@ export function AnalyticsPage() {
     habit: DailyHabit;
     dateString: string;
   } | null>(null);
-  const [selectedHabitId, setSelectedHabitId] = useState<string | null>(null);
-  const [searchQuery, setSearchQuery] = useState<string>('');
-  const [isHabitDropdownOpen, setIsHabitDropdownOpen] = useState(false);
 
+  // Habit filters & sorting
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedHabitId, setSelectedHabitId] = useState<string | null>(null);
+  const [isHabitPickerOpen, setIsHabitPickerOpen] = useState(false);
+  const [sortBy, setSortBy] = useState<HabitSortOption>('schedule');
+  const [tierFilter, setTierFilter] = useState<HabitTierFilter>('all');
+  const [isSortOpen, setIsSortOpen] = useState(false);
+  const [isCleanupConfirmOpen, setIsCleanupConfirmOpen] = useState(false);
+  const [isCleaningOrphans, setIsCleaningOrphans] = useState(false);
+
+  const loadAnalytics = useCallback(
+    async (showLoadingSpinner = true) => {
+      if (!user) return;
+      try {
+        if (showLoadingSpinner) setLoading(true);
+        else setIsSyncing(true);
+        setError(null);
+
+        const [fetchedHabits, sets, fetchedTasks, fetchedCategories, fetchedPresets] =
+          await Promise.all([
+            getUserDailyHabits(user.uid),
+            getUserHabitSets(user.uid),
+            getUserTasks(user.uid),
+            getUserCategories(user.uid),
+            getUserTaskPresets(user.uid),
+          ]);
+
+        setHabits(fetchedHabits.sort((a, b) => a.startTime.localeCompare(b.startTime)));
+        setHabitSets(sets);
+        setTasks(fetchedTasks);
+        setCategories(fetchedCategories);
+        setTaskPresets(fetchedPresets);
+
+        if (sets.length > 0) {
+          setSelectedSetId((prev) => {
+            if (prev === 'all') return 'all';
+            if (prev && sets.some((s) => s.id === prev)) return prev;
+            const activeSet = sets.find((s) => s.isActive) || sets[0];
+            return activeSet ? activeSet.id : 'all';
+          });
+        }
+
+        if (fetchedPresets.length > 0) {
+          setSelectedTaskPresetId((prev) => {
+            if (prev === 'all') return 'all';
+            if (prev && fetchedPresets.some((p) => p.id === prev)) return prev;
+            const activePreset = fetchedPresets.find((p) => p.isActive) || fetchedPresets[0];
+            return activePreset ? activePreset.id : 'all';
+          });
+        } else {
+          setSelectedTaskPresetId('all');
+        }
+      } catch (loadError) {
+        setError('Could not load analytics. Refresh and try again.');
+        console.error('Error fetching analytics:', loadError);
+      } finally {
+        if (showLoadingSpinner) setLoading(false);
+        setIsSyncing(false);
+      }
+    },
+    [user]
+  );
+
+  useEffect(() => {
+    if (!user) {
+      setHabits([]);
+      setTasks([]);
+      setError(null);
+      setLoading(false);
+      return;
+    }
+    loadAnalytics(true);
+  }, [user, loadAnalytics]);
+
+  useEffect(() => {
+    registerRefreshAnalytics(() => {
+      loadAnalytics(false);
+    });
+  }, [registerRefreshAnalytics, loadAnalytics]);
+
+  useEffect(() => {
+    if (!isSortOpen && !isHabitPickerOpen) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      const target = e.target as HTMLElement;
+      if (isSortOpen && !target.closest('.analytics-sort-dropdown')) {
+        setIsSortOpen(false);
+      }
+      if (isHabitPickerOpen && !target.closest('.analytics-habit-combobox')) {
+        setIsHabitPickerOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsSortOpen(false);
+        setIsHabitPickerOpen(false);
+      }
+    };
+    document.addEventListener('click', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('click', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isSortOpen, isHabitPickerOpen]);
+
+  // Optimistic reset handler
   const handleResetConfirm = async () => {
     if (!resetTargetHabit) return;
+    const targetId = resetTargetHabit.id;
+    const previousHabits = habits;
+    const now = new Date();
+
+    setIsResetting(true);
+    setHabits((prev) =>
+      prev.map((h) =>
+        h.id === targetId
+          ? {
+              ...h,
+              completedDates: [],
+              notScheduledDates: [],
+              dailyProgress: {},
+              trackingStartDate: now,
+              updatedAt: now,
+            }
+          : h
+      )
+    );
+    playDeleteSound();
+
     try {
-      setIsResetting(true);
-      await resetHabitData(resetTargetHabit.id);
-      await loadAnalytics(false);
+      await resetHabitData(targetId);
+      refreshHabits();
       showToast('Habit history reset successfully', 'success');
     } catch (err) {
       console.error('Error resetting habit:', err);
+      setHabits(previousHabits);
+      playErrorSound();
       showToast('Failed to reset habit history', 'error');
     } finally {
       setIsResetting(false);
@@ -53,76 +233,75 @@ export function AnalyticsPage() {
     }
   };
 
+  // Optimistic history status edit handler
   const handleSaveHistoryStatus = async (
     habitId: string,
     dateString: string,
     newStatus: HabitDateStatus,
     progressValue?: number
   ) => {
+    const previousHabits = habits;
+
+    setHabits((prev) =>
+      prev.map((h) => {
+        if (h.id !== habitId) return h;
+        let completedDates = [...(h.completedDates || [])];
+        let notScheduledDates = [...(h.notScheduledDates || [])];
+        const dailyProgress = { ...(h.dailyProgress || {}) };
+        const targetValue = h.targetValue;
+
+        if (newStatus === 'completed') {
+          if (!completedDates.includes(dateString)) completedDates.push(dateString);
+          notScheduledDates = notScheduledDates.filter((d) => d !== dateString);
+          if (targetValue && targetValue > 0) {
+            dailyProgress[dateString] = progressValue !== undefined ? progressValue : targetValue;
+          }
+        } else if (newStatus === 'not_scheduled') {
+          completedDates = completedDates.filter((d) => d !== dateString);
+          if (!notScheduledDates.includes(dateString)) notScheduledDates.push(dateString);
+          delete dailyProgress[dateString];
+        } else if (newStatus === 'missed') {
+          completedDates = completedDates.filter((d) => d !== dateString);
+          notScheduledDates = notScheduledDates.filter((d) => d !== dateString);
+          delete dailyProgress[dateString];
+        } else if (newStatus === 'partial') {
+          completedDates = completedDates.filter((d) => d !== dateString);
+          notScheduledDates = notScheduledDates.filter((d) => d !== dateString);
+          const val = progressValue ?? 1;
+          dailyProgress[dateString] = val;
+          if (targetValue && val >= targetValue) {
+            completedDates.push(dateString);
+          }
+        }
+
+        return {
+          ...h,
+          completedDates,
+          notScheduledDates,
+          dailyProgress,
+          updatedAt: new Date(),
+        };
+      })
+    );
+
+    if (newStatus === 'completed') {
+      playSuccessSound();
+    } else {
+      playActionSound();
+    }
+
     try {
       await updateHabitDateStatus(habitId, dateString, newStatus, progressValue);
-      await loadAnalytics(false);
+      refreshHabits();
       showToast('Habit history status updated', 'success');
     } catch (err) {
       console.error('Error updating habit date status:', err);
+      setHabits(previousHabits);
+      playErrorSound();
       showToast('Failed to update habit status', 'error');
       throw err;
     }
   };
-
-  const loadAnalytics = async (showLoadingSpinner = true) => {
-    if (!user) return;
-    try {
-      if (showLoadingSpinner) setLoading(true);
-      setError(null);
-      const [fetchedHabits, sets] = await Promise.all([
-        getUserDailyHabits(user.uid),
-        getUserHabitSets(user.uid),
-      ]);
-      setHabits(fetchedHabits.sort((a, b) => a.startTime.localeCompare(b.startTime)));
-      setHabitSets(sets);
-
-      if (sets.length > 0) {
-        setSelectedSetId((prev) => {
-          if (prev && sets.some((s) => s.id === prev)) return prev;
-          const activeSet = sets.find((s) => s.isActive) || sets[0];
-          return activeSet ? activeSet.id : '';
-        });
-      }
-    } catch (loadError) {
-      setError('Could not load analytics. Refresh and try again.');
-      console.error('Error fetching habits:', loadError);
-    } finally {
-      if (showLoadingSpinner) setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    if (!user) {
-      setHabits([]);
-      setError(null);
-      setLoading(false);
-      return;
-    }
-    loadAnalytics(true);
-  }, [user]);
-
-  useEffect(() => {
-    if (!isHabitDropdownOpen) return;
-    const handleClickOutside = (e: MouseEvent) => {
-      if (!(e.target as HTMLElement).closest('.custom-select-container')) {
-        setIsHabitDropdownOpen(false);
-      }
-    };
-    document.addEventListener('click', handleClickOutside);
-    return () => document.removeEventListener('click', handleClickOutside);
-  }, [isHabitDropdownOpen]);
-
-  useEffect(() => {
-    registerRefreshAnalytics(() => {
-      loadAnalytics(false);
-    });
-  }, [registerRefreshAnalytics]);
 
   const sortedHabitSets = useMemo(() => {
     return [...habitSets].sort((a, b) =>
@@ -130,62 +309,215 @@ export function AnalyticsPage() {
     );
   }, [habitSets]);
 
+  const validHabitSetIds = useMemo(() => new Set(habitSets.map((s) => s.id)), [habitSets]);
+
+  // Identify orphaned habits left behind from previously deleted routines
+  const { activeHabits, orphanedHabits } = useMemo(() => {
+    if (habitSets.length === 0) {
+      return { activeHabits: habits, orphanedHabits: [] as DailyHabit[] };
+    }
+    const valid: DailyHabit[] = [];
+    const orphans: DailyHabit[] = [];
+    for (const h of habits) {
+      const setIds = getHabitSetIds(h);
+      if (setIds.length === 0 || setIds.some((id) => validHabitSetIds.has(id))) {
+        valid.push(h);
+      } else {
+        orphans.push(h);
+      }
+    }
+    return { activeHabits: valid, orphanedHabits: orphans };
+  }, [habits, habitSets.length, validHabitSetIds]);
+
+  const handleCleanupOrphans = async () => {
+    if (orphanedHabits.length === 0) return;
+    const orphanIds = new Set(orphanedHabits.map((h) => h.id));
+    const previousHabits = habits;
+
+    setIsCleaningOrphans(true);
+    setHabits((prev) => prev.filter((h) => !orphanIds.has(h.id)));
+    playDeleteSound();
+
+    try {
+      await Promise.all(orphanedHabits.map((h) => deleteDailyHabit(h.id)));
+      refreshHabits();
+      showToast(
+        `Cleaned up ${orphanedHabits.length} leftover habit${orphanedHabits.length > 1 ? 's' : ''}`,
+        'success'
+      );
+    } catch (err) {
+      console.error('Error cleaning up orphaned habits:', err);
+      setHabits(previousHabits);
+      playErrorSound();
+      showToast('Failed to clean up leftover habits', 'error');
+    } finally {
+      setIsCleaningOrphans(false);
+      setIsCleanupConfirmOpen(false);
+    }
+  };
+
   const filteredHabits = useMemo(() => {
+    if (selectedSetId === 'all' || !selectedSetId) return activeHabits;
     const defaultSetId = habitSets[0]?.id;
-    return habits.filter((h) => {
+    return activeHabits.filter((h) => {
       const setIds = getHabitSetIds(h);
       if (setIds.length > 0) {
         return setIds.includes(selectedSetId);
       }
       return selectedSetId === defaultSetId;
     });
-  }, [habits, selectedSetId, habitSets]);
+  }, [activeHabits, selectedSetId, habitSets]);
+
+  // Precompute all habit metrics once per filteredHabits change
+  const metricsMap = useMemo(() => {
+    const map = new Map<string, HabitComputedMetrics>();
+    for (const habit of filteredHabits) {
+      map.set(habit.id, computeHabitMetrics(habit));
+    }
+    return map;
+  }, [filteredHabits]);
 
   const deferredSearchQuery = useDeferredValue(searchQuery);
 
+  const pickerHabitOptions = useMemo(() => {
+    const normalized = searchQuery.trim().toLowerCase();
+    return filteredHabits.filter((h) => {
+      if (selectedHabitId) return true;
+      return normalized === '' || h.title.toLowerCase().includes(normalized);
+    });
+  }, [filteredHabits, searchQuery, selectedHabitId]);
+
   const habitsToDisplay = useMemo(() => {
     const normalized = deferredSearchQuery.trim().toLowerCase();
-    return filteredHabits.filter((h) => {
-      const matchesHabit = selectedHabitId ? h.id === selectedHabitId : true;
+    const list = filteredHabits.filter((h) => {
+      if (selectedHabitId) {
+        return h.id === selectedHabitId;
+      }
       const matchesSearch = normalized === '' || h.title.toLowerCase().includes(normalized);
-      return matchesHabit && matchesSearch;
+      if (!matchesSearch) return false;
+
+      if (tierFilter === 'all') return true;
+      const m = metricsMap.get(h.id);
+      if (!m) return true;
+      if (tierFilter === 'master') return m.consistency >= 80;
+      return m.consistency < 50;
     });
-  }, [filteredHabits, selectedHabitId, deferredSearchQuery]);
 
-  const totalCompletions = useMemo(() => {
-    const rawTotal = filteredHabits.reduce(
-      (acc, habit) =>
-        acc +
-        calculateTotalCompletions(
-          habit.completedDates || [],
-          habit.targetValue,
-          habit.dailyProgress,
-          habit.notScheduledDates
-        ),
-      0
-    );
-    return Number(rawTotal.toFixed(2));
-  }, [filteredHabits]);
+    if (sortBy === 'schedule') return list;
 
-  const avgConsistency = useMemo(() => {
-    if (filteredHabits.length === 0) return 0;
-    const total = filteredHabits.reduce((acc, habit) => {
-      const days = habit.scheduledDays || [...ALL_WEEKDAYS];
-      const startDateObj = toLocalDate(habit.trackingStartDate || habit.createdAt) || new Date();
-      return (
-        acc +
-        calculateConsistency(
-          habit.completedDates || [],
-          days,
-          startDateObj,
-          habit.targetValue,
-          habit.dailyProgress,
-          habit.notScheduledDates
-        )
-      );
-    }, 0);
-    return Math.round(total / filteredHabits.length);
-  }, [filteredHabits]);
+    return [...list].sort((a, b) => {
+      const ma = metricsMap.get(a.id);
+      const mb = metricsMap.get(b.id);
+      if (!ma || !mb) return 0;
+
+      if (sortBy === 'consistency_desc') {
+        if (mb.consistency !== ma.consistency) return mb.consistency - ma.consistency;
+        return mb.streak - ma.streak;
+      }
+      if (sortBy === 'consistency_asc') {
+        if (ma.consistency !== mb.consistency) return ma.consistency - mb.consistency;
+        return ma.streak - mb.streak;
+      }
+      if (sortBy === 'streak_desc') {
+        if (mb.streak !== ma.streak) return mb.streak - ma.streak;
+        return mb.consistency - ma.consistency;
+      }
+      if (sortBy === 'best_streak_desc') {
+        if (mb.bestStreak !== ma.bestStreak) return mb.bestStreak - ma.bestStreak;
+        return mb.consistency - ma.consistency;
+      }
+      return 0;
+    });
+  }, [filteredHabits, deferredSearchQuery, tierFilter, sortBy, metricsMap]);
+
+  // Habit Banner KPIs
+  const habitBannerStats = useMemo(() => {
+    let totalCompletions = 0;
+    let totalConsistency = 0;
+    let topCurrentStreak = 0;
+    let dueToday = 0;
+    let doneTodayScore = 0;
+
+    for (const habit of filteredHabits) {
+      const m = metricsMap.get(habit.id);
+      if (!m) continue;
+      totalCompletions += m.totalCompletions;
+      totalConsistency += m.consistency;
+      if (m.streak > topCurrentStreak) topCurrentStreak = m.streak;
+      if (m.isDueToday) {
+        dueToday++;
+        doneTodayScore += m.todayRatio;
+      }
+    }
+
+    return {
+      totalCompletions: Number(totalCompletions.toFixed(1)),
+      avgConsistency:
+        filteredHabits.length > 0 ? Math.round(totalConsistency / filteredHabits.length) : 0,
+      topCurrentStreak,
+      dueToday,
+      doneTodayScore: Number(doneTodayScore.toFixed(1)),
+    };
+  }, [filteredHabits, metricsMap]);
+
+  // Period-filtered tasks for Tasks Mode (also excludes tasks orphaned from deleted periods)
+  const validTaskPresetIds = useMemo(() => new Set(taskPresets.map((p) => p.id)), [taskPresets]);
+
+  const filteredTasksForAnalytics = useMemo(() => {
+    const activeTasks =
+      taskPresets.length === 0
+        ? tasks
+        : tasks.filter((t) => !t.setId || validTaskPresetIds.has(t.setId));
+
+    if (selectedTaskPresetId === 'all' || !selectedTaskPresetId) return activeTasks;
+    const defaultPresetId = taskPresets.find((p) => p.isActive)?.id || taskPresets[0]?.id;
+    return activeTasks.filter((t) => {
+      if (t.setId) return t.setId === selectedTaskPresetId;
+      return selectedTaskPresetId === defaultPresetId;
+    });
+  }, [tasks, selectedTaskPresetId, taskPresets, validTaskPresetIds]);
+
+  const taskBannerSummary = useMemo(
+    () => computeTaskAnalytics(filteredTasksForAnalytics, categories).summary,
+    [filteredTasksForAnalytics, categories]
+  );
+
+  const handleSpotlightSelectHabit = useCallback(
+    (habitId: string) => {
+      const matched = filteredHabits.find((h) => h.id === habitId);
+      setTierFilter('all');
+      if (matched) {
+        setSelectedHabitId((prev) => {
+          const next = prev === matched.id ? null : matched.id;
+          setSearchQuery(next ? matched.title : '');
+          return next;
+        });
+      }
+    },
+    [filteredHabits]
+  );
+
+  const habitSetById = useMemo(() => {
+    const map = new Map<string, HabitSet>();
+    for (const set of habitSets) {
+      map.set(set.id, set);
+    }
+    return map;
+  }, [habitSets]);
+
+  const getHabitRoutineLabel = useCallback(
+    (habit: DailyHabit): string => {
+      const ids = getHabitSetIds(habit);
+      if (ids.length === 0) return habitSets[0]?.name || '';
+      return ids
+        .map((id) => habitSetById.get(id)?.name)
+        .filter((name): name is string => Boolean(name))
+        .join(', ');
+    },
+    [habitSetById, habitSets]
+  );
+
+  const isAllRoutinesSelected = selectedSetId === 'all';
 
   if (!user) {
     return (
@@ -200,17 +532,22 @@ export function AnalyticsPage() {
 
   if (loading) {
     return (
-      <div className="max-w-3xl lg:max-w-6xl xl:max-w-7xl mx-auto px-3 sm:px-6 pt-3 md:pt-4 pb-6 md:pb-12 space-y-5">
-        <div className="h-28 rounded-3xl skeleton-shimmer border border-purple-200/60" />
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="h-52 rounded-2xl skeleton-shimmer border border-purple-100/80" />
-          <div className="h-52 rounded-2xl skeleton-shimmer border border-purple-100/80" />
+      <div className="max-w-3xl lg:max-w-6xl xl:max-w-7xl mx-auto px-3 sm:px-6 pt-3 md:pt-4 pb-6 md:pb-12 space-y-4">
+        <div className="h-32 rounded-3xl skeleton-shimmer border border-purple-200/60" />
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div className="lg:col-span-5 h-48 rounded-2xl skeleton-shimmer border border-purple-100/80" />
+          <div className="lg:col-span-4 h-48 rounded-2xl skeleton-shimmer border border-purple-100/80" />
+          <div className="lg:col-span-3 h-48 rounded-2xl skeleton-shimmer border border-purple-100/80" />
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="h-56 rounded-2xl skeleton-shimmer border border-purple-100/80" />
+          <div className="h-56 rounded-2xl skeleton-shimmer border border-purple-100/80" />
         </div>
       </div>
     );
   }
 
-  if (error && habits.length === 0) {
+  if (error && habits.length === 0 && tasks.length === 0) {
     return (
       <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-4 md:pt-6 pb-8 md:pb-12">
         <div className="glass-card p-8 md:p-12 text-center">
@@ -231,59 +568,179 @@ export function AnalyticsPage() {
     );
   }
 
-  if (habits.length === 0) {
-    return (
-      <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-4 md:pt-6 pb-8 md:pb-12">
-        <div className="glass-card p-8 md:p-12 text-center">
-          <div className="flex justify-center mb-4">
-            <TrendingUp className="h-12 w-12 text-purple-400" />
-          </div>
-          <h3 className="text-xl font-semibold text-gray-800 mb-2">No habits yet</h3>
-          <p className="text-gray-600">Create a habit first to see analytics!</p>
-        </div>
-      </div>
-    );
-  }
+  const currentSortLabel =
+    SORT_OPTIONS.find((opt) => opt.value === sortBy)?.label || 'Schedule Order';
 
   return (
     <div className="max-w-3xl lg:max-w-6xl xl:max-w-7xl mx-auto px-3 sm:px-6 pt-3.5 sm:pt-4 md:pt-2 pb-6 md:pb-12">
       {/* Hero Dashboard Overview Banner */}
-      <div className="glass-card p-4 sm:p-6 mb-5 sm:mb-6 bg-gradient-to-br from-[#3b0764] via-[#581c87] to-[#701a75] text-white rounded-3xl border border-pink-400/30 shadow-xl shadow-fuchsia-950/40 relative overflow-hidden">
+      <div className="hero-banner-compact glass-card p-4 sm:p-5 mb-4 sm:mb-5 bg-gradient-to-br from-[#3b0764] via-[#581c87] to-[#701a75] text-white rounded-3xl border border-pink-400/30 shadow-xl shadow-fuchsia-950/40 relative overflow-hidden">
         <div className="absolute -right-12 -bottom-12 w-48 h-48 bg-pink-500/20 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute -left-12 -top-12 w-48 h-48 bg-purple-500/20 rounded-full blur-3xl pointer-events-none" />
-        <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/15 border border-white/25 backdrop-blur-md shadow-2xs">
-              <TrendingUp className="w-5 h-5 text-amber-300" />
+
+        <div className="relative z-10 flex flex-col gap-3.5">
+          {/* Top Row: Title + Dual-Mode Segmented Switcher */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center justify-between sm:justify-start gap-2.5">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/15 border border-white/25 backdrop-blur-md shadow-2xs shrink-0">
+                  <TrendingUp className="w-5 h-5 text-amber-300" />
+                </div>
+                <div className="min-w-0">
+                  <h1 className="hero-banner-title text-lg sm:text-2xl font-black text-white tracking-tight truncate">
+                    Analytics & Insights
+                  </h1>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => loadAnalytics(false)}
+                disabled={isSyncing}
+                title="Refresh analytics"
+                aria-label="Refresh analytics"
+                className="h-8 w-8 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 flex items-center justify-center text-purple-200 hover:text-white transition shrink-0 disabled:opacity-60"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
+              </button>
             </div>
-            <h1 className="text-xl sm:text-2xl font-black text-white tracking-tight">
-              Analytics & Insights
-            </h1>
+
+            {/* Dual-Mode Segmented Capsule */}
+            <div
+              role="tablist"
+              aria-label="Analytics Mode"
+              className="grid grid-cols-2 p-1 rounded-2xl bg-black/25 border border-white/15 backdrop-blur-md w-full sm:w-auto sm:min-w-[260px]"
+            >
+              <button
+                type="button"
+                role="tab"
+                data-sound="switch"
+                aria-selected={activeMode === 'habits'}
+                onClick={() => setActiveMode('habits')}
+                className={`flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all ${
+                  activeMode === 'habits'
+                    ? 'bg-gradient-to-r from-purple-500 via-fuchsia-500 to-pink-500 text-white shadow-md shadow-pink-500/30'
+                    : 'text-purple-200 hover:text-white hover:bg-white/10'
+                }`}
+              >
+                <Activity className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                <span>Habits</span>
+                <span className="ml-0.5 px-1.5 py-0.5 rounded-md bg-black/20 text-[10px] font-bold leading-none">
+                  {filteredHabits.length}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                role="tab"
+                data-sound="switch"
+                aria-selected={activeMode === 'tasks'}
+                onClick={() => setActiveMode('tasks')}
+                className={`flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all ${
+                  activeMode === 'tasks'
+                    ? 'bg-gradient-to-r from-purple-500 via-fuchsia-500 to-pink-500 text-white shadow-md shadow-pink-500/30'
+                    : 'text-purple-200 hover:text-white hover:bg-white/10'
+                }`}
+              >
+                <ListChecks className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                <span>Tasks</span>
+                <span className="ml-0.5 px-1.5 py-0.5 rounded-md bg-black/20 text-[10px] font-bold leading-none">
+                  {taskBannerSummary.totalTasks}
+                </span>
+              </button>
+            </div>
           </div>
 
-          <div className="grid grid-cols-[0.8fr_1.4fr_1.1fr] gap-1 sm:gap-2 lg:gap-3 bg-white/10 backdrop-blur-md p-2.5 sm:p-3 xl:p-3.5 rounded-2xl border border-white/15 text-center w-full sm:flex-1 sm:max-w-md md:max-w-lg lg:max-w-xl xl:max-w-2xl">
-            <div className="px-1.5 sm:px-3 py-0.5 min-w-0">
-              <div className="text-[10px] sm:text-xs text-purple-200 uppercase font-bold tracking-wider whitespace-nowrap">
-                Habits
+          {/* Dynamic KPI Summary Strip */}
+          {activeMode === 'habits' ? (
+            <div className="hero-banner-stats grid grid-cols-4 gap-1.5 sm:gap-2.5 bg-white/10 backdrop-blur-md p-2 sm:p-2.5 rounded-2xl border border-white/15 text-center">
+              <div className="px-1 sm:px-2 py-0.5 min-w-0">
+                <div className="text-[9.5px] sm:text-[11px] text-purple-200 uppercase font-bold tracking-wider truncate">
+                  Today
+                </div>
+                <div className="hero-banner-stats-val text-sm sm:text-lg font-black text-white truncate">
+                  {habitBannerStats.dueToday === 0
+                    ? 'Rest'
+                    : `${habitBannerStats.doneTodayScore}/${habitBannerStats.dueToday}`}
+                </div>
               </div>
-              <div className="text-base sm:text-lg font-black text-white">{filteredHabits.length}</div>
+
+              <div className="px-1 sm:px-2 py-0.5 border-l border-white/15 min-w-0">
+                <div className="text-[9.5px] sm:text-[11px] text-purple-200 uppercase font-bold tracking-wider truncate">
+                  Avg Rate
+                </div>
+                <div className="hero-banner-stats-val text-sm sm:text-lg font-black text-pink-300">
+                  {habitBannerStats.avgConsistency}%
+                </div>
+              </div>
+
+              <div className="px-1 sm:px-2 py-0.5 border-l border-white/15 min-w-0">
+                <div className="text-[9.5px] sm:text-[11px] text-purple-200 uppercase font-bold tracking-wider truncate">
+                  Top Streak
+                </div>
+                <div className="hero-banner-stats-val text-sm sm:text-lg font-black text-amber-300 inline-flex items-center justify-center gap-1">
+                  <Flame className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-300 shrink-0" />
+                  <span>{habitBannerStats.topCurrentStreak}d</span>
+                </div>
+              </div>
+
+              <div className="px-1 sm:px-2 py-0.5 border-l border-white/15 min-w-0">
+                <div className="text-[9.5px] sm:text-[11px] text-purple-200 uppercase font-bold tracking-wider truncate">
+                  Completions
+                </div>
+                <div className="hero-banner-stats-val text-sm sm:text-lg font-black text-emerald-300 inline-flex items-center justify-center gap-1">
+                  <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-300 shrink-0 hidden sm:inline" />
+                  <span>{habitBannerStats.totalCompletions}</span>
+                </div>
+              </div>
             </div>
-            <div className="px-2 sm:px-4 py-0.5 border-x border-white/15 min-w-0">
-              <div className="text-[10px] sm:text-xs text-purple-200 uppercase font-bold tracking-wider whitespace-nowrap">
-                Completions
+          ) : (
+            <div className="hero-banner-stats grid grid-cols-4 gap-1.5 sm:gap-2.5 bg-white/10 backdrop-blur-md p-2 sm:p-2.5 rounded-2xl border border-white/15 text-center">
+              <div className="px-1 sm:px-2 py-0.5 min-w-0">
+                <div className="text-[9.5px] sm:text-[11px] text-purple-200 uppercase font-bold tracking-wider truncate">
+                  Done Rate
+                </div>
+                <div className="hero-banner-stats-val text-sm sm:text-lg font-black text-pink-300">
+                  {taskBannerSummary.completionRate}%
+                </div>
               </div>
-              <div className="text-base sm:text-lg font-black text-amber-300 flex items-center justify-center gap-1">
-                <CheckCircle2 className="w-4 h-4 text-amber-300" />
-                {totalCompletions}
+
+              <div className="px-1 sm:px-2 py-0.5 border-l border-white/15 min-w-0">
+                <div className="text-[9.5px] sm:text-[11px] text-purple-200 uppercase font-bold tracking-wider truncate">
+                  Pending
+                </div>
+                <div className="hero-banner-stats-val text-sm sm:text-lg font-black text-white">
+                  {taskBannerSummary.pendingTasks}
+                </div>
+              </div>
+
+              <div className="px-1 sm:px-2 py-0.5 border-l border-white/15 min-w-0">
+                <div className="text-[9.5px] sm:text-[11px] text-purple-200 uppercase font-bold tracking-wider truncate">
+                  Completed
+                </div>
+                <div className="hero-banner-stats-val text-sm sm:text-lg font-black text-emerald-300 inline-flex items-center justify-center gap-1">
+                  <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-300 shrink-0 hidden sm:inline" />
+                  <span>{taskBannerSummary.completedTasks}</span>
+                </div>
+              </div>
+
+              <div className="px-1 sm:px-2 py-0.5 border-l border-white/15 min-w-0">
+                <div className="text-[9.5px] sm:text-[11px] text-purple-200 uppercase font-bold tracking-wider truncate">
+                  Overdue
+                </div>
+                <div
+                  className={`hero-banner-stats-val text-sm sm:text-lg font-black inline-flex items-center justify-center gap-1 ${
+                    taskBannerSummary.overdueCount > 0 ? 'text-rose-300' : 'text-amber-300'
+                  }`}
+                >
+                  {taskBannerSummary.overdueCount > 0 && (
+                    <AlertTriangle className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-rose-300 shrink-0 hidden sm:inline" />
+                  )}
+                  <span>{taskBannerSummary.overdueCount}</span>
+                </div>
               </div>
             </div>
-            <div className="px-1.5 sm:px-3 py-0.5 min-w-0">
-              <div className="text-[10px] sm:text-xs text-purple-200 uppercase font-bold tracking-wider whitespace-nowrap">
-                Consistency
-              </div>
-              <div className="text-base sm:text-lg font-black text-pink-300">{avgConsistency}%</div>
-            </div>
-          </div>
+          )}
         </div>
       </div>
 
@@ -293,126 +750,372 @@ export function AnalyticsPage() {
         </div>
       )}
 
-      {/* Control Bar */}
-      <div className="mb-4 sm:mb-6 flex flex-col gap-2 sm:gap-3">
-        <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 sm:gap-3 w-full">
-          <RoutineSelectorDropdown
-            habitSets={sortedHabitSets}
-            selectedSetId={selectedSetId}
-            onSelect={(id) => {
-              setSelectedSetId(id);
-              setSelectedHabitId(null);
-            }}
-            headerLabel="Select Routine"
-          />
+      {/* TAB 1: HABITS ANALYTICS */}
+      {activeMode === 'habits' ? (
+        activeHabits.length === 0 && orphanedHabits.length === 0 ? (
+          <div className="glass-card p-8 md:p-12 text-center rounded-2xl border border-purple-200/75 bg-white/95">
+            <div className="flex justify-center mb-3">
+              <Activity className="h-11 w-11 text-purple-400" />
+            </div>
+            <h3 className="text-lg font-bold text-gray-800 mb-1.5">No habits yet</h3>
+            <p className="text-sm text-gray-600">
+              Create a daily habit first to unlock momentum charts and streak analytics!
+            </p>
+          </div>
+        ) : (
+          <>
+            {/* Orphaned Habits Cleanup Notice (only shown if leftover records exist from deleted routines) */}
+            {orphanedHabits.length > 0 && (
+              <div className="mb-4 px-3.5 py-2.5 rounded-2xl bg-amber-50/95 border border-amber-200/90 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shadow-2xs">
+                <div className="flex items-start sm:items-center gap-2 text-xs text-amber-900 min-w-0">
+                  <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5 sm:mt-0" />
+                  <p className="font-medium leading-relaxed">
+                    Hidden <strong>{orphanedHabits.length}</strong> leftover habit
+                    {orphanedHabits.length > 1 ? 's' : ''} from deleted routines (
+                    <span className="font-bold">
+                      {orphanedHabits
+                        .slice(0, 3)
+                        .map((h) => h.title)
+                        .join(', ')}
+                      {orphanedHabits.length > 3 ? ` +${orphanedHabits.length - 3}` : ''}
+                    </span>
+                    ). They are excluded from your stats.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsCleanupConfirmOpen(true)}
+                  disabled={isCleaningOrphans}
+                  className="shrink-0 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shadow-2xs transition disabled:opacity-50"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Clean up</span>
+                </button>
+              </div>
+            )}
 
-          {/* Habit Selector Dropdown */}
-          <div className="relative custom-select-container flex-1 min-w-0 sm:max-w-xs">
-            <button
-              type="button"
-              onClick={() => setIsHabitDropdownOpen(!isHabitDropdownOpen)}
-              className="w-full flex items-center justify-between min-h-[38px] bg-white/90 backdrop-blur-md border border-purple-200 hover:border-purple-300 rounded-xl px-2.5 sm:px-3 py-1.5 text-xs sm:text-sm text-purple-900 shadow-xs transition-all font-semibold focus:outline-none"
-            >
-              <span className="truncate">
-                {selectedHabitId
-                  ? filteredHabits.find((h) => h.id === selectedHabitId)?.title
-                  : 'All Habits'}
-              </span>
-              <ChevronDown
-                className={`ml-1 h-3.5 w-3.5 text-purple-500 flex-shrink-0 transition-transform duration-200 ${
-                  isHabitDropdownOpen ? 'rotate-180' : ''
-                }`}
-              />
-            </button>
+            {/* Executive Overview Bento Grid */}
+            <HabitsOverviewBento
+              habits={filteredHabits}
+              allHabits={activeHabits}
+              habitSets={habitSets}
+              showRoutineLabel={isAllRoutinesSelected}
+              metricsMap={metricsMap}
+              onSelectHabit={handleSpotlightSelectHabit}
+            />
 
-            {isHabitDropdownOpen && (
-              <div className="absolute right-0 sm:left-0 top-full mt-1 z-[100] w-56 bg-white border border-purple-200 rounded-xl shadow-xl max-h-56 overflow-y-auto py-1 modal-enter">
+            {/* Unified Glass Control Bar */}
+            <div className="glass-card p-2.5 sm:p-3 mb-4 sm:mb-5 rounded-2xl border border-purple-200/75 bg-white/90 flex flex-col lg:flex-row lg:items-center gap-2.5 relative z-20">
+              {/* Row 1 on mobile: Routine + Sort */}
+              <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 lg:shrink-0">
+                <RoutineSelectorDropdown
+                  habitSets={sortedHabitSets}
+                  selectedSetId={selectedSetId}
+                  onSelect={(id) => {
+                    setSelectedSetId(id);
+                    setSelectedHabitId(null);
+                    setSearchQuery('');
+                  }}
+                  includeAllOption={habitSets.length > 1}
+                  allOptionLabel="All Routines"
+                  headerLabel="Select Routine"
+                  className="sm:w-52"
+                />
+
+                {/* Sort Dropdown */}
+                <div className="relative analytics-sort-dropdown min-w-0 flex-1 sm:flex-initial sm:w-48">
+                  <button
+                    type="button"
+                    data-sound="switch"
+                    aria-expanded={isSortOpen}
+                    onClick={() => setIsSortOpen((prev) => !prev)}
+                    className="flex min-h-[36px] sm:min-h-[38px] w-full items-center justify-between rounded-xl border border-purple-200 bg-white px-2.5 sm:px-3 py-1.5 text-xs sm:text-sm font-semibold text-gray-900 shadow-2xs transition-all hover:border-purple-400 focus:outline-none"
+                  >
+                    <div className="flex items-center gap-1.5 truncate">
+                      <ArrowUpDown className="h-3.5 w-3.5 text-purple-600 shrink-0" />
+                      <span className="truncate font-bold">{currentSortLabel}</span>
+                    </div>
+                    <ChevronDown
+                      className={`ml-1.5 h-3.5 w-3.5 text-purple-500 shrink-0 transition-transform duration-200 ${
+                        isSortOpen ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
+
+                  {isSortOpen && (
+                    <div className="modal-enter absolute right-0 sm:left-0 top-full z-[100] mt-1.5 w-56 rounded-xl border-2 border-purple-300 bg-white py-1.5 shadow-[0_16px_36px_rgba(120,87,255,0.3)]">
+                      <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                        Sort Habits By
+                      </div>
+                      {SORT_OPTIONS.map((opt) => (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          data-sound="switch"
+                          onClick={() => {
+                            setSortBy(opt.value);
+                            setIsSortOpen(false);
+                          }}
+                          className={`w-full text-left px-3 py-2 text-xs font-semibold transition flex items-center justify-between hover:bg-purple-50 ${
+                            sortBy === opt.value
+                              ? 'bg-purple-50 text-purple-800 font-bold'
+                              : 'text-gray-700'
+                          }`}
+                        >
+                          <span>{opt.label}</span>
+                          {sortBy === opt.value && (
+                            <span className="w-1.5 h-1.5 rounded-full bg-purple-600" />
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Quick Filter Pills */}
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 lg:pb-0 lg:shrink-0">
+                <button
+                  type="button"
+                  data-sound="switch"
+                  onClick={() => {
+                    setTierFilter('all');
+                    setSelectedHabitId(null);
+                  }}
+                  className={`px-2.5 py-1.5 rounded-xl text-xs font-bold border transition whitespace-nowrap ${
+                    tierFilter === 'all' && !selectedHabitId
+                      ? 'bg-purple-600 text-white border-purple-600 shadow-2xs'
+                      : 'bg-white text-slate-600 border-purple-200/80 hover:bg-purple-50'
+                  }`}
+                >
+                  All ({filteredHabits.length})
+                </button>
+                <button
+                  type="button"
+                  data-sound="switch"
+                  onClick={() => {
+                    setTierFilter('master');
+                    setSelectedHabitId(null);
+                    setSearchQuery('');
+                  }}
+                  className={`px-2.5 py-1.5 rounded-xl text-xs font-bold border transition whitespace-nowrap inline-flex items-center gap-1 ${
+                    tierFilter === 'master' && !selectedHabitId
+                      ? 'bg-gradient-to-r from-amber-500 to-pink-500 text-white border-transparent shadow-2xs'
+                      : 'bg-white text-slate-600 border-purple-200/80 hover:bg-amber-50'
+                  }`}
+                >
+                  <Award className="w-3.5 h-3.5" />
+                  <span>Master 80%+</span>
+                </button>
+                <button
+                  type="button"
+                  data-sound="switch"
+                  onClick={() => {
+                    setTierFilter('focus');
+                    setSelectedHabitId(null);
+                    setSearchQuery('');
+                  }}
+                  className={`px-2.5 py-1.5 rounded-xl text-xs font-bold border transition whitespace-nowrap inline-flex items-center gap-1 ${
+                    tierFilter === 'focus' && !selectedHabitId
+                      ? 'bg-rose-500 text-white border-rose-500 shadow-2xs'
+                      : 'bg-white text-slate-600 border-purple-200/80 hover:bg-rose-50'
+                  }`}
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Needs Focus &lt;50%</span>
+                </button>
+              </div>
+
+              {/* Unified Search + Habit Picker Combobox (zero extra toolbar clutter) */}
+              <div className="relative flex-1 min-w-0 analytics-habit-combobox">
+                <input
+                  aria-label="Search or pick a habit"
+                  placeholder="Search or pick habit..."
+                  value={searchQuery}
+                  onFocus={() => setIsHabitPickerOpen(true)}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    setSelectedHabitId(null);
+                    setIsHabitPickerOpen(true);
+                  }}
+                  className={`w-full min-h-[36px] sm:min-h-[38px] pr-14 bg-white border rounded-xl text-xs sm:text-sm placeholder:text-gray-400 shadow-2xs focus:border-purple-400 focus:outline-none transition-all ${
+                    selectedHabitId
+                      ? 'border-purple-400 text-purple-900 font-bold bg-purple-50/40'
+                      : 'border-purple-200 text-gray-700'
+                  }`}
+                  style={{ paddingLeft: '2.1rem' }}
+                />
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-purple-600 pointer-events-none" />
+
+                <div className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-0.5">
+                  {(searchQuery || selectedHabitId || tierFilter !== 'all') && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedHabitId(null);
+                        setSearchQuery('');
+                        setTierFilter('all');
+                      }}
+                      className="text-gray-400 hover:text-purple-600 p-1 rounded-lg transition"
+                      title="Clear filters"
+                      aria-label="Clear filters"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    data-sound="switch"
+                    onClick={() => setIsHabitPickerOpen((prev) => !prev)}
+                    className="text-purple-500 hover:text-purple-700 hover:bg-purple-50 p-1 rounded-lg transition"
+                    title="Browse all habits"
+                    aria-label="Browse all habits"
+                    aria-expanded={isHabitPickerOpen}
+                  >
+                    <ChevronDown
+                      className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                        isHabitPickerOpen ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                {isHabitPickerOpen && (
+                  <div className="modal-enter absolute right-0 left-0 top-full z-[120] mt-1.5 rounded-xl border-2 border-purple-300 bg-white py-1.5 shadow-[0_16px_36px_rgba(120,87,255,0.28)] max-h-64 overflow-y-auto">
+                    <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-gray-400 flex items-center justify-between">
+                      <span>Jump to Habit</span>
+                      <span>{filteredHabits.length} total</span>
+                    </div>
+
+                    <button
+                      type="button"
+                      data-sound="switch"
+                      onClick={() => {
+                        setSelectedHabitId(null);
+                        setSearchQuery('');
+                        setIsHabitPickerOpen(false);
+                      }}
+                      className={`w-full text-left px-3 py-2 text-xs font-semibold transition flex items-center justify-between hover:bg-purple-50 ${
+                        !selectedHabitId && !searchQuery
+                          ? 'bg-purple-50 text-purple-800 font-bold'
+                          : 'text-gray-700'
+                      }`}
+                    >
+                      <span>Show All Habits</span>
+                      {!selectedHabitId && !searchQuery && (
+                        <span className="w-1.5 h-1.5 rounded-full bg-purple-600" />
+                      )}
+                    </button>
+
+                    {pickerHabitOptions.length > 0 ? (
+                      pickerHabitOptions.map((h) => {
+                        const m = metricsMap.get(h.id);
+                        const isPicked = selectedHabitId === h.id;
+                        const routineText = isAllRoutinesSelected ? getHabitRoutineLabel(h) : '';
+                        return (
+                          <button
+                            key={h.id}
+                            type="button"
+                            data-sound="switch"
+                            onClick={() => {
+                              setSelectedHabitId(h.id);
+                              setSearchQuery(h.title);
+                              setTierFilter('all');
+                              setIsHabitPickerOpen(false);
+                            }}
+                            className={`w-full text-left px-3 py-2 text-xs transition flex items-center justify-between gap-2 hover:bg-purple-50 ${
+                              isPicked
+                                ? 'bg-purple-50 text-purple-900 font-bold'
+                                : 'text-gray-700 font-medium'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span
+                                className="w-2 h-2 rounded-full shrink-0"
+                                style={{ backgroundColor: getHabitColorHex(h, activeHabits) }}
+                              />
+                              <div className="min-w-0">
+                                <div className="truncate leading-tight">{h.title}</div>
+                                {routineText && (
+                                  <div className="text-[10px] text-slate-400 font-semibold truncate leading-tight mt-0.5">
+                                    {routineText}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                            {m && (
+                              <div className="flex items-center gap-1.5 shrink-0 text-[10.5px] font-bold">
+                                <span className="text-purple-700">{m.consistency}%</span>
+                                <span className="text-orange-500 inline-flex items-center gap-0.5">
+                                  <Flame className="w-2.5 h-2.5" />
+                                  {m.streak}d
+                                </span>
+                              </div>
+                            )}
+                          </button>
+                        );
+                      })
+                    ) : (
+                      <div className="px-3 py-3 text-xs text-slate-400 text-center font-medium">
+                        No matching habits
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* 2-Column Responsive Bento Grid of Habit Cards */}
+            {habitsToDisplay.length > 0 ? (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 sm:gap-4 list-stagger">
+                {habitsToDisplay.map((habit) => (
+                  <HabitAnalyticsCard
+                    key={habit.id}
+                    habit={habit}
+                    habits={activeHabits}
+                    habitSets={habitSets}
+                    metrics={metricsMap.get(habit.id)}
+                    showRoutineBadge={isAllRoutinesSelected}
+                    forceFullSpan={habitsToDisplay.length === 1}
+                    onRequestReset={setResetTargetHabit}
+                    isResetting={isResetting}
+                    onEditHistoryDate={(h, dateStr) =>
+                      setEditingHistory({ habit: h, dateString: dateStr })
+                    }
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="glass-card p-8 text-center text-gray-500 rounded-2xl border border-purple-100 bg-white/95">
+                <Search className="w-8 h-8 text-purple-300 mx-auto mb-2" />
+                <p className="font-bold text-sm text-gray-700">
+                  No habits match your current filter
+                </p>
                 <button
                   type="button"
                   onClick={() => {
                     setSelectedHabitId(null);
-                    setIsHabitDropdownOpen(false);
+                    setSearchQuery('');
+                    setTierFilter('all');
                   }}
-                  className={`w-full text-left px-3 py-1.5 text-xs transition-all hover:bg-purple-50 font-semibold ${
-                    !selectedHabitId ? 'text-purple-700 bg-purple-50/50' : 'text-gray-600'
-                  }`}
+                  className="mt-3 px-3.5 py-1.5 rounded-xl bg-purple-100 hover:bg-purple-200 text-purple-800 text-xs font-bold transition"
                 >
-                  Show All Habits
+                  Reset Filters
                 </button>
-                {filteredHabits.map((h) => (
-                  <button
-                    key={h.id}
-                    type="button"
-                    onClick={() => {
-                      setSelectedHabitId(h.id);
-                      setSearchQuery('');
-                      setIsHabitDropdownOpen(false);
-                    }}
-                    className={`w-full text-left px-3 py-1.5 text-xs transition-all hover:bg-purple-50 flex items-center justify-between ${
-                      selectedHabitId === h.id
-                        ? 'text-purple-700 bg-purple-50/50 font-bold'
-                        : 'text-gray-700'
-                    }`}
-                  >
-                    <span className="truncate">{h.title}</span>
-                    {selectedHabitId === h.id && (
-                      <span className="h-1.5 w-1.5 rounded-full bg-purple-500" />
-                    )}
-                  </button>
-                ))}
               </div>
             )}
-          </div>
-        </div>
-
-        {/* Search Input */}
-        <div className="relative w-full">
-          <input
-            aria-label="Search habits"
-            placeholder="Search habit..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full min-h-[38px] pr-8 bg-white/90 backdrop-blur-md border border-purple-200 rounded-xl text-xs sm:text-sm text-gray-700 placeholder:text-gray-400 shadow-xs focus:border-purple-300 focus:outline-none transition-all"
-            style={{ paddingLeft: '2.2rem' }}
-          />
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-purple-600 pointer-events-none flex-shrink-0" />
-          {(searchQuery || selectedHabitId) && (
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedHabitId(null);
-                setSearchQuery('');
-              }}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-purple-600 text-xs font-bold p-1"
-              title="Reset filters"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Detailed Habit Analytics Cards */}
-      <div className="space-y-3 sm:space-y-4 md:space-y-6 list-stagger">
-        {habitsToDisplay.length > 0 ? (
-          habitsToDisplay.map((habit) => (
-            <HabitAnalyticsCard
-              key={habit.id}
-              habit={habit}
-              habits={habits}
-              habitSets={habitSets}
-              onRequestReset={setResetTargetHabit}
-              isResetting={isResetting}
-              onEditHistoryDate={(h, dateStr) => setEditingHistory({ habit: h, dateString: dateStr })}
-            />
-          ))
-        ) : (
-          <div className="glass-card p-8 text-center text-gray-500 rounded-2xl border border-purple-100 bg-white/90">
-            <Search className="w-8 h-8 text-purple-300 mx-auto mb-2" />
-            <p className="font-bold text-sm text-gray-700">No habits found matching your search</p>
-          </div>
-        )}
-      </div>
+          </>
+        )
+      ) : (
+        /* TAB 2: TASKS ANALYTICS */
+        <TasksAnalyticsView
+          tasks={filteredTasksForAnalytics}
+          categories={categories}
+          presets={taskPresets}
+          selectedPresetId={selectedTaskPresetId || 'all'}
+          onSelectPreset={setSelectedTaskPresetId}
+        />
+      )}
 
       <EditHabitHistoryModal
         isOpen={editingHistory !== null}
@@ -427,8 +1130,8 @@ export function AnalyticsPage() {
         title="Reset Data?"
         description={
           <>
-            Are you sure you want to reset all tracking data for "
-            <strong>{resetTargetHabit?.title}</strong>"?
+            Are you sure you want to reset all tracking data for &quot;
+            <strong>{resetTargetHabit?.title}</strong>&quot;?
             <br />
             <br />
             Your streak and completions will become 0. This cannot be undone.
@@ -441,6 +1144,28 @@ export function AnalyticsPage() {
         icon={<RefreshCw className="h-6 w-6 text-rose-600" />}
         onCancel={() => setResetTargetHabit(null)}
         onConfirm={handleResetConfirm}
+      />
+
+      <ConfirmDialog
+        isOpen={isCleanupConfirmOpen}
+        title="Clean Up Leftover Habits?"
+        description={
+          <>
+            Permanently delete <strong>{orphanedHabits.length}</strong> habit
+            {orphanedHabits.length > 1 ? 's' : ''} belonging to routines that no longer exist (
+            <strong>{orphanedHabits.map((h) => h.title).join(', ')}</strong>)?
+            <br />
+            <br />
+            This removes leftover records from your database and cannot be undone.
+          </>
+        }
+        confirmLabel="Clean Up"
+        loadingLabel="Cleaning..."
+        isLoading={isCleaningOrphans}
+        tone="danger"
+        icon={<Trash2 className="h-6 w-6 text-rose-600" />}
+        onCancel={() => setIsCleanupConfirmOpen(false)}
+        onConfirm={handleCleanupOrphans}
       />
     </div>
   );

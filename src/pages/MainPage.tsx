@@ -4,6 +4,7 @@ import {
   ListChecks,
   TrendingUp,
 } from 'lucide-react';
+import { useDataRefresh } from '@/context/DataRefreshContext';
 
 const importTasksPage = () => import('@/pages/TasksPage');
 const importHabitsPage = () => import('@/pages/HabitsPage');
@@ -32,6 +33,7 @@ function PageSkeleton() {
 export function MainPage() {
   const [currentPage, setCurrentPage] = useState<Page>('tasks');
   const [visitedPages, setVisitedPages] = useState<Set<Page>>(() => new Set(['tasks']));
+  const { refreshAnalytics } = useDataRefresh();
 
   // Prefetch sibling route chunks during browser idle time for 0ms first tab switch
   useEffect(() => {
@@ -59,6 +61,9 @@ export function MainPage() {
 
   const handlePageChange = (page: Page) => {
     if (page === currentPage) return;
+    if (page === 'analytics' && visitedPages.has('analytics')) {
+      refreshAnalytics();
+    }
     startTransition(() => {
       setVisitedPages((prev) => {
         if (prev.has(page)) return prev;

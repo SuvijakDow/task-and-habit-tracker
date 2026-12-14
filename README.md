@@ -33,10 +33,16 @@ A fast, modular productivity web application for managing period-based tasks, da
 - **Link Smart Chips**: 🔗 Attach auto-detected URL chips (YouTube workouts, Notion notes, study courses, GitHub, Drive, etc.) with custom labels and icons directly on Habit cards and Table rows.
 - **Dual View Modes**: Switch between **Card/List View** (split into Today's Scheduled vs. Other Days) and **Table View** with search (including link chip labels/URLs) and multi-select deletion.
 
-### 📊 Analytics & History
-- **Contribution Heatmap**: GitHub-style activity heatmap showing consistency intensity across tracked history.
-- **Editable Past History**: Click any past date on the heatmap or 7-day strip to set **Completed**, **Partial**, **Not Scheduled (Excused)**, or **Missed** without losing streak accuracy.
-- **Consistency Tiers & Streaks**: Real-time streak calculation, fractional total completion scoring, and rank badges (`Building Habit`, `High Momentum`, `Master`).
+### 📊 Dual-Mode Analytics & Insights (Bento Dashboard)
+- **Dual-Mode Switcher (`Habits | Tasks`)**: Switch seamlessly between **Habits Analytics** and **Tasks Analytics** inside a unified hero dashboard with dynamic 4-KPI summaries and instant background sync across pages.
+- **Habits Bento Overview**:
+  - **14-Day Momentum Trend**: Interactive daily completion bar chart with tap/hover inspection across the active routine (or `All Routines`).
+  - **Weekday Rhythm (`Sun`–`Sat`)**: 90-day consistency breakdown styled with the Thai day-of-week palette, highlighting peak and lowest-rhythm days.
+  - **Today's Pace & Spotlight**: Live progress bar for today's scheduled habits plus clickable **Top Performer** and **Needs Focus** cards.
+  - **Unified Control Bar & Search-Picker Combobox**: Single-row Routine selector (`All Routines` with contextual routine badges & leftover orphan cleanup), Sort By (`Schedule`, `Consistency ↑↓`, `Streak ↓`, `Best Streak ↓`), Quick Tier filters (`All`, `Master 80%+`, `Needs Focus <50%`), and an integrated **Search / Habit Picker Combobox** showing color dots, consistency %, and streaks.
+  - **2-Column Bento Habit Cards**: Compact cards featuring **Current Streak 🔥** (preserving active streaks while today is still in progress), **Best Streak 🏆**, fractional **Total Completions**, an **SVG Circular Consistency Ring**, attached **Link Smart Chips**, and a 7-day strip that smoothly expands full-width to the **Full Contribution Heatmap**.
+- **Tasks Bento Overview**: Period-scoped (or `All Periods`) **Completion Mastery** donut + subtask progress bar, **Deadline Health** stacked distribution, **Next 7 Days Load** bar chart (matching Calendar's Smart Adaptive subtask deduplication), **Category Breakdown** with true hex colors, and a **Priority Radar** for overdue, due-soon, and pinned tasks.
+- **Contribution Heatmap & Editable History**: GitHub-style activity heatmap with an instant hover/focus status readout bar and Today highlight ring; click any past date to edit **Completed**, **Partial**, **Not Scheduled (Excused)**, or **Missed** (pre-selecting the actual saved status) with optimistic UI updates and audio feedback.
 
 ### 🎨 Themes, Micro-Interactions & Backup
 - **60–120 FPS UI Architecture**: Optimistic Firestore mutations, isolated Add/Edit modal states, `React.memo` + `O(1)` category/date-set lookups, `content-visibility: auto` list virtualization, idle/hover route chunk prefetching, and a GPU-composited stationary ambient canvas.
@@ -134,7 +140,8 @@ src/
 │   ├── fontUtils.ts                    # Curated Thai/English font registry & dynamic loader
 │   ├── gradientUtils.ts                # Gradient vs. Solid color mode switcher
 │   ├── habitSchedule.ts                # Pure habit time-slot, schedule formatting & sorting helpers
-│   ├── habitStats.ts                   # Pure streak, consistency & fractional completion math
+│   ├── habitStats.ts                   # Pure streak, best streak, consistency, 14d momentum & weekday rhythm math
+│   ├── taskStats.ts                    # Pure task completion, deadline health, category & 7-day workload analytics
 │   └── taskUtils.ts                    # Effective deadline sorting, subtask sorting & task filtering
 ├── services/
 │   ├── accountService.ts               # Module resets & full Firestore user data cleanup
@@ -151,7 +158,7 @@ src/
 │   ├── tasks/                          # TaskItem, TasksTable, TasksFilterBar, TaskSmartChip, SubtaskDateControl
 │   │   └── calendar/                   # TaskCalendarModal, CalendarMonthView, CalendarDayInspector, CalendarWeekView, CalendarMonthYearPicker, CalendarDragOverlay, useCalendarDrag, useCalendarSwipe
 │   ├── habits/                         # HabitCard, HabitFormModal, HabitsTable, HabitTimeline, ContributionHeatmap, RoutineSelectorDropdown
-│   ├── analytics/                      # HabitAnalyticsCard
+│   ├── analytics/                      # HabitsOverviewBento, HabitAnalyticsCard, TasksAnalyticsView
 │   ├── settings/                       # SettingsModal, ProfileThemeTab, DataDangerZoneTab, ImportBackupDialog, DeleteAccountDialog
 │   └── modals/                         # CategoriesModal, TaskFormModal, ManageTaskPresetsModal, ManageHabitSetsModal, WeeklyScheduleModal, EditHabitHistoryModal
 ├── pages/
@@ -159,7 +166,7 @@ src/
 │   ├── MainPage.tsx                    # Lazy-loaded tab router with idle/hover chunk prefetching
 │   ├── TasksPage.tsx                   # Task Hub orchestrator with progressive rendering
 │   ├── HabitsPage.tsx                  # Daily Habits orchestrator
-│   └── AnalyticsPage.tsx               # Habit Analytics & Insights orchestrator
+│   └── AnalyticsPage.tsx               # Dual-Mode (Habits & Tasks) Bento Analytics orchestrator
 ├── App.tsx
 ├── main.tsx
 └── index.css                           # Global theme tokens, animations & Solid Color Mode overrides
