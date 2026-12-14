@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, useDeferredValue, memo } from 'react';
 import { Task, Category } from '@/types';
-import { CalendarDays, Check, CheckCircle2, ChevronDown, Copy, ListChecks, ListTodo, Pencil, RefreshCw, Star, Trash2 } from 'lucide-react';
+import { CalendarDays, Check, CheckCircle2, ChevronDown, Copy, ListChecks, ListTodo, Pencil, Star, Trash2 } from 'lucide-react';
 import {
   sortIncompleteTasks,
   sortCompletedTasks,
@@ -15,18 +15,14 @@ import { hexToRgba } from '@/utils/colorUtils';
 import { buildCategoryMap, resolveCategoryDisplay } from '@/utils/categoryUtils';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { TaskSmartChip } from './TaskSmartChip';
-import { TasksFilterBar } from './TasksFilterBar';
 import { SubtaskDateControl, NextSubtaskBadge } from './SubtaskDateControl';
 
 interface Props {
   tasks: Task[];
   categories: Category[];
   searchQuery: string;
-  onSearchChange: (value: string) => void;
   categoryFilter: string;
-  onCategoryFilterChange: (value: string) => void;
   quickFilter: QuickFilter;
-  onQuickFilterChange: (value: QuickFilter) => void;
   onToggleCompletion: (taskId: string, currentStatus: boolean) => void;
   onToggleStar?: (taskId: string, currentStarred: boolean) => void;
   onToggleSubtask?: (taskId: string, subtaskId: string) => void;
@@ -44,11 +40,8 @@ const TasksTable = memo(function TasksTable({
   tasks,
   categories,
   searchQuery,
-  onSearchChange,
   categoryFilter,
-  onCategoryFilterChange,
   quickFilter,
-  onQuickFilterChange,
   onToggleCompletion,
   onToggleStar,
   onToggleSubtask,
@@ -457,7 +450,11 @@ const TasksTable = memo(function TasksTable({
                         )}
                       </td>
                       <td className={`px-3.5 ${tdPaddingClass} whitespace-nowrap border-r border-purple-100/70 text-center`}>
-                        {t.dueDate ? (
+                        {t.isCompleted ? (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            Completed
+                          </span>
+                        ) : t.dueDate ? (
                           (() => {
                             const deadlineStatus = getDeadlineStatus(t.dueDate);
                             return deadlineStatus ? (
@@ -570,64 +567,59 @@ const TasksTable = memo(function TasksTable({
   };
 
   return (
-    <div className="space-y-6">
-      <TasksFilterBar
-        searchQuery={searchQuery}
-        onSearchChange={onSearchChange}
-        categoryFilter={categoryFilter}
-        onCategoryFilterChange={onCategoryFilterChange}
-        quickFilter={quickFilter}
-        onQuickFilterChange={onQuickFilterChange}
-        categories={categories}
-      >
-        <div className="mt-2 sm:mt-3 flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs sm:text-sm">
+    <div className="space-y-5">
+      {/* Compact Bulk Action Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+        <div className="flex items-center gap-2">
           <button
             type="button"
+            data-sound="switch"
             onClick={toggleSelectAllFiltered}
-            className="px-2.5 py-1 sm:px-3 sm:py-1.5 text-xs sm:text-sm rounded-lg bg-white border border-gray-200 hover:bg-gray-50 transition"
+            className="px-3 py-1.5 text-xs font-bold rounded-xl bg-white border border-purple-200/90 text-purple-800 hover:bg-purple-50 transition shadow-2xs"
           >
-            {allFilteredSelected ? 'Unselect filtered' : 'Select filtered'}
+            {allFilteredSelected ? 'Unselect all' : 'Select all shown'}
           </button>
-          <span className="text-xs sm:text-sm text-gray-500 font-medium px-1">{selectedIds.size} selected</span>
-
-          {selectedIds.size > 0 && (
-            <>
-              <button
-                type="button"
-                disabled={selectedPendingIds.length === 0 || isBulkRunning}
-                onClick={() => runBulk(() => onBulkSetCompletion(selectedPendingIds, true))}
-                className="px-2.5 py-1 sm:px-3 sm:py-1.5 text-xs sm:text-sm rounded-lg bg-purple-600 text-white hover:bg-purple-700 disabled:opacity-50 transition"
-              >
-                Complete selected ({selectedPendingIds.length})
-              </button>
-              <button
-                type="button"
-                disabled={selectedCompletedIds.length === 0 || isBulkRunning}
-                onClick={() => runBulk(() => onBulkSetCompletion(selectedCompletedIds, false))}
-                className="px-2.5 py-1 sm:px-3 sm:py-1.5 text-xs sm:text-sm rounded-lg bg-white border border-gray-200 text-gray-700 hover:bg-gray-50 disabled:opacity-50 transition"
-              >
-                Pending selected ({selectedCompletedIds.length})
-              </button>
-              <button
-                type="button"
-                disabled={selectedIds.size === 0 || isBulkRunning}
-                onClick={() => runBulk(() => onBulkDuplicate(Array.from(selectedIds)))}
-                className="px-2.5 py-1 sm:px-3 sm:py-1.5 text-xs sm:text-sm rounded-lg bg-white border border-purple-200 text-purple-700 hover:bg-purple-50 disabled:opacity-50 transition"
-              >
-                Duplicate selected ({selectedIds.size})
-              </button>
-              <button
-                type="button"
-                disabled={selectedIds.size === 0 || isBulkRunning}
-                onClick={() => setIsBulkDeleteConfirmOpen(true)}
-                className="px-2.5 py-1 sm:px-3 sm:py-1.5 text-xs sm:text-sm rounded-lg bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-50 transition"
-              >
-                Delete selected ({selectedIds.size})
-              </button>
-            </>
-          )}
+          <span className="text-xs text-slate-500 font-semibold">{selectedIds.size} selected</span>
         </div>
-      </TasksFilterBar>
+
+        {selectedIds.size > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              disabled={selectedPendingIds.length === 0 || isBulkRunning}
+              onClick={() => runBulk(() => onBulkSetCompletion(selectedPendingIds, true))}
+              className="px-2.5 py-1.5 text-xs font-bold rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-45 transition shadow-2xs"
+            >
+              Complete ({selectedPendingIds.length})
+            </button>
+            <button
+              type="button"
+              disabled={selectedCompletedIds.length === 0 || isBulkRunning}
+              onClick={() => runBulk(() => onBulkSetCompletion(selectedCompletedIds, false))}
+              className="px-2.5 py-1.5 text-xs font-bold rounded-xl bg-white border border-purple-200 text-slate-700 hover:bg-purple-50 disabled:opacity-45 transition"
+            >
+              Mark Pending ({selectedCompletedIds.length})
+            </button>
+            <button
+              type="button"
+              disabled={selectedIds.size === 0 || isBulkRunning}
+              onClick={() => runBulk(() => onBulkDuplicate(Array.from(selectedIds)))}
+              className="px-2.5 py-1.5 text-xs font-bold rounded-xl bg-white border border-purple-200 text-purple-700 hover:bg-purple-50 disabled:opacity-45 transition"
+            >
+              Duplicate ({selectedIds.size})
+            </button>
+            <button
+              type="button"
+              disabled={selectedIds.size === 0 || isBulkRunning}
+              onClick={() => setIsBulkDeleteConfirmOpen(true)}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold rounded-xl bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-45 transition shadow-2xs"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Delete ({selectedIds.size})</span>
+            </button>
+          </div>
+        )}
+      </div>
 
       <div>
         <div className="flex items-center justify-between mb-2.5 px-1">
@@ -685,7 +677,7 @@ const TasksTable = memo(function TasksTable({
         loadingLabel="Deleting..."
         isLoading={isBulkRunning}
         tone="danger"
-        icon={<RefreshCw className="h-6 w-6 text-rose-600" />}
+        icon={<Trash2 className="h-6 w-6 text-rose-600" />}
         onCancel={() => setIsBulkDeleteConfirmOpen(false)}
         onConfirm={() =>
           runBulk(async () => {

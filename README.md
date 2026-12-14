@@ -19,9 +19,11 @@ A fast, modular productivity web application for managing period-based tasks, da
   - **Quick Month & Year Picker**: Click the calendar month label to open a 12-month and 12-year jump grid with deadline indicators for navigating distant dates in two taps, paired with a compact single-row desktop header and full-width mobile controls.
   - **Smart Adaptive Subtask Deduplication**: Tasks with dated subtask milestones display only their subtasks on the calendar (with undated siblings inheriting the parent deadline) to prevent double-counting, while pure checklist tasks without subtask dates remain a single clean parent card.
   - **Clear 1-to-1 Status Color Language**: **Red Aura** (Overdue), **Yellow Aura** (Due Today), **Purple** (Upcoming), **Green** (All Done), **Dashed Chip `↳`** (Subtask), paired with Thai day-of-week header colors (`Sun`–`Sat`).
+- **Desktop Split Focus & Sticky Deadline Sidebar**: On Desktop (`lg+`) List View, tasks sit beside a sticky **Deadline Focus** sidebar featuring an interactive **7-Day Mini-Radar** (colored with the Thai day-of-week palette, clickable per-day preview + quick `+ Add`), an **Up Next & Urgent** live checklist, a **Pending by Category** quick-filter cloud, and a 1-click shortcut to open the full Deadline Calendar.
+- **4-KPI Hero Progress & Unified Control Bar**: Hero banner displays **Pending | Done | Overdue | Progress %** with an embedded progress bar and **All Caught Up!** celebration pill, paired with a single unified glass Control Bar (`List | Table`, Period selector, Manage Periods, Quick Filter Pills with live counts for `All` / `Overdue` / `Today` / `7 Days` / `Starred ★`, custom color-dotted Category dropdown, and real-time deferred search across titles, descriptions, categories, link chips, and subtask titles synced across **List** and **Table** views).
+- **Compact Category-Accented Task Cards**: Crisp cards with left category color bars, **Smart Deadline Pills** (`📅 21 Nov · 1d left` / `Due today`, with calm non-alarming badges once completed), inline Star pinning, Link Smart Chips, and expandable subtask progress checklists.
 - **Subtask Checklists & Individual Deadlines**: 📅 Actionable checklists with live progress bars, auto-sync completion, per-subtask due dates (editable inline and in modals), chronological sorting, and a **"Next Up" subtask indicator** on task cards.
 - **Smart Effective Deadline Prioritization**: 🚀 Parent tasks automatically bubble up based on the earliest deadline among the main task and its incomplete subtasks, keeping urgent milestones visible.
-- **Unified Search & Quick Filters**: 🔍 Real-time deferred search across titles, descriptions, categories, and subtask titles, paired with category and deadline quick filters (`Due Today`, `Overdue`, `Due in 7 Days`) synced across **List** and **Table** views.
 - **Link Smart Chips**: 🔗 Auto-detected URL chips (GitHub, Google Drive, Figma, YouTube, Notion, Docs, etc.) with customizable labels and icons.
 - **Star & Pin + Task Presets (Periods)**: ⭐ Pin top-priority tasks and organize workloads by terms, semesters, or custom project periods (e.g., `2569/1`).
 - **Scalable List & Table Views**: Progressive batch rendering (`Show more` / collapsible Completed section) in **List View** and paginated bulk-action **Table View** built to stay smooth with 100–1,000+ tasks.
@@ -156,7 +158,7 @@ src/
 │   └── userService.ts                  # User profile CRUD & avatar upload/normalization
 ├── components/
 │   ├── ui/                             # Shared primitives (ConfirmDialog, Toast, ClickSparkEffect, GlobalSoundEffects, TimePickerInput)
-│   ├── tasks/                          # TaskItem, TasksTable, TasksFilterBar, TaskSmartChip, SubtaskDateControl
+│   ├── tasks/                          # TaskItem, TasksTable, TasksFilterBar, TaskDeadlineFocusSidebar, TaskSmartChip, SubtaskDateControl
 │   │   └── calendar/                   # TaskCalendarModal, CalendarMonthView, CalendarDayInspector, CalendarWeekView, CalendarMonthYearPicker, CalendarDragOverlay, useCalendarDrag, useCalendarSwipe
 │   ├── habits/                         # HabitCard, HabitFormModal, HabitsTable, HabitTimeline, ContributionHeatmap, RoutineSelectorDropdown
 │   ├── analytics/                      # HabitsOverviewBento, HabitAnalyticsCard, TasksAnalyticsView
@@ -165,7 +167,7 @@ src/
 ├── pages/
 │   ├── AuthPage.tsx                    # Split-panel authentication & top user header
 │   ├── MainPage.tsx                    # Lazy-loaded tab router with idle/hover chunk prefetching
-│   ├── TasksPage.tsx                   # Task Hub orchestrator with progressive rendering
+│   ├── TasksPage.tsx                   # Task Hub Split Focus orchestrator with progressive rendering
 │   ├── HabitsPage.tsx                  # Daily Habits Split Workspace (Checklist, Sticky Timeline & Table)
 │   └── AnalyticsPage.tsx               # Dual-Mode (Habits & Tasks) Bento Analytics orchestrator
 ├── App.tsx

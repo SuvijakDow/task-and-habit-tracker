@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CalendarDays,
+  Check,
   ChevronDown,
   Copy,
   ListChecks,
@@ -10,7 +11,11 @@ import {
   Trash2,
 } from 'lucide-react';
 import { Category, Task } from '@/types';
-import { formatDueDateDisplay, getDeadlineStatus } from '@/utils/dateUtils';
+import {
+  formatDueDateDisplay,
+  formatShortDueDateDisplay,
+  getDeadlineStatus,
+} from '@/utils/dateUtils';
 import {
   getEarliestIncompleteSubtask,
   getEffectiveTaskDueDate,
@@ -71,14 +76,18 @@ export const TaskItem = React.memo(function TaskItem({
   const earliestIncompleteSubtask = useMemo(() => getEarliestIncompleteSubtask(task), [task]);
   const totalSubtasks = subtasks.length;
   const completedSubtasks = subtasks.filter((s) => s.isCompleted).length;
-  const progressPercent = totalSubtasks > 0 ? Math.round((completedSubtasks / totalSubtasks) * 100) : 0;
+  const progressPercent =
+    totalSubtasks > 0 ? Math.round((completedSubtasks / totalSubtasks) * 100) : 0;
 
   const effectiveDueDate = getEffectiveTaskDueDate(task);
   const effectiveDeadlineStatus = getDeadlineStatus(effectiveDueDate);
+  const mainDeadlineStatus = task.dueDate ? getDeadlineStatus(task.dueDate) : null;
   const deadlineType =
     !task.isCompleted && effectiveDeadlineStatus ? effectiveDeadlineStatus.type : 'normal';
 
-  let borderStyleClass = 'border border-white/70 bg-white/90 hover:border-purple-200';
+  let borderStyleClass = task.isCompleted
+    ? 'border border-emerald-200/80 bg-emerald-50/35'
+    : 'border border-purple-200/75 bg-white/95 hover:border-purple-300';
   if (deadlineType === 'overdue') {
     borderStyleClass =
       'border-2 border-rose-500/90 bg-white/95 shadow-[0_4px_20px_rgba(244,63,94,0.12)]';
@@ -89,102 +98,132 @@ export const TaskItem = React.memo(function TaskItem({
 
   return (
     <div
-      className={`group glass-card ${!isMobileMenuOpen ? 'perf-list-item' : ''} ${borderStyleClass} ${
-        task.isCompleted ? 'opacity-80' : ''
-      } transition-[box-shadow,transform,opacity,border-color] duration-150 sm:hover:shadow-xl relative py-3 sm:py-4 px-3 sm:px-6 flex flex-col gap-2`}
+      className={`group glass-card relative overflow-hidden rounded-2xl ${
+        !isMobileMenuOpen ? 'perf-list-item' : ''
+      } ${borderStyleClass} ${
+        task.isCompleted ? 'opacity-85' : ''
+      } transition-[box-shadow,transform,opacity,border-color] duration-150 sm:hover:shadow-md`}
     >
+      {/* Left Category Accent Bar */}
+      <div
+        className="absolute left-0 top-0 bottom-0 w-1.5"
+        style={{ backgroundColor: task.isCompleted ? '#10b981' : categoryColor }}
+      />
+
       {isToggling && (
-        <div className="absolute inset-0 bg-gradient-to-br from-white/80 via-purple-50/70 to-pink-50/70 backdrop-blur-[3px] rounded-lg sm:rounded-xl flex items-center justify-center z-10">
-          <div className="flex flex-col items-center gap-3">
-            <div className="relative">
-              <div className="w-8 h-8 border-4 border-purple-200 rounded-full" />
-              <div className="absolute top-0 left-0 w-8 h-8 border-4 border-transparent border-t-purple-500 border-r-pink-500 rounded-full animate-spin" />
-            </div>
-            <span className="text-sm font-semibold bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent">
-              Updating...
-            </span>
+        <div className="absolute inset-0 bg-white/75 backdrop-blur-[2px] rounded-2xl flex items-center justify-center z-20">
+          <div className="flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-white shadow-sm border border-purple-100">
+            <div className="w-4 h-4 border-2 border-purple-200 border-t-purple-600 rounded-full animate-spin" />
+            <span className="text-xs font-bold text-purple-700">Updating...</span>
           </div>
         </div>
       )}
 
-      {/* Row 1: Checkbox + Title & Description & Action Buttons */}
-      <div className="flex items-center gap-2.5 sm:gap-3 w-full">
-        <div className="w-6 sm:w-7 flex items-center justify-center shrink-0">
-          <button
-            type="button"
-            role="checkbox"
-            aria-checked={task.isCompleted}
-            aria-label={`Mark ${task.title} as ${task.isCompleted ? 'incomplete' : 'completed'}`}
-            onClick={() => onToggleCompletion(task.id, task.isCompleted)}
-            disabled={isToggling}
-            className={`h-5 w-5 sm:h-6 sm:w-6 aspect-square rounded-lg border-2 transition-all duration-200 flex items-center justify-center shrink-0 shadow-2xs ${
-              task.isCompleted
-                ? 'bg-gradient-to-br from-pink-400 to-purple-500 border-transparent text-white shadow-[0_6px_16px_rgba(184,109,214,0.45)]'
-                : 'bg-purple-50/90 border-purple-400/90 text-transparent hover:border-purple-600 hover:bg-purple-100/90'
-            } ${isToggling ? 'opacity-50 cursor-not-allowed' : ''}`}
-          >
-            {isToggling ? (
-              <div className="w-3.5 h-3.5 border-2 border-purple-400 border-t-transparent rounded-full animate-spin" />
-            ) : (
-              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
-              </svg>
-            )}
-          </button>
-        </div>
-
-        <div className="flex-1 min-w-0 flex flex-col justify-center gap-0.5">
-          <div className="flex items-center justify-between gap-2">
-            <span
-              className={`font-medium text-sm sm:text-base md:text-lg break-words leading-tight ${
-                task.isCompleted ? 'line-through text-gray-500' : 'text-gray-900'
-              }`}
+      <div className="pl-3.5 pr-2.5 sm:pl-5 sm:pr-4 py-2.5 sm:py-3.5 flex flex-col gap-2">
+        {/* Row 1: Checkbox + Title + Star & Action Buttons */}
+        <div className="flex items-start justify-between gap-2 min-w-0">
+          <div className="flex items-start gap-2.5 min-w-0 flex-1">
+            <button
+              type="button"
+              role="checkbox"
+              aria-checked={task.isCompleted}
+              aria-label={`Mark ${task.title} as ${task.isCompleted ? 'incomplete' : 'completed'}`}
+              onClick={() => onToggleCompletion(task.id, task.isCompleted)}
+              disabled={isToggling}
+              className={`mt-0.5 w-6 h-6 sm:w-6.5 sm:h-6.5 rounded-xl border-2 transition-all duration-200 flex items-center justify-center shrink-0 active:scale-90 ${
+                task.isCompleted
+                  ? 'bg-gradient-to-br from-emerald-500 to-teal-500 border-transparent text-white shadow-sm shadow-emerald-500/30'
+                  : deadlineType === 'overdue'
+                  ? 'bg-rose-50/90 border-rose-400 text-transparent hover:border-rose-500 hover:bg-rose-100'
+                  : deadlineType === 'today'
+                  ? 'bg-amber-50/90 border-amber-400 text-transparent hover:border-amber-500 hover:bg-amber-100'
+                  : 'bg-purple-50/90 border-purple-300 text-transparent hover:border-purple-500 hover:bg-purple-100'
+              } ${isToggling ? 'opacity-50 cursor-not-allowed' : ''}`}
             >
-              {task.title}
-            </span>
+              <Check className="w-3.5 h-3.5 stroke-[3]" />
+            </button>
+
+            <div className="min-w-0 flex-1">
+              <h3
+                className={`text-sm sm:text-base font-extrabold tracking-tight leading-snug break-words ${
+                  task.isCompleted ? 'line-through text-slate-500' : 'text-slate-900'
+                }`}
+              >
+                {task.title}
+              </h3>
+
+              {task.description && (
+                <p
+                  className={`mt-0.5 text-xs sm:text-[13px] text-slate-500 break-words leading-snug line-clamp-2 ${
+                    task.isCompleted ? 'opacity-65' : ''
+                  }`}
+                  title={task.description}
+                >
+                  {task.description}
+                </p>
+              )}
+            </div>
+          </div>
+
+          {/* Right Cluster: Star + Actions */}
+          <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
+            {onToggleStar && (
+              <button
+                type="button"
+                onClick={() => onToggleStar(task.id, Boolean(task.isStarred))}
+                className={`h-7 w-7 rounded-xl transition-all flex items-center justify-center shrink-0 ${
+                  task.isStarred
+                    ? 'bg-amber-100/90 text-amber-500 border border-amber-300/90'
+                    : 'text-slate-300 hover:text-amber-500 hover:bg-amber-50'
+                }`}
+                title={task.isStarred ? 'Unstar task' : 'Star task'}
+                aria-label={task.isStarred ? `Unstar ${task.title}` : `Star ${task.title}`}
+              >
+                <Star
+                  className={`w-3.5 h-3.5 sm:w-4 sm:h-4 transition-transform duration-150 ${
+                    task.isStarred ? 'fill-amber-400 text-amber-500 scale-105' : ''
+                  }`}
+                />
+              </button>
+            )}
 
             {/* Desktop Action Buttons */}
-            <div className="hidden sm:flex flex-shrink-0 flex-row items-center gap-1 sm:gap-1.5 opacity-70 group-hover:opacity-100 transition-opacity">
+            <div className="hidden sm:flex items-center gap-0.5">
               <button
+                type="button"
                 onClick={() => onEdit(task)}
-                className="h-6 w-6 sm:h-7 sm:w-7 rounded-full bg-transparent hover:bg-white/80 text-gray-500 hover:text-blue-600 transition-all flex items-center justify-center"
+                className="h-7 w-7 rounded-xl text-slate-400 hover:text-purple-700 hover:bg-purple-50 transition flex items-center justify-center"
                 title="Edit task"
                 aria-label={`Edit ${task.title}`}
               >
-                <svg className="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20">
-                  <path d="M13.586 3.586a2 2 0 112.828 2.828l-.793.793-2.828-2.828.793-.793zM11.379 5.793L3 14.172V17h2.828l8.38-8.379-2.83-2.828z" />
-                </svg>
+                <Pencil className="w-3.5 h-3.5" />
               </button>
               <button
+                type="button"
                 onClick={() => onDuplicate(task)}
-                className="h-6 w-6 sm:h-7 sm:w-7 rounded-full bg-transparent hover:bg-white/80 text-gray-500 hover:text-purple-600 transition-all flex items-center justify-center"
+                className="h-7 w-7 rounded-xl text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition flex items-center justify-center"
                 title="Duplicate task"
                 aria-label={`Duplicate ${task.title}`}
               >
                 <Copy className="w-3.5 h-3.5" />
               </button>
               <button
+                type="button"
                 onClick={() => onDelete(task.id)}
-                className="h-6 w-6 sm:h-7 sm:w-7 rounded-full bg-transparent hover:bg-white/80 text-gray-500 hover:text-red-600 transition-all flex items-center justify-center"
+                className="h-7 w-7 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition flex items-center justify-center"
                 title="Delete task"
                 aria-label={`Delete ${task.title}`}
               >
-                <svg className="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20">
-                  <path
-                    fillRule="evenodd"
-                    d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z"
-                    clipRule="evenodd"
-                  />
-                </svg>
+                <Trash2 className="w-3.5 h-3.5" />
               </button>
             </div>
 
             {/* Mobile 3-Dots Action Menu */}
-            <div className="relative sm:hidden flex-shrink-0" ref={mobileMenuRef}>
+            <div className="relative sm:hidden shrink-0" ref={mobileMenuRef}>
               <button
                 type="button"
                 onClick={() => setIsMobileMenuOpen((prev) => !prev)}
-                className="h-7 w-7 rounded-full hover:bg-purple-100/70 text-gray-400 hover:text-purple-600 transition-all flex items-center justify-center"
+                className="h-7 w-7 rounded-xl hover:bg-purple-100/70 text-slate-400 hover:text-purple-700 transition flex items-center justify-center"
                 title="More actions"
                 aria-label="More actions"
               >
@@ -192,16 +231,16 @@ export const TaskItem = React.memo(function TaskItem({
               </button>
 
               {isMobileMenuOpen && (
-                <div className="absolute right-0 top-8 z-30 w-36 rounded-xl bg-white/95 backdrop-blur-md border border-purple-100 shadow-xl py-1 text-xs">
+                <div className="modal-enter absolute right-0 top-8 z-30 w-36 rounded-xl bg-white border border-purple-200 shadow-xl py-1 text-xs">
                   <button
                     type="button"
                     onClick={() => {
                       setIsMobileMenuOpen(false);
                       onEdit(task);
                     }}
-                    className="w-full px-3 py-2 text-left flex items-center gap-2 text-gray-700 hover:bg-purple-50 hover:text-purple-700 font-semibold transition-colors"
+                    className="w-full px-3 py-2 text-left flex items-center gap-2 text-slate-700 hover:bg-purple-50 hover:text-purple-700 font-semibold transition-colors"
                   >
-                    <Pencil className="w-3.5 h-3.5 text-blue-500" />
+                    <Pencil className="w-3.5 h-3.5 text-purple-600" />
                     <span>Edit</span>
                   </button>
                   <button
@@ -210,9 +249,9 @@ export const TaskItem = React.memo(function TaskItem({
                       setIsMobileMenuOpen(false);
                       onDuplicate(task);
                     }}
-                    className="w-full px-3 py-2 text-left flex items-center gap-2 text-gray-700 hover:bg-purple-50 hover:text-purple-700 font-semibold transition-colors"
+                    className="w-full px-3 py-2 text-left flex items-center gap-2 text-slate-700 hover:bg-purple-50 hover:text-purple-700 font-semibold transition-colors"
                   >
-                    <Copy className="w-3.5 h-3.5 text-purple-500" />
+                    <Copy className="w-3.5 h-3.5 text-indigo-500" />
                     <span>Duplicate</span>
                   </button>
                   <button
@@ -221,7 +260,7 @@ export const TaskItem = React.memo(function TaskItem({
                       setIsMobileMenuOpen(false);
                       onDelete(task.id);
                     }}
-                    className="w-full px-3 py-2 text-left flex items-center gap-2 text-rose-600 hover:bg-rose-50 font-semibold transition-colors border-t border-gray-100"
+                    className="w-full px-3 py-2 text-left flex items-center gap-2 text-rose-600 hover:bg-rose-50 font-semibold transition-colors border-t border-slate-100"
                   >
                     <Trash2 className="w-3.5 h-3.5 text-rose-500" />
                     <span>Delete</span>
@@ -230,95 +269,74 @@ export const TaskItem = React.memo(function TaskItem({
               )}
             </div>
           </div>
-
-          {task.description && (
-            <p
-              className={`text-xs sm:text-sm text-gray-500 break-words max-w-full leading-snug ${
-                task.isCompleted ? 'opacity-60' : ''
-              }`}
-              title={task.description}
-            >
-              {task.description}
-            </p>
-          )}
-        </div>
-      </div>
-
-      {/* Row 2: Star Button + Category & Due Date Badges */}
-      <div className="flex items-center gap-2.5 sm:gap-3 w-full">
-        <div className="w-6 sm:w-7 flex items-center justify-center shrink-0">
-          {onToggleStar && (
-            <button
-              type="button"
-              onClick={() => onToggleStar(task.id, Boolean(task.isStarred))}
-              className={`h-5 w-5 sm:h-6 sm:w-6 rounded-full transition-all flex items-center justify-center shrink-0 shadow-2xs ${
-                task.isStarred
-                  ? 'bg-amber-100/90 border border-amber-300'
-                  : 'bg-amber-50/80 hover:bg-amber-100 border border-amber-200/90'
-              }`}
-              title={task.isStarred ? 'Unstar task' : 'Star task'}
-              aria-label={task.isStarred ? `Unstar ${task.title}` : `Star ${task.title}`}
-            >
-              <Star
-                className={`w-3.5 h-3.5 sm:w-4 sm:h-4 transition-transform duration-150 ${
-                  task.isStarred
-                    ? 'fill-amber-400 text-amber-500 drop-shadow-[0_2px_6px_rgba(245,158,11,0.45)] scale-105'
-                    : 'text-amber-500/80 hover:text-amber-600'
-                }`}
-              />
-            </button>
-          )}
         </div>
 
-        <div className="flex flex-row flex-wrap items-center gap-2 sm:gap-2.5 flex-1 min-w-0">
+        {/* Row 2: Full-Width Meta Pills (Category + Unified Smart Deadline Pill + Link Chip + Subtasks) */}
+        <div className="flex flex-wrap items-center gap-1.5 sm:pl-9">
           <span
-            className="inline-flex items-center text-[9px] sm:text-xs font-semibold px-1.5 sm:px-2 py-0.5 rounded-md border"
+            className="inline-flex items-center text-[10.5px] sm:text-xs font-bold px-2 py-0.5 rounded-lg border shrink-0"
             style={{
-              backgroundColor: hexToRgba(categoryColor, 0.3),
+              backgroundColor: hexToRgba(categoryColor, 0.24),
               color: categoryTextColor,
-              borderColor: hexToRgba(categoryColor, 0.65),
+              borderColor: hexToRgba(categoryColor, 0.58),
             }}
           >
             {categoryName}
           </span>
 
-          {task.dueDate && (
-            <span className="inline-flex items-center gap-1 text-[9px] sm:text-xs font-medium px-2 py-0.5 rounded-md bg-purple-50/90 text-purple-700 border border-purple-200/70">
-              <CalendarDays className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-purple-600" />
-              <span className="sm:whitespace-nowrap">{formatDueDateDisplay(task.dueDate)}</span>
-            </span>
-          )}
-
-          {(() => {
-            const deadlineStatus = getDeadlineStatus(task.dueDate);
-            return deadlineStatus ? (
+          {/* Unified Smart Deadline Pill (no redundant 2-pill split, and calm styling when completed!) */}
+          {task.dueDate &&
+            (task.isCompleted ? (
               <span
-                className={`inline-flex items-center text-[9px] sm:text-xs font-semibold px-2 py-0.5 rounded-md border ${deadlineStatus.className}`}
+                className="inline-flex items-center gap-1 text-[10.5px] sm:text-xs font-semibold px-2 py-0.5 rounded-lg bg-slate-100/90 text-slate-500 border border-slate-200/80 whitespace-nowrap shrink-0"
+                title={`Completed • Due was ${formatDueDateDisplay(task.dueDate)}`}
               >
-                {deadlineStatus.text}
+                <CalendarDays className="w-3 h-3 text-slate-400 shrink-0" />
+                <span>{formatShortDueDateDisplay(task.dueDate)}</span>
               </span>
-            ) : null;
-          })()}
+            ) : mainDeadlineStatus ? (
+              <span
+                className={`inline-flex items-center gap-1 text-[10.5px] sm:text-xs font-bold px-2 py-0.5 rounded-lg border whitespace-nowrap shrink-0 ${mainDeadlineStatus.className}`}
+                title={`${formatDueDateDisplay(task.dueDate)} • ${mainDeadlineStatus.text}`}
+              >
+                <CalendarDays className="w-3 h-3 shrink-0 opacity-85" />
+                <span>
+                  {mainDeadlineStatus.type === 'today'
+                    ? 'Due today'
+                    : `${formatShortDueDateDisplay(task.dueDate)} · ${mainDeadlineStatus.shortText}`}
+                </span>
+              </span>
+            ) : null)}
 
-          {task.linkChip?.url && <TaskSmartChip chip={task.linkChip} />}
+          {task.linkChip?.url && (
+            <TaskSmartChip
+              chip={task.linkChip}
+              className="!text-[10.5px] sm:!text-xs !py-0.5 !rounded-lg max-w-[165px] sm:max-w-[220px]"
+            />
+          )}
 
           {totalSubtasks > 0 && (
             <button
               type="button"
-              onClick={() => setIsExpanded(!isExpanded)}
-              className="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-md sm:rounded-lg text-[10px] sm:text-xs font-semibold bg-purple-50/90 text-purple-700 border border-purple-200/70 hover:bg-purple-100/80 transition cursor-pointer shadow-2xs"
+              data-sound="switch"
+              onClick={() => setIsExpanded((prev) => !prev)}
+              aria-expanded={isExpanded}
+              className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg text-[10.5px] sm:text-xs font-bold bg-purple-50 text-purple-700 border border-purple-200/80 hover:bg-purple-100 transition cursor-pointer shrink-0"
             >
-              <ListChecks className="w-3.5 h-3.5 text-purple-600" />
+              <ListChecks className="w-3.5 h-3.5 text-purple-600 shrink-0" />
               <span>
-                Subtasks {completedSubtasks}/{totalSubtasks}
+                {completedSubtasks}/{totalSubtasks}
               </span>
-              <div className="w-10 sm:w-16 h-1.5 bg-purple-200/80 rounded-full overflow-hidden ml-0.5">
+              <div className="w-8 sm:w-12 h-1.5 bg-purple-200/80 rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-gradient-to-r from-pink-500 to-purple-600 rounded-full transition-all duration-300"
+                  className={`h-full rounded-full transition-all duration-300 ${
+                    progressPercent >= 100
+                      ? 'bg-emerald-500'
+                      : 'bg-gradient-to-r from-pink-500 to-purple-600'
+                  }`}
                   style={{ width: `${progressPercent}%` }}
                 />
               </div>
-              <span className="text-[10px] font-bold text-purple-600 ml-0.5">{progressPercent}%</span>
               <ChevronDown
                 className={`w-3.5 h-3.5 text-purple-500 transition-transform duration-200 ${
                   isExpanded ? 'rotate-180' : ''
@@ -330,75 +348,78 @@ export const TaskItem = React.memo(function TaskItem({
           {!task.isCompleted && earliestIncompleteSubtask?.dueDate && (
             <NextSubtaskBadge
               subtask={earliestIncompleteSubtask}
-              onClick={() => setIsExpanded(!isExpanded)}
+              onClick={() => setIsExpanded((prev) => !prev)}
             />
           )}
         </div>
-      </div>
 
-      {/* Expandable Subtask Checklist Box */}
-      {totalSubtasks > 0 && isExpanded && (
-        <div className="mt-3 p-3.5 sm:p-4 rounded-2xl bg-purple-100/70 border border-purple-200/90 shadow-sm space-y-2.5 w-full">
-          <div className="flex items-center justify-between text-xs font-semibold text-purple-900/80 px-1 pb-1.5 border-b border-purple-200/70">
-            <span className="flex items-center gap-1.5 font-bold text-purple-900">
-              <ListChecks className="w-4 h-4 text-purple-700" />
-              Subtasks Progress
-            </span>
-            <span className="font-semibold text-purple-800 bg-white/80 border border-purple-200 px-2 py-0.5 rounded-full text-[11px]">
-              {completedSubtasks}/{totalSubtasks} ({progressPercent}%)
-            </span>
-          </div>
-          <div className="space-y-1.5 pt-0.5">
-            {sortedSubtasks.map((st) => {
-              const isNextUp =
-                !task.isCompleted &&
-                !st.isCompleted &&
-                earliestIncompleteSubtask?.id === st.id &&
-                Boolean(st.dueDate);
-              return (
-                <div
-                  key={st.id}
-                  onClick={() => onToggleSubtask?.(task.id, st.id)}
-                  className={`flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white/90 hover:bg-white border transition cursor-pointer shadow-2xs group/st ${
-                    isNextUp ? 'border-purple-300/90 ring-1 ring-purple-200/60' : 'border-purple-100/70'
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5 flex-1 min-w-0">
-                    <button
-                      type="button"
-                      role="checkbox"
-                      aria-checked={st.isCompleted}
-                      className={`h-4 w-4 rounded-md border-2 transition duration-150 flex items-center justify-center shrink-0 shadow-2xs ${
-                        st.isCompleted
-                          ? 'bg-gradient-to-br from-pink-400 to-purple-500 border-transparent text-white shadow-xs'
-                          : 'bg-purple-50/90 border-purple-400/90 text-transparent group-hover/st:border-purple-600'
-                      }`}
-                    >
-                      <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
-                      </svg>
-                    </button>
-                    <span
-                      className={`text-xs sm:text-sm break-words flex-1 min-w-0 ${
-                        st.isCompleted ? 'line-through text-gray-400' : 'text-gray-800 font-medium'
-                      }`}
-                    >
-                      {st.title}
-                    </span>
+        {/* Expandable Subtask Checklist Box */}
+        {totalSubtasks > 0 && isExpanded && (
+          <div className="mt-1 sm:ml-9 p-3 sm:p-3.5 rounded-2xl bg-purple-50/80 border border-purple-200/85 space-y-2">
+            <div className="flex items-center justify-between text-xs font-bold text-purple-900 px-0.5 pb-1.5 border-b border-purple-200/70">
+              <span className="flex items-center gap-1.5">
+                <ListChecks className="w-3.5 h-3.5 text-purple-700" />
+                <span>Subtasks Progress</span>
+              </span>
+              <span className="font-extrabold text-purple-700 bg-white border border-purple-200 px-2 py-0.5 rounded-full text-[10.5px]">
+                {completedSubtasks}/{totalSubtasks} ({progressPercent}%)
+              </span>
+            </div>
+
+            <div className="space-y-1.5">
+              {sortedSubtasks.map((st) => {
+                const isNextUp =
+                  !task.isCompleted &&
+                  !st.isCompleted &&
+                  earliestIncompleteSubtask?.id === st.id &&
+                  Boolean(st.dueDate);
+                return (
+                  <div
+                    key={st.id}
+                    onClick={() => onToggleSubtask?.(task.id, st.id)}
+                    className={`flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-white hover:bg-purple-50/40 border transition cursor-pointer shadow-2xs group/st ${
+                      isNextUp
+                        ? 'border-purple-300 ring-1 ring-purple-200/60'
+                        : 'border-purple-100/90'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5 flex-1 min-w-0">
+                      <button
+                        type="button"
+                        role="checkbox"
+                        aria-checked={st.isCompleted}
+                        className={`h-4.5 w-4.5 rounded-md border-2 transition duration-150 flex items-center justify-center shrink-0 ${
+                          st.isCompleted
+                            ? 'bg-gradient-to-br from-emerald-500 to-teal-500 border-transparent text-white'
+                            : 'bg-purple-50 border-purple-300 text-transparent group-hover/st:border-purple-500'
+                        }`}
+                      >
+                        <Check className="w-3 h-3 stroke-[3]" />
+                      </button>
+                      <span
+                        className={`text-xs sm:text-sm break-words flex-1 min-w-0 ${
+                          st.isCompleted
+                            ? 'line-through text-slate-400'
+                            : 'text-slate-800 font-semibold'
+                        }`}
+                      >
+                        {st.title}
+                      </span>
+                    </div>
+
+                    <SubtaskDateControl
+                      variant="checklist"
+                      dueDate={st.dueDate}
+                      isCompleted={st.isCompleted}
+                      onChange={(newDate) => onUpdateSubtaskDueDate?.(task.id, st.id, newDate)}
+                    />
                   </div>
-
-                  <SubtaskDateControl
-                    variant="checklist"
-                    dueDate={st.dueDate}
-                    isCompleted={st.isCompleted}
-                    onChange={(newDate) => onUpdateSubtaskDueDate?.(task.id, st.id, newDate)}
-                  />
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 });

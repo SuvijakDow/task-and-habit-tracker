@@ -200,13 +200,13 @@ export const sortCompletedTasks = (a: Task, b: Task): number => {
   return bCreated - aCreated;
 };
 
-export type QuickFilter = 'all' | 'today' | 'overdue' | 'week';
+export type QuickFilter = 'all' | 'today' | 'overdue' | 'week' | 'starred';
 
 const dateMatchesQuickFilter = (
   dateVal: Date | string | null | undefined,
   quickFilter: QuickFilter
 ): boolean => {
-  if (quickFilter === 'all') return true;
+  if (quickFilter === 'all' || quickFilter === 'starred') return true;
   const dueTime = getStartOfDayTimestamp(dateVal);
   if (dueTime === null) return false;
 
@@ -229,6 +229,7 @@ const dateMatchesQuickFilter = (
 
 export const matchesQuickFilter = (task: Task, quickFilter: QuickFilter): boolean => {
   if (quickFilter === 'all') return true;
+  if (quickFilter === 'starred') return Boolean(task.isStarred);
 
   if (dateMatchesQuickFilter(task.dueDate, quickFilter)) {
     return true;
@@ -259,13 +260,18 @@ export const filterTask = (
     normalizedSearch.length > 0 &&
     Array.isArray(task.subtasks) &&
     task.subtasks.some((st) => (st.title || '').toLowerCase().includes(normalizedSearch));
+  const matchesLinkChip =
+    normalizedSearch.length > 0 &&
+    ((task.linkChip?.label || '').toLowerCase().includes(normalizedSearch) ||
+      (task.linkChip?.url || '').toLowerCase().includes(normalizedSearch));
 
   const matchesSearch =
     normalizedSearch.length === 0 ||
     title.includes(normalizedSearch) ||
     description.includes(normalizedSearch) ||
     categoryName.includes(normalizedSearch) ||
-    matchesSubtaskTitle;
+    matchesSubtaskTitle ||
+    matchesLinkChip;
 
   const categoryId = matchedCategory?.id || task.category;
   const categoryNameRaw = matchedCategory?.name || task.category;

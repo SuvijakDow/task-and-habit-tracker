@@ -1,5 +1,21 @@
 import { useState, useEffect, useCallback, useMemo, useRef, useDeferredValue } from 'react';
-import { CalendarDays, CheckCircle2, ChevronDown, FolderTree, Layers, ListTodo, Settings2, Plus, RotateCcw, Search, Sparkles, ClipboardList } from 'lucide-react';
+import {
+  AlertTriangle,
+  CalendarDays,
+  CheckCircle2,
+  ChevronDown,
+  ClipboardList,
+  FolderTree,
+  Layers,
+  LayoutList,
+  ListTodo,
+  Plus,
+  RotateCcw,
+  Search,
+  Settings2,
+  Sparkles,
+  Table2,
+} from 'lucide-react';
 import { Category, Task, TaskPreset } from '@/types';
 import { useAuth } from '@/context/AuthContext';
 import { useDataRefresh } from '@/context/DataRefreshContext';
@@ -21,7 +37,8 @@ import {
 } from '@/services/taskPresetService';
 import TasksTable from '@/components/tasks/TasksTable';
 import { TaskItem } from '@/components/tasks/TaskItem';
-import { TasksFilterBar } from '@/components/tasks/TasksFilterBar';
+import { TasksFilterBar, QuickFilterCounts } from '@/components/tasks/TasksFilterBar';
+import { TaskDeadlineFocusSidebar } from '@/components/tasks/TaskDeadlineFocusSidebar';
 import { TaskCalendarModal } from '@/components/tasks/calendar/TaskCalendarModal';
 import { CategoriesModal } from '@/components/modals/CategoriesModal';
 import { ManageTaskPresetsModal } from '@/components/modals/ManageTaskPresetsModal';
@@ -48,6 +65,7 @@ import {
   sortCompletedTasks,
   QuickFilter,
   filterTask,
+  matchesQuickFilter,
 } from '@/utils/taskUtils';
 
 const PENDING_LIST_BATCH_SIZE = 30;
@@ -55,7 +73,12 @@ const COMPLETED_LIST_BATCH_SIZE = 20;
 
 export function TasksPage() {
   const { user, loading: authLoading } = useAuth();
-  const { registerRefreshTasks, registerRefreshTaskPresets, registerRefreshCategories } = useDataRefresh();
+  const {
+    registerRefreshTasks,
+    registerRefreshTaskPresets,
+    registerRefreshCategories,
+    refreshAnalytics,
+  } = useDataRefresh();
   const [tasks, setTasks] = useState<Task[]>([]);
   const tasksRef = useRef(tasks);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -966,6 +989,45 @@ export function TasksPage() {
     () => visibleTasks.filter((t) => t.isCompleted).length,
     [visibleTasks]
   );
+  const periodProgressPct =
+    visibleTasks.length > 0 ? Math.round((periodCompletedCount / visibleTasks.length) * 100) : 0;
+
+  // Quick filter live counts (computed on active period's tasks)
+  const quickFilterCounts = useMemo<QuickFilterCounts>(() => {
+    let overdue = 0;
+    let today = 0;
+    let week = 0;
+    let starred = 0;
+
+    for (const task of visibleTasks) {
+      if (task.isStarred) starred++;
+      if (!task.isCompleted) {
+        if (matchesQuickFilter(task, 'overdue')) overdue++;
+        if (matchesQuickFilter(task, 'today')) today++;
+        if (matchesQuickFilter(task, 'week')) week++;
+      }
+    }
+
+    return {
+      all: visibleTasks.length,
+      overdue,
+      today,
+      week,
+      starred,
+    };
+  }, [visibleTasks]);
+
+  const isAllCaughtUp = visibleTasks.length > 0 && periodIncompleteCount === 0;
+
+  // Sync Analytics whenever tasks or categories mutate (debounced inside DataRefreshContext)
+  const didMountTasksRef = useRef(false);
+  useEffect(() => {
+    if (!didMountTasksRef.current) {
+      didMountTasksRef.current = true;
+      return;
+    }
+    refreshAnalytics();
+  }, [tasks, categories, presets, refreshAnalytics]);
 
   const categoryMap = useMemo(() => buildCategoryMap(categories), [categories]);
 
@@ -1004,29 +1066,35 @@ export function TasksPage() {
     <div className="min-h-screen">
       <div className="max-w-3xl lg:max-w-6xl xl:max-w-7xl mx-auto px-3 sm:px-6 pt-3.5 sm:pt-4 md:pt-2 pb-6 md:pb-12">
         {/* Hero Dashboard Overview Banner */}
-        <div className="hero-banner-compact glass-card p-4 sm:p-6 mb-5 sm:mb-6 bg-gradient-to-br from-[#3b0764] via-[#581c87] to-[#701a75] text-white rounded-3xl border border-pink-400/30 shadow-xl shadow-fuchsia-950/40 relative overflow-hidden">
+        <div className="hero-banner-compact glass-card p-4 sm:p-5 mb-4 sm:mb-5 bg-gradient-to-br from-[#3b0764] via-[#581c87] to-[#701a75] text-white rounded-3xl border border-pink-400/30 shadow-xl shadow-fuchsia-950/40 relative overflow-hidden">
           <div className="absolute -right-12 -bottom-12 w-48 h-48 bg-pink-500/20 rounded-full blur-3xl pointer-events-none" />
           <div className="absolute -left-12 -top-12 w-48 h-48 bg-purple-500/20 rounded-full blur-3xl pointer-events-none" />
 
-          <div className="relative z-10 flex flex-col xl:flex-row xl:items-center justify-between gap-3.5 sm:gap-4">
-            {/* Top Row / Desktop Left: Title */}
-            <div className="flex flex-col sm:flex-row sm:items-center xl:flex-col xl:items-start justify-between gap-3 xl:gap-1">
-              <div>
-                <div className="flex items-center gap-2.5">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/15 border border-white/25 backdrop-blur-md shadow-2xs">
-                    <CheckCircle2 className="w-5 h-5 text-amber-300" />
-                  </div>
-                  <h1 className="hero-banner-title text-xl sm:text-2xl font-black text-white tracking-tight">
+          <div className="relative z-10 flex flex-col gap-3.5">
+            {/* Row 1: Title + Action Buttons */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/15 border border-white/25 backdrop-blur-md shadow-2xs shrink-0">
+                  <CheckCircle2 className="w-5 h-5 text-amber-300" />
+                </div>
+                <div className="min-w-0 flex items-center gap-2 flex-wrap">
+                  <h1 className="hero-banner-title text-lg sm:text-2xl font-black text-white tracking-tight">
                     Task Hub
                   </h1>
+                  {isAllCaughtUp && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-400/25 border border-emerald-300/45 text-emerald-200 text-[10.5px] font-extrabold">
+                      <Sparkles className="w-3 h-3 text-emerald-300" />
+                      All Caught Up!
+                    </span>
+                  )}
                 </div>
               </div>
 
-              {/* Mobile & iPad/Tablet Action Buttons (Hidden on full desktop xl) */}
-              <div className="grid grid-cols-3 sm:flex sm:items-center xl:hidden gap-1.5 sm:gap-2 w-full sm:w-auto">
+              <div className="grid grid-cols-3 sm:flex sm:items-center gap-1.5 sm:gap-2 w-full sm:w-auto shrink-0">
                 <button
+                  type="button"
                   onClick={() => setIsCalendarModalOpen(true)}
-                  className="inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-3.5 py-2 sm:py-2.5 bg-white/15 hover:bg-white/25 text-white border border-white/20 rounded-xl backdrop-blur-md transition-all text-[11px] sm:text-sm font-semibold whitespace-nowrap shadow-2xs min-w-0"
+                  className="inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-2 sm:py-2.5 bg-white/15 hover:bg-white/25 text-white border border-white/20 rounded-xl backdrop-blur-md transition-all text-[11px] sm:text-sm font-bold whitespace-nowrap shadow-2xs min-w-0"
                   title="Deadline Calendar"
                 >
                   <CalendarDays className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-pink-200 shrink-0" />
@@ -1034,8 +1102,9 @@ export function TasksPage() {
                 </button>
 
                 <button
+                  type="button"
                   onClick={() => setIsCategoriesModalOpen(true)}
-                  className="inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-3.5 py-2 sm:py-2.5 bg-white/15 hover:bg-white/25 text-white border border-white/20 rounded-xl backdrop-blur-md transition-all text-[11px] sm:text-sm font-semibold whitespace-nowrap shadow-2xs min-w-0"
+                  className="inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-2 sm:py-2.5 bg-white/15 hover:bg-white/25 text-white border border-white/20 rounded-xl backdrop-blur-md transition-all text-[11px] sm:text-sm font-bold whitespace-nowrap shadow-2xs min-w-0"
                   title="Manage Categories"
                 >
                   <FolderTree className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-purple-200 shrink-0" />
@@ -1043,126 +1112,202 @@ export function TasksPage() {
                 </button>
 
                 <button
+                  type="button"
                   onClick={() => handleOpenAddModal()}
-                  className="inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-4 py-2 sm:py-2.5 bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 text-white rounded-xl shadow-[0_8px_20px_rgba(244,63,94,0.3)] hover:shadow-[0_12px_28px_rgba(244,63,94,0.4)] hover:-translate-y-0.5 transition-all text-[11px] sm:text-sm font-bold whitespace-nowrap min-w-0"
+                  className="inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2.5 sm:px-4 py-2 sm:py-2.5 bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 text-white rounded-xl shadow-[0_8px_20px_rgba(244,63,94,0.3)] hover:shadow-[0_12px_28px_rgba(244,63,94,0.4)] hover:-translate-y-0.5 transition-all text-[11px] sm:text-sm font-extrabold whitespace-nowrap min-w-0"
                 >
-                  <Plus className="w-3.5 h-3.5 sm:w-5 sm:h-5 stroke-[2.5] shrink-0" />
+                  <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[2.5] shrink-0" />
                   <span className="truncate">Add Task</span>
                 </button>
               </div>
             </div>
 
-            {/* Desktop Center: Stats Badges (Full width on mobile/tablet, expanded box on desktop) */}
-            <div className="hero-banner-stats grid grid-cols-3 gap-1.5 sm:gap-2 xl:gap-4 bg-white/10 backdrop-blur-md p-2 sm:p-2.5 xl:p-3 rounded-2xl border border-white/15 text-center w-full xl:flex-1 xl:max-w-lg xl:mx-3 shrink-0">
-              <div className="px-1 sm:px-2 py-0.5 min-w-0">
-                <div className="text-[10px] xl:text-xs text-purple-200 uppercase font-bold tracking-wider whitespace-nowrap">Pending</div>
-                <div className="hero-banner-stats-val text-base sm:text-lg font-black text-amber-300">{periodIncompleteCount}</div>
-              </div>
-              <div className="px-1 sm:px-2 py-0.5 border-x border-white/15 min-w-0">
-                <div className="text-[10px] xl:text-xs text-purple-200 uppercase font-bold tracking-wider whitespace-nowrap">Completed</div>
-                <div className="text-base sm:text-lg font-black text-emerald-300">{periodCompletedCount}</div>
-              </div>
-              <div className="px-1 sm:px-2 py-0.5 min-w-0">
-                <div className="text-[10px] xl:text-xs text-purple-200 uppercase font-bold tracking-wider whitespace-nowrap">Progress</div>
-                <div className="text-base sm:text-lg font-black text-pink-300">
-                  {visibleTasks.length > 0 ? Math.round((periodCompletedCount / visibleTasks.length) * 100) : 0}%
+            {/* Row 2: 4-KPI Summary Strip + Embedded Progress Bar */}
+            <div className="hero-banner-stats bg-white/10 backdrop-blur-md p-2.5 sm:p-3 rounded-2xl border border-white/15 space-y-2.5">
+              <div className="grid grid-cols-4 gap-1.5 sm:gap-2 text-center">
+                <div className="px-1 min-w-0">
+                  <div className="text-[9.5px] sm:text-[11px] text-purple-200 uppercase font-bold tracking-wider truncate">
+                    Pending
+                  </div>
+                  <div className="hero-banner-stats-val text-sm sm:text-lg font-black text-amber-300">
+                    {periodIncompleteCount}
+                  </div>
+                </div>
+                <div className="px-1 border-l border-white/15 min-w-0">
+                  <div className="text-[9.5px] sm:text-[11px] text-purple-200 uppercase font-bold tracking-wider truncate">
+                    Done
+                  </div>
+                  <div className="hero-banner-stats-val text-sm sm:text-lg font-black text-emerald-300 inline-flex items-center justify-center gap-1">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-300 hidden sm:inline shrink-0" />
+                    <span>{periodCompletedCount}</span>
+                  </div>
+                </div>
+                <div className="px-1 border-l border-white/15 min-w-0">
+                  <div className="text-[9.5px] sm:text-[11px] text-purple-200 uppercase font-bold tracking-wider truncate">
+                    Overdue
+                  </div>
+                  <div
+                    className={`hero-banner-stats-val text-sm sm:text-lg font-black inline-flex items-center justify-center gap-1 ${
+                      quickFilterCounts.overdue > 0 ? 'text-rose-300' : 'text-white'
+                    }`}
+                  >
+                    {quickFilterCounts.overdue > 0 && (
+                      <AlertTriangle className="w-3.5 h-3.5 text-rose-300 hidden sm:inline shrink-0" />
+                    )}
+                    <span>{quickFilterCounts.overdue}</span>
+                  </div>
+                </div>
+                <div className="px-1 border-l border-white/15 min-w-0">
+                  <div className="text-[9.5px] sm:text-[11px] text-purple-200 uppercase font-bold tracking-wider truncate">
+                    Progress
+                  </div>
+                  <div className="hero-banner-stats-val text-sm sm:text-lg font-black text-pink-300">
+                    {periodProgressPct}%
+                  </div>
                 </div>
               </div>
-            </div>
 
-            {/* Desktop Right: Action Buttons (Only visible on full desktop xl) */}
-            <div className="hidden xl:flex xl:items-center gap-2 shrink-0">
-              <button
-                onClick={() => setIsCalendarModalOpen(true)}
-                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 bg-white/15 hover:bg-white/25 text-white border border-white/20 rounded-xl backdrop-blur-md transition-all text-sm font-semibold whitespace-nowrap shadow-2xs"
-                title="View Deadline Calendar"
-              >
-                <CalendarDays className="w-4 h-4 text-pink-200" />
-                <span>Calendar</span>
-              </button>
-
-              <button
-                onClick={() => setIsCategoriesModalOpen(true)}
-                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 bg-white/15 hover:bg-white/25 text-white border border-white/20 rounded-xl backdrop-blur-md transition-all text-sm font-semibold whitespace-nowrap shadow-2xs"
-                title="Manage Categories"
-              >
-                <FolderTree className="w-4 h-4 text-purple-200" />
-                <span>Categories</span>
-              </button>
-
-              <button
-                onClick={() => handleOpenAddModal()}
-                className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 text-white rounded-xl shadow-[0_8px_20px_rgba(244,63,94,0.3)] hover:shadow-[0_12px_28px_rgba(244,63,94,0.4)] hover:-translate-y-0.5 transition-all text-sm font-bold whitespace-nowrap"
-              >
-                <Plus className="w-5 h-5 stroke-[2.5]" />
-                <span>Add Task</span>
-              </button>
+              <div className="w-full h-2 rounded-full bg-black/25 overflow-hidden">
+                <div
+                  className={`h-full rounded-full transition-all duration-500 ${
+                    isAllCaughtUp
+                      ? 'bg-gradient-to-r from-emerald-400 to-teal-300'
+                      : 'bg-gradient-to-r from-amber-300 via-pink-400 to-fuchsia-400'
+                  }`}
+                  style={{ width: `${visibleTasks.length === 0 ? 0 : periodProgressPct}%` }}
+                />
+              </div>
             </div>
           </div>
         </div>
 
-        {/* Unified Control Bar: Period Selector & View Toggle */}
-        <div className="relative z-10 mb-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-1.5 sm:gap-3 rounded-2xl border border-purple-100/90 bg-white/80 p-1.5 shadow-xs backdrop-blur-md sm:p-2">
-          {/* View Toggle */}
-          <div className="flex items-center gap-1 bg-white border border-purple-200/80 rounded-xl p-1 shadow-2xs">
-            <button
-              type="button"
-              onClick={() => setViewMode('list')}
-              className={`flex-1 sm:flex-none px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition ${viewMode === 'list' ? 'bg-purple-600 text-white shadow-xs' : 'text-gray-700 hover:bg-gray-50'}`}
-              aria-pressed={viewMode === 'list'}
-              aria-label="List view"
-            >
-              List
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('table')}
-              className={`flex-1 sm:flex-none px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition ${viewMode === 'table' ? 'bg-purple-600 text-white shadow-xs' : 'text-gray-700 hover:bg-gray-50'}`}
-              aria-pressed={viewMode === 'table'}
-              aria-label="Table view"
-            >
-              Table
-            </button>
-          </div>
-
-          {/* Period Selector & Manage Button */}
-          <div className="flex items-center gap-1.5 flex-1 min-w-0">
-            <div className="relative routine-dropdown-container min-w-0 flex-1">
+        {/* Single Unified Glass Control Bar (Period + View Toggle + Quick Pills + Category + Search) */}
+        <div className="relative z-20 mb-4 sm:mb-5 glass-card rounded-2xl border border-purple-200/75 bg-white/90 p-2.5 sm:p-3 flex flex-col gap-2.5">
+          {/* Row 1: View Toggle + Period Selector + Manage */}
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+            <div className="flex items-center gap-1 bg-purple-50/70 border border-purple-200/80 rounded-xl p-1 shrink-0">
               <button
                 type="button"
-                onClick={() => setIsPresetDropdownOpen(!isPresetDropdownOpen)}
-                className="flex min-h-[36px] sm:min-h-[38px] w-full items-center justify-between rounded-xl border border-purple-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-900 shadow-2xs transition-all hover:border-purple-400 hover:shadow-xs focus:outline-none sm:px-4 sm:text-sm"
-                aria-expanded={isPresetDropdownOpen}
+                data-sound="switch"
+                onClick={() => setViewMode('list')}
+                className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+                  viewMode === 'list'
+                    ? 'bg-purple-600 text-white shadow-2xs'
+                    : 'text-slate-600 hover:bg-white'
+                }`}
+                aria-pressed={viewMode === 'list'}
+                aria-label="List view"
               >
-                <div className="flex items-center gap-2 truncate">
-                  <Layers className="h-4 w-4 flex-shrink-0 text-purple-600" />
-                  <span className="hidden font-normal text-gray-500 sm:inline">Period:</span>
-                  <div className="flex items-center gap-1.5 truncate">
-                    <span className="h-2.5 w-2.5 flex-shrink-0 rounded-full" style={{ backgroundColor: activePreset?.color || '#C084FC' }} />
-                    <span className="truncate font-bold text-gray-900">{activePreset?.name || ''}</span>
-                  </div>
-                </div>
-                <ChevronDown className={`ml-2 h-4 w-4 flex-shrink-0 text-purple-500 transition-transform duration-200 ${isPresetDropdownOpen ? 'rotate-180' : ''}`} />
+                <LayoutList className="w-3.5 h-3.5" />
+                <span>List</span>
               </button>
-              {isPresetDropdownOpen && (
-                <div className="modal-enter absolute left-0 top-full z-[100] mt-1.5 w-64 rounded-xl border-2 border-purple-300 bg-white py-1.5 shadow-[0_16px_36px_rgba(120,87,255,0.35)]">
-                  <div className="px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-gray-400">Switch Period</div>
-                  {sortedPresets.map((preset) => {
-                    const isActive = preset.id === activePresetId;
-                    return (
-                      <button key={preset.id} type="button" onClick={() => handleActivatePreset(preset.id)} className={`flex w-full items-center justify-between px-3.5 py-2 text-left text-xs transition-all hover:bg-purple-50 sm:text-sm ${isActive ? 'bg-purple-50 font-bold text-purple-900' : 'text-gray-700'}`}>
-                        <div className="flex items-center gap-2 truncate"><span className="h-2.5 w-2.5 flex-shrink-0 rounded-full" style={{ backgroundColor: preset.color || '#C084FC' }} /><span className="truncate">{preset.name}</span></div>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
+              <button
+                type="button"
+                data-sound="switch"
+                onClick={() => setViewMode('table')}
+                className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+                  viewMode === 'table'
+                    ? 'bg-purple-600 text-white shadow-2xs'
+                    : 'text-slate-600 hover:bg-white'
+                }`}
+                aria-pressed={viewMode === 'table'}
+                aria-label="Table view"
+              >
+                <Table2 className="w-3.5 h-3.5" />
+                <span>Table</span>
+              </button>
             </div>
-            <button type="button" onClick={() => setIsManagePresetsOpen(true)} className="inline-flex min-h-[36px] sm:min-h-[38px] items-center whitespace-nowrap rounded-xl border border-purple-200 bg-white px-3 py-2 text-xs font-semibold text-purple-700 shadow-2xs transition hover:bg-purple-50">
-              <Settings2 className="mr-1.5 h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Manage Periods</span><span className="sm:hidden">Manage</span>
-            </button>
+
+            <div className="flex items-center gap-2 flex-1 min-w-0">
+              <div className="relative routine-dropdown-container min-w-0 flex-1 sm:max-w-xs">
+                <button
+                  type="button"
+                  data-sound="switch"
+                  onClick={() => setIsPresetDropdownOpen(!isPresetDropdownOpen)}
+                  className="flex min-h-[36px] sm:min-h-[38px] w-full items-center justify-between rounded-xl border border-purple-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-900 shadow-2xs transition-all hover:border-purple-400 focus:outline-none sm:text-sm"
+                  aria-expanded={isPresetDropdownOpen}
+                >
+                  <div className="flex items-center gap-2 truncate">
+                    <Layers className="h-4 w-4 flex-shrink-0 text-purple-600" />
+                    <span className="hidden font-normal text-gray-500 sm:inline">Period:</span>
+                    <div className="flex items-center gap-1.5 truncate">
+                      <span
+                        className="h-2.5 w-2.5 flex-shrink-0 rounded-full"
+                        style={{ backgroundColor: activePreset?.color || '#C084FC' }}
+                      />
+                      <span className="truncate font-bold text-gray-900">
+                        {activePreset?.name || ''}
+                      </span>
+                    </div>
+                  </div>
+                  <ChevronDown
+                    className={`ml-2 h-4 w-4 flex-shrink-0 text-purple-500 transition-transform duration-200 ${
+                      isPresetDropdownOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+                {isPresetDropdownOpen && (
+                  <div className="modal-enter absolute left-0 top-full z-[120] mt-1.5 w-64 max-h-64 overflow-y-auto rounded-xl border-2 border-purple-300 bg-white py-1.5 shadow-[0_16px_36px_rgba(120,87,255,0.35)]">
+                    <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                      Switch Period
+                    </div>
+                    {sortedPresets.map((preset) => {
+                      const isActive = preset.id === activePresetId;
+                      return (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          data-sound="switch"
+                          onClick={() => handleActivatePreset(preset.id)}
+                          className={`flex w-full items-center justify-between px-3.5 py-2 text-left text-xs transition-all hover:bg-purple-50 sm:text-sm ${
+                            isActive ? 'bg-purple-50 font-bold text-purple-900' : 'text-gray-700'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2 truncate">
+                            <span
+                              className="h-2.5 w-2.5 flex-shrink-0 rounded-full"
+                              style={{ backgroundColor: preset.color || '#C084FC' }}
+                            />
+                            <span className="truncate">{preset.name}</span>
+                          </div>
+                          {isActive && (
+                            <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700 shrink-0">
+                              Active
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setIsManagePresetsOpen(true)}
+                className="inline-flex min-h-[36px] sm:min-h-[38px] items-center gap-1.5 whitespace-nowrap rounded-xl border border-purple-200 bg-white px-3 py-1.5 text-xs font-bold text-purple-700 shadow-2xs transition hover:bg-purple-50 shrink-0"
+              >
+                <Settings2 className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Manage Periods</span>
+                <span className="sm:hidden">Manage</span>
+              </button>
+            </div>
           </div>
+
+          {/* Row 2: Embedded Quick Filter Pills + Custom Category Dropdown + Search */}
+          {visibleTasks.length > 0 && (
+            <TasksFilterBar
+              embedded
+              searchQuery={searchQuery}
+              onSearchChange={setSearchQuery}
+              categoryFilter={categoryFilter}
+              onCategoryFilterChange={setCategoryFilter}
+              quickFilter={quickFilter}
+              onQuickFilterChange={setQuickFilter}
+              categories={categories}
+              counts={quickFilterCounts}
+            />
+          )}
         </div>
 
         {/* Tasks Sections */}
@@ -1221,11 +1366,8 @@ export function TasksPage() {
                   tasks={visibleTasks}
                   categories={categories}
                   searchQuery={searchQuery}
-                  onSearchChange={setSearchQuery}
                   categoryFilter={categoryFilter}
-                  onCategoryFilterChange={setCategoryFilter}
                   quickFilter={quickFilter}
-                  onQuickFilterChange={setQuickFilter}
                   onToggleCompletion={handleToggleCompletion}
                   onToggleStar={handleToggleStar}
                   onToggleSubtask={handleToggleTaskSubtask}
@@ -1240,173 +1382,91 @@ export function TasksPage() {
                 />
               </div>
             ) : (
-              <>
-                {/* Search & Filter Bar */}
-                <div className="mb-4 sm:mb-6">
-                  <TasksFilterBar
-                    searchQuery={searchQuery}
-                    onSearchChange={setSearchQuery}
-                    categoryFilter={categoryFilter}
-                    onCategoryFilterChange={setCategoryFilter}
-                    quickFilter={quickFilter}
-                    onQuickFilterChange={setQuickFilter}
-                    categories={categories}
-                    totalCount={visibleTasks.length}
-                    filteredCount={filteredVisibleTasks.length}
-                    onClearFilters={handleClearFilters}
-                  />
-                </div>
-
-                {filteredVisibleTasks.length === 0 && hasActiveFilters ? (
-                  <div className="glass-card p-6 sm:p-10 text-center rounded-2xl border border-purple-100 bg-white/80 shadow-2xs mb-8">
-                    <div className="w-12 h-12 rounded-2xl bg-purple-100 text-purple-600 flex items-center justify-center mx-auto mb-3">
-                      <Search className="w-6 h-6" />
-                    </div>
-                    <h3 className="text-base sm:text-lg font-bold text-gray-900 mb-1">No tasks match your filters</h3>
-                    <p className="text-xs sm:text-sm text-gray-500 mb-4">
-                      Try adjusting your search terms or clearing the selected filters.
-                    </p>
-                    <button
-                      type="button"
-                      onClick={handleClearFilters}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-semibold text-xs sm:text-sm shadow-xs transition"
-                    >
-                      <RotateCcw className="w-3.5 h-3.5" />
-                      <span>Reset filters</span>
-                    </button>
-                  </div>
-                ) : (
-                  <>
-                    {/* Incomplete Tasks Section */}
-                    <div className="mb-8 sm:mb-10">
-                      <div className="flex items-center justify-between mb-3.5 px-1">
-                        <h2 className="text-base sm:text-lg md:text-xl font-bold text-pink-950 flex items-center gap-2">
-                          <ListTodo className="w-5 h-5 text-pink-600 animate-pulse" />
-                          <span>Pending Tasks</span>
-                          <span className="px-2.5 py-0.5 text-xs font-bold rounded-full bg-pink-100/90 text-pink-800 border border-pink-200/90 shadow-2xs">
-                            {incompleteTasks.length}
-                          </span>
-                        </h2>
+              /* DESKTOP SPLIT FOCUS (Task List Left + Sticky Deadline Focus Right) */
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 xl:gap-5 items-start">
+                {/* LEFT COLUMN: Task Lists */}
+                <div className="lg:col-span-8 min-w-0">
+                  {filteredVisibleTasks.length === 0 && hasActiveFilters ? (
+                    <div className="glass-card p-6 sm:p-10 text-center rounded-2xl border border-purple-100 bg-white/95 shadow-2xs mb-8">
+                      <div className="w-12 h-12 rounded-2xl bg-purple-100 text-purple-600 flex items-center justify-center mx-auto mb-3">
+                        <Search className="w-6 h-6" />
                       </div>
-                      {incompleteTasks.length === 0 ? (
-                        hasActiveFilters ? (
-                          <div className="glass-card p-6 sm:p-8 text-center rounded-2xl border border-purple-200/80 bg-purple-50/20 shadow-2xs">
-                            <div className="w-12 h-12 rounded-2xl bg-purple-100 text-purple-600 flex items-center justify-center mx-auto mb-3 shadow-xs">
-                              <Search className="w-6 h-6" />
-                            </div>
-                            <h3 className="text-base sm:text-lg font-bold text-gray-900 mb-1">No pending tasks match your filters</h3>
-                            <p className="text-xs sm:text-sm text-gray-600 font-medium mb-3">There are no incomplete tasks matching the current filters.</p>
-                            <button
-                              type="button"
-                              onClick={handleClearFilters}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-purple-200 text-purple-700 hover:bg-purple-50 text-xs font-semibold shadow-2xs transition"
-                            >
-                              <RotateCcw className="w-3 h-3" />
-                              <span>Clear filters</span>
-                            </button>
-                          </div>
-                        ) : (
-                          <div className="glass-card p-6 sm:p-8 text-center rounded-2xl border border-emerald-200/80 bg-emerald-50/20 shadow-2xs">
-                            <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-emerald-500 via-teal-500 to-green-500 text-white flex items-center justify-center mx-auto mb-3 shadow-md shadow-emerald-500/20">
-                              <Sparkles className="w-6 h-6 animate-bounce text-white drop-shadow-xs" />
-                            </div>
-                            <h3 className="text-base sm:text-lg font-extrabold text-emerald-950 mb-1">All caught up! 🎉</h3>
-                            <p className="text-xs sm:text-sm text-emerald-700/90 font-medium">No pending tasks. Great job, everything is complete.</p>
-                          </div>
-                        )
-                      ) : (
-                        <>
-                          <div className="space-y-3 sm:space-y-4 list-stagger">
-                            {visibleIncompleteTasks.map((task) => (
-                              <TaskItem
-                                key={task.id}
-                                task={task}
-                                matchedCategory={categoryMap.get(task.category)}
-                                onToggleCompletion={handleToggleCompletion}
-                                onToggleStar={handleToggleStar}
-                                onToggleSubtask={handleToggleTaskSubtask}
-                                onUpdateSubtaskDueDate={handleUpdateTaskSubtaskDueDate}
-                                onEdit={handleEditTask}
-                                onDuplicate={handleDuplicateTask}
-                                onDelete={handleDeleteTask}
-                                isToggling={togglingTaskId === task.id}
-                              />
-                            ))}
-                          </div>
-                          {incompleteTasks.length > PENDING_LIST_BATCH_SIZE && (
-                            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-                              {visiblePendingCount < incompleteTasks.length ? (
-                                <>
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setVisiblePendingCount((prev) => prev + PENDING_LIST_BATCH_SIZE)
-                                    }
-                                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white hover:bg-pink-50 text-pink-800 border border-pink-200/90 text-xs sm:text-sm font-bold shadow-2xs transition"
-                                  >
-                                    <span>
-                                      Show {Math.min(PENDING_LIST_BATCH_SIZE, incompleteTasks.length - visiblePendingCount)} more
-                                    </span>
-                                    <span className="text-pink-500 font-semibold">
-                                      ({incompleteTasks.length - visiblePendingCount} left)
-                                    </span>
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => setVisiblePendingCount(incompleteTasks.length)}
-                                    className="inline-flex items-center px-3.5 py-2 rounded-xl bg-pink-50/80 hover:bg-pink-100 text-pink-700 border border-pink-200/80 text-xs sm:text-sm font-semibold transition"
-                                  >
-                                    Show all ({incompleteTasks.length})
-                                  </button>
-                                </>
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={() => setVisiblePendingCount(PENDING_LIST_BATCH_SIZE)}
-                                  className="inline-flex items-center px-3.5 py-1.5 rounded-xl bg-white/90 hover:bg-pink-50 text-pink-700 border border-pink-200/80 text-xs font-semibold shadow-2xs transition"
-                                >
-                                  Show less
-                                </button>
-                              )}
-                            </div>
-                          )}
-                        </>
-                      )}
+                      <h3 className="text-base sm:text-lg font-bold text-gray-900 mb-1">
+                        No tasks match your filters
+                      </h3>
+                      <p className="text-xs sm:text-sm text-gray-500 mb-4">
+                        Try adjusting your search terms or clearing the selected filters.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={handleClearFilters}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-semibold text-xs sm:text-sm shadow-xs transition"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>Reset filters</span>
+                      </button>
                     </div>
+                  ) : (
+                    <>
+                      {/* Incomplete Tasks Section */}
+                      <div className="mb-7 sm:mb-8">
+                        <div className="flex items-center justify-between mb-3 px-1 gap-2">
+                          <h2 className="text-sm sm:text-base md:text-lg font-extrabold text-pink-950 flex items-center gap-2">
+                            <ListTodo className="w-4.5 h-4.5 sm:w-5 sm:h-5 text-pink-600" />
+                            <span>Pending Tasks</span>
+                            <span className="px-2 py-0.5 text-xs font-bold rounded-full bg-pink-100/90 text-pink-800 border border-pink-200/90">
+                              {incompleteTasks.length}
+                            </span>
+                          </h2>
 
-                    {/* Completed Tasks Section */}
-                    {completedTasks.length > 0 && (
-                      <div>
-                        <div className="flex items-center justify-between mb-3.5 px-1 gap-2">
                           <button
                             type="button"
-                            onClick={() => setIsCompletedExpanded((prev) => !prev)}
-                            className="text-base sm:text-lg md:text-xl font-bold text-purple-950 flex items-center gap-2 group text-left"
-                            aria-expanded={isCompletedExpanded}
+                            onClick={() => handleOpenAddModal()}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-pink-50 hover:bg-pink-100 text-pink-700 border border-pink-200/90 text-xs font-bold transition shadow-2xs"
                           >
-                            <CheckCircle2 className="w-5 h-5 text-purple-600 shrink-0" />
-                            <span>Completed Tasks</span>
-                            <span className="px-2.5 py-0.5 text-xs font-bold rounded-full bg-purple-100/90 text-purple-800 border border-purple-200/90 shadow-2xs">
-                              {completedTasks.length}
-                            </span>
-                            <ChevronDown
-                              className={`w-4 h-4 text-purple-500 transition-transform duration-200 ${
-                                isCompletedExpanded ? 'rotate-180' : ''
-                              }`}
-                            />
+                            <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                            <span>Add</span>
                           </button>
-
-                          {isCompletedExpanded && completedTasks.length > COMPLETED_LIST_BATCH_SIZE && (
-                            <span className="text-[11px] sm:text-xs font-semibold text-purple-700/75 whitespace-nowrap">
-                              Showing {Math.min(visibleCompletedCount, completedTasks.length)} of {completedTasks.length}
-                            </span>
-                          )}
                         </div>
 
-                        {isCompletedExpanded && (
+                        {incompleteTasks.length === 0 ? (
+                          hasActiveFilters ? (
+                            <div className="glass-card p-6 sm:p-8 text-center rounded-2xl border border-purple-200/80 bg-white/95 shadow-2xs">
+                              <div className="w-11 h-11 rounded-2xl bg-purple-100 text-purple-600 flex items-center justify-center mx-auto mb-2.5">
+                                <Search className="w-5 h-5" />
+                              </div>
+                              <h3 className="text-sm sm:text-base font-bold text-gray-900 mb-1">
+                                No pending tasks match your filters
+                              </h3>
+                              <p className="text-xs text-gray-500 font-medium mb-3">
+                                There are no incomplete tasks matching the current filters.
+                              </p>
+                              <button
+                                type="button"
+                                onClick={handleClearFilters}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-50 border border-purple-200 text-purple-700 hover:bg-purple-100 text-xs font-bold transition"
+                              >
+                                <RotateCcw className="w-3 h-3" />
+                                <span>Clear filters</span>
+                              </button>
+                            </div>
+                          ) : (
+                            <div className="glass-card p-6 sm:p-8 text-center rounded-2xl border border-emerald-200/80 bg-emerald-50/30 shadow-2xs">
+                              <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-emerald-500 via-teal-500 to-green-500 text-white flex items-center justify-center mx-auto mb-3 shadow-md shadow-emerald-500/20">
+                                <Sparkles className="w-6 h-6 text-white" />
+                              </div>
+                              <h3 className="text-base sm:text-lg font-extrabold text-emerald-950 mb-1">
+                                All caught up! 🎉
+                              </h3>
+                              <p className="text-xs sm:text-sm text-emerald-700/90 font-medium">
+                                No pending tasks. Great job, everything is complete.
+                              </p>
+                            </div>
+                          )
+                        ) : (
                           <>
-                            <div className="space-y-3 sm:space-y-4 list-stagger">
-                              {visibleCompletedTasks.map((task) => (
+                            <div className="space-y-2.5 sm:space-y-3 list-stagger">
+                              {visibleIncompleteTasks.map((task) => (
                                 <TaskItem
                                   key={task.id}
                                   task={task}
@@ -1422,38 +1482,42 @@ export function TasksPage() {
                                 />
                               ))}
                             </div>
-
-                            {completedTasks.length > COMPLETED_LIST_BATCH_SIZE && (
+                            {incompleteTasks.length > PENDING_LIST_BATCH_SIZE && (
                               <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-                                {visibleCompletedCount < completedTasks.length ? (
+                                {visiblePendingCount < incompleteTasks.length ? (
                                   <>
                                     <button
                                       type="button"
                                       onClick={() =>
-                                        setVisibleCompletedCount((prev) => prev + COMPLETED_LIST_BATCH_SIZE)
+                                        setVisiblePendingCount((prev) => prev + PENDING_LIST_BATCH_SIZE)
                                       }
-                                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white hover:bg-purple-50 text-purple-800 border border-purple-200/90 text-xs sm:text-sm font-bold shadow-2xs transition"
+                                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white hover:bg-pink-50 text-pink-800 border border-pink-200/90 text-xs sm:text-sm font-bold shadow-2xs transition"
                                     >
                                       <span>
-                                        Show {Math.min(COMPLETED_LIST_BATCH_SIZE, completedTasks.length - visibleCompletedCount)} more
+                                        Show{' '}
+                                        {Math.min(
+                                          PENDING_LIST_BATCH_SIZE,
+                                          incompleteTasks.length - visiblePendingCount
+                                        )}{' '}
+                                        more
                                       </span>
-                                      <span className="text-purple-500 font-semibold">
-                                        ({completedTasks.length - visibleCompletedCount} left)
+                                      <span className="text-pink-500 font-semibold">
+                                        ({incompleteTasks.length - visiblePendingCount} left)
                                       </span>
                                     </button>
                                     <button
                                       type="button"
-                                      onClick={() => setVisibleCompletedCount(completedTasks.length)}
-                                      className="inline-flex items-center px-3.5 py-2 rounded-xl bg-purple-50/90 hover:bg-purple-100 text-purple-700 border border-purple-200/80 text-xs sm:text-sm font-semibold transition"
+                                      onClick={() => setVisiblePendingCount(incompleteTasks.length)}
+                                      className="inline-flex items-center px-3.5 py-2 rounded-xl bg-pink-50/80 hover:bg-pink-100 text-pink-700 border border-pink-200/80 text-xs sm:text-sm font-semibold transition"
                                     >
-                                      Show all ({completedTasks.length})
+                                      Show all ({incompleteTasks.length})
                                     </button>
                                   </>
                                 ) : (
                                   <button
                                     type="button"
-                                    onClick={() => setVisibleCompletedCount(COMPLETED_LIST_BATCH_SIZE)}
-                                    className="inline-flex items-center px-3.5 py-1.5 rounded-xl bg-white/90 hover:bg-purple-50 text-purple-700 border border-purple-200/80 text-xs font-semibold shadow-2xs transition"
+                                    onClick={() => setVisiblePendingCount(PENDING_LIST_BATCH_SIZE)}
+                                    className="inline-flex items-center px-3.5 py-1.5 rounded-xl bg-white/90 hover:bg-pink-50 text-pink-700 border border-pink-200/80 text-xs font-semibold shadow-2xs transition"
                                   >
                                     Show less
                                   </button>
@@ -1463,10 +1527,128 @@ export function TasksPage() {
                           </>
                         )}
                       </div>
-                    )}
-                  </>
-                )}
-              </>
+
+                      {/* Completed Tasks Section */}
+                      {completedTasks.length > 0 && (
+                        <div>
+                          <div className="flex items-center justify-between mb-3 px-1 gap-2">
+                            <button
+                              type="button"
+                              data-sound="switch"
+                              onClick={() => setIsCompletedExpanded((prev) => !prev)}
+                              className="text-sm sm:text-base md:text-lg font-extrabold text-purple-950 flex items-center gap-2 group text-left"
+                              aria-expanded={isCompletedExpanded}
+                            >
+                              <CheckCircle2 className="w-4.5 h-4.5 sm:w-5 sm:h-5 text-emerald-600 shrink-0" />
+                              <span>Completed Tasks</span>
+                              <span className="px-2 py-0.5 text-xs font-bold rounded-full bg-purple-100/90 text-purple-800 border border-purple-200/90">
+                                {completedTasks.length}
+                              </span>
+                              <ChevronDown
+                                className={`w-4 h-4 text-purple-500 transition-transform duration-200 ${
+                                  isCompletedExpanded ? 'rotate-180' : ''
+                                }`}
+                              />
+                            </button>
+
+                            {isCompletedExpanded && completedTasks.length > COMPLETED_LIST_BATCH_SIZE && (
+                              <span className="text-[11px] sm:text-xs font-semibold text-purple-700/75 whitespace-nowrap">
+                                Showing {Math.min(visibleCompletedCount, completedTasks.length)} of{' '}
+                                {completedTasks.length}
+                              </span>
+                            )}
+                          </div>
+
+                          {isCompletedExpanded && (
+                            <>
+                              <div className="space-y-2.5 sm:space-y-3 list-stagger">
+                                {visibleCompletedTasks.map((task) => (
+                                  <TaskItem
+                                    key={task.id}
+                                    task={task}
+                                    matchedCategory={categoryMap.get(task.category)}
+                                    onToggleCompletion={handleToggleCompletion}
+                                    onToggleStar={handleToggleStar}
+                                    onToggleSubtask={handleToggleTaskSubtask}
+                                    onUpdateSubtaskDueDate={handleUpdateTaskSubtaskDueDate}
+                                    onEdit={handleEditTask}
+                                    onDuplicate={handleDuplicateTask}
+                                    onDelete={handleDeleteTask}
+                                    isToggling={togglingTaskId === task.id}
+                                  />
+                                ))}
+                              </div>
+
+                              {completedTasks.length > COMPLETED_LIST_BATCH_SIZE && (
+                                <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                                  {visibleCompletedCount < completedTasks.length ? (
+                                    <>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setVisibleCompletedCount(
+                                            (prev) => prev + COMPLETED_LIST_BATCH_SIZE
+                                          )
+                                        }
+                                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white hover:bg-purple-50 text-purple-800 border border-purple-200/90 text-xs sm:text-sm font-bold shadow-2xs transition"
+                                      >
+                                        <span>
+                                          Show{' '}
+                                          {Math.min(
+                                            COMPLETED_LIST_BATCH_SIZE,
+                                            completedTasks.length - visibleCompletedCount
+                                          )}{' '}
+                                          more
+                                        </span>
+                                        <span className="text-purple-500 font-semibold">
+                                          ({completedTasks.length - visibleCompletedCount} left)
+                                        </span>
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setVisibleCompletedCount(completedTasks.length)
+                                        }
+                                        className="inline-flex items-center px-3.5 py-2 rounded-xl bg-purple-50/90 hover:bg-purple-100 text-purple-700 border border-purple-200/80 text-xs sm:text-sm font-semibold transition"
+                                      >
+                                        Show all ({completedTasks.length})
+                                      </button>
+                                    </>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setVisibleCompletedCount(COMPLETED_LIST_BATCH_SIZE)
+                                      }
+                                      className="inline-flex items-center px-3.5 py-1.5 rounded-xl bg-white/90 hover:bg-purple-50 text-purple-700 border border-purple-200/80 text-xs font-semibold shadow-2xs transition"
+                                    >
+                                      Show less
+                                    </button>
+                                  )}
+                                </div>
+                              )}
+                            </>
+                          )}
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
+
+                {/* RIGHT COLUMN: Sticky Deadline Focus Sidebar (Desktop lg+) */}
+                <aside className="hidden lg:block lg:col-span-4 lg:sticky lg:top-20">
+                  <TaskDeadlineFocusSidebar
+                    tasks={visibleTasks}
+                    categories={categories}
+                    categoryFilter={categoryFilter}
+                    onCategoryFilterChange={setCategoryFilter}
+                    onOpenCalendar={() => setIsCalendarModalOpen(true)}
+                    onAddTaskForDate={handleAddTaskForDate}
+                    onToggleCompletion={handleToggleCompletion}
+                    onEditTask={handleEditTask}
+                  />
+                </aside>
+              </div>
             )}
           </>
         )}
