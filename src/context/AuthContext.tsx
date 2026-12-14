@@ -2,7 +2,11 @@ import React, { createContext, useContext, useState, useEffect, useCallback, Rea
 import { User as FirebaseUser } from 'firebase/auth';
 import { ensureUserProfile, getUserProfile } from '@/services/userService';
 import { UserProfile } from '@/types';
-import { applyAppFont } from '@/utils/fontUtils';
+import {
+  applyAppFont,
+  applyFontWeightMode,
+  applyLetterSpacingMode,
+} from '@/utils/fontUtils';
 import { applyGradientMode } from '@/utils/gradientUtils';
 import { applySoundTheme, applySoundVolume } from '@/utils/audio';
 
@@ -39,6 +43,12 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
               setUserProfile(profile);
               if (profile?.selectedFont) {
                 applyAppFont(profile.selectedFont);
+              }
+              if (profile?.fontWeightMode) {
+                applyFontWeightMode(profile.fontWeightMode);
+              }
+              if (profile?.letterSpacingMode) {
+                applyLetterSpacingMode(profile.letterSpacingMode);
               }
               if (profile?.gradientMode) {
                 applyGradientMode(profile.gradientMode);
@@ -79,6 +89,12 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         setUserProfile(updated);
         if (updated.selectedFont) {
           applyAppFont(updated.selectedFont);
+        }
+        if (updated.fontWeightMode) {
+          applyFontWeightMode(updated.fontWeightMode);
+        }
+        if (updated.letterSpacingMode) {
+          applyLetterSpacingMode(updated.letterSpacingMode);
         }
         if (updated.gradientMode) {
           applyGradientMode(updated.gradientMode);

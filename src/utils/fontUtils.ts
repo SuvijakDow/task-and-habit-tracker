@@ -8,6 +8,29 @@ export interface FontOption {
   category: string;
 }
 
+export type FontWeightMode = 'light' | 'balanced' | 'bold';
+export type LetterSpacingMode = 'normal' | 'relaxed' | 'wide';
+
+export const FONT_WEIGHT_OPTIONS: Array<{
+  id: FontWeightMode;
+  label: string;
+  hint: string;
+}> = [
+  { id: 'light', label: 'Light & Airy', hint: 'โปร่ง เบาสบายตา' },
+  { id: 'balanced', label: 'Balanced', hint: 'สมดุล พอดีกับไทย (แนะนำ)' },
+  { id: 'bold', label: 'Crisp Bold', hint: 'คมชัด เน้นหัวข้อ' },
+];
+
+export const LETTER_SPACING_OPTIONS: Array<{
+  id: LetterSpacingMode;
+  label: string;
+  hint: string;
+}> = [
+  { id: 'normal', label: 'Normal', hint: 'พอดีคำ ไม่บีบชิด' },
+  { id: 'relaxed', label: 'Relaxed', hint: 'โปร่ง อ่านสบาย' },
+  { id: 'wide', label: 'Wide', hint: 'กว้าง โล่งตา' },
+];
+
 export const APP_FONTS: FontOption[] = [
   {
     id: 'bai_jamjuree',
@@ -17,6 +40,15 @@ export const APP_FONTS: FontOption[] = [
     googleFontQuery: 'Bai+Jamjuree:wght@300;400;500;600;700',
     previewText: 'ประชุมเครียดจนสมองไหลแต่บอกไหวเพราะใจเกเร',
     category: 'Modern Tech',
+  },
+  {
+    id: 'ibm_plex_sans_thai',
+    name: 'IBM Plex Sans Thai',
+    nameThai: 'ไอบีเอ็ม เพล็กซ์',
+    fontFamily: "'IBM Plex Sans Thai', sans-serif",
+    googleFontQuery: 'IBM+Plex+Sans+Thai:wght@300;400;500;600;700',
+    previewText: 'อ่านหนังสือสอบครบทุกบทแต่เข้าห้องสอบแล้วลืมหมด',
+    category: 'Clean UI & Tech',
   },
   {
     id: 'sarabun',
@@ -42,7 +74,7 @@ export const APP_FONTS: FontOption[] = [
     nameThai: 'คนิต',
     fontFamily: "'Kanit', sans-serif",
     googleFontQuery: 'Kanit:wght@300;400;500;600;700;800',
-    previewText: 'คิดแคมเปญพันล้านแต้เงินในบัญชีมีแค่หลักพัน',
+    previewText: 'คิดแคมเปญพันล้านแต่เงินในบัญชีมีแค่หลักพัน',
     category: 'Bold Geometric',
   },
   {
@@ -102,14 +134,38 @@ export const APP_FONTS: FontOption[] = [
 ];
 
 export const DEFAULT_FONT_ID = 'bai_jamjuree';
+export const DEFAULT_FONT_WEIGHT_MODE: FontWeightMode = 'balanced';
+export const DEFAULT_LETTER_SPACING_MODE: LetterSpacingMode = 'normal';
+
+const FONT_WEIGHT_STORAGE_KEY = 'app_font_weight_mode';
+const LETTER_SPACING_STORAGE_KEY = 'app_letter_spacing_mode';
+const VALID_FONT_WEIGHTS = new Set<FontWeightMode>(['light', 'balanced', 'bold']);
+const VALID_LETTER_SPACINGS = new Set<LetterSpacingMode>(['normal', 'relaxed', 'wide']);
 
 export const getStoredFontId = (): string => {
   if (typeof window === 'undefined') return DEFAULT_FONT_ID;
   return localStorage.getItem('app_master_font') || DEFAULT_FONT_ID;
 };
 
+export const getStoredFontWeightMode = (): FontWeightMode => {
+  if (typeof window === 'undefined') return DEFAULT_FONT_WEIGHT_MODE;
+  const raw = localStorage.getItem(FONT_WEIGHT_STORAGE_KEY);
+  return raw && VALID_FONT_WEIGHTS.has(raw as FontWeightMode)
+    ? (raw as FontWeightMode)
+    : DEFAULT_FONT_WEIGHT_MODE;
+};
+
+export const getStoredLetterSpacingMode = (): LetterSpacingMode => {
+  if (typeof window === 'undefined') return DEFAULT_LETTER_SPACING_MODE;
+  const raw = localStorage.getItem(LETTER_SPACING_STORAGE_KEY);
+  return raw && VALID_LETTER_SPACINGS.has(raw as LetterSpacingMode)
+    ? (raw as LetterSpacingMode)
+    : DEFAULT_LETTER_SPACING_MODE;
+};
+
 export const applyAppFont = (fontId: string, persist = true) => {
-  const font = APP_FONTS.find((f) => f.id === fontId) || APP_FONTS.find((f) => f.id === DEFAULT_FONT_ID)!;
+  const font =
+    APP_FONTS.find((f) => f.id === fontId) || APP_FONTS.find((f) => f.id === DEFAULT_FONT_ID)!;
 
   const linkId = 'app-master-font-link';
   let fontLink = document.getElementById(linkId) as HTMLLinkElement | null;
@@ -130,6 +186,42 @@ export const applyAppFont = (fontId: string, persist = true) => {
   if (persist) {
     localStorage.setItem('app_master_font', font.id);
   }
+};
+
+export const applyFontWeightMode = (
+  mode?: string | null,
+  persist = true
+): FontWeightMode => {
+  const resolved: FontWeightMode =
+    mode && VALID_FONT_WEIGHTS.has(mode as FontWeightMode)
+      ? (mode as FontWeightMode)
+      : DEFAULT_FONT_WEIGHT_MODE;
+
+  if (typeof document !== 'undefined') {
+    document.documentElement.setAttribute('data-font-weight', resolved);
+  }
+  if (persist && typeof window !== 'undefined') {
+    localStorage.setItem(FONT_WEIGHT_STORAGE_KEY, resolved);
+  }
+  return resolved;
+};
+
+export const applyLetterSpacingMode = (
+  mode?: string | null,
+  persist = true
+): LetterSpacingMode => {
+  const resolved: LetterSpacingMode =
+    mode && VALID_LETTER_SPACINGS.has(mode as LetterSpacingMode)
+      ? (mode as LetterSpacingMode)
+      : DEFAULT_LETTER_SPACING_MODE;
+
+  if (typeof document !== 'undefined') {
+    document.documentElement.setAttribute('data-letter-spacing', resolved);
+  }
+  if (persist && typeof window !== 'undefined') {
+    localStorage.setItem(LETTER_SPACING_STORAGE_KEY, resolved);
+  }
+  return resolved;
 };
 
 export const preloadAllAppFonts = () => {

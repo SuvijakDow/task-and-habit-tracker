@@ -52,8 +52,8 @@ A fast, modular productivity web application for managing period-based tasks, da
 - **Tactile Polish & Multi-Theme Sound Engine**: GPU-accelerated **Click Spark Effect** on click/tap, singleton Web Audio API sound engine with capture-phase global click detection and distinct semantic sounds (tap, tab switch, subtask check, uncheck, completion chime, star sparkle, action pop, drag pickup/drop, delete, error) across 4 selectable sound themes (**Soft Bubble**, **Crisp Minimal**, **Playful Chime**, **Muted**) plus an adjustable **Volume Slider** (`Soft` / `Medium` / `Loud`) synced in Settings & JSON backups, skeleton shimmer loaders, hidden visual scrollbars, and adaptive toast notifications.
 - **Standalone PWA Ready**: Installable as a fullscreen web app (`display: standalone`) on iPadOS/iOS Safari and Android Chrome with custom high-resolution PNG icons (`192×192`, `512×512`, maskable, and `180×180` Apple touch icon) and a lightweight network-first service worker.
 - **Single-Viewport Auth Screen**: Split-panel Sign In / Sign Up showcase engineered to fit at 100% zoom across Desktop, iPad, and Mobile with Email/Password and Google Sign-In.
-- **Live Theme & Font Customization**: Switch between **Gradient Theme** and **High-Contrast Solid Color Mode** with live preview & safe Cancel revert, plus curated Thai & English Google Fonts.
-- **Full JSON Backup, Merge & Account Control**: Export v2.1 JSON backups (tasks, subtasks, deadlines, task & habit link chips, habits, schedules, quantitative targets, categories, periods, routines, theme & sound preferences), restore via **Replace** or intelligent non-destructive **Merge** mode, reset individual modules, or permanently delete accounts with re-authentication (Email/Password & Google).
+- **Live Theme, Typography Engine & Redesigned Settings**: 3-section Settings modal (**Appearance & Sound**, **Profile**, **Data & Account**) with a Desktop sidebar / Mobile segmented tabs and Dark Plum-Violet header. Switch between **Gradient Theme** and **High-Contrast Solid Color Mode**, pick from 11 curated Thai & English Google Fonts (including **IBM Plex Sans Thai**, **Bai Jamjuree**, **Prompt**, **Sarabun**, **Kanit**, etc.), and fine-tune Thai-optimized **Font Weight** (`Light & Airy`, `Balanced`, `Crisp Bold` with `font-synthesis-weight: none`) and **Letter Spacing** (`Normal`, `Relaxed`, `Wide`) via a **Live Typography Preview** with safe Cancel revert.
+- **Full JSON Backup (v2.2), Merge & Account Control**: Export v2.2 JSON backups (tasks, subtasks, deadlines, task & habit link chips, habits, schedules, quantitative targets, categories, periods, routines, typography, theme & sound preferences), restore via **Replace** or intelligent non-destructive **Merge** mode, reset individual modules, or permanently delete accounts with re-authentication (Email/Password & Google).
 
 ---
 
@@ -140,7 +140,7 @@ src/
 │   ├── categoryUtils.ts                # O(1) category map builder, display resolver & error mapping
 │   ├── colorUtils.ts                   # Shared hex validation, rgba conversion & contrast helpers
 │   ├── dateUtils.ts                    # Local date coercion, formatting & deadline status helpers
-│   ├── fontUtils.ts                    # Curated Thai/English font registry & dynamic loader
+│   ├── fontUtils.ts                    # Curated Thai/English font registry (incl. IBM Plex Sans Thai) & Weight/Spacing controls
 │   ├── gradientUtils.ts                # Gradient vs. Solid color mode switcher
 │   ├── habitSchedule.ts                # Pure habit time-slot, schedule formatting & sorting helpers
 │   ├── habitStats.ts                   # Pure streak, best streak, consistency, 14d momentum & weekday rhythm math
@@ -162,7 +162,7 @@ src/
 │   │   └── calendar/                   # TaskCalendarModal, CalendarMonthView, CalendarDayInspector, CalendarWeekView, CalendarMonthYearPicker, CalendarDragOverlay, useCalendarDrag, useCalendarSwipe
 │   ├── habits/                         # HabitCard, HabitFormModal, HabitsTable, HabitTimeline, ContributionHeatmap, RoutineSelectorDropdown
 │   ├── analytics/                      # HabitsOverviewBento, HabitAnalyticsCard, TasksAnalyticsView
-│   ├── settings/                       # SettingsModal, ProfileThemeTab, DataDangerZoneTab, ImportBackupDialog, DeleteAccountDialog
+│   ├── settings/                       # SettingsModal, ProfileSection, AppearanceSoundSection, DataDangerZoneTab, ImportBackupDialog, DeleteAccountDialog
 │   └── modals/                         # CategoriesModal, TaskFormModal, ManageTaskPresetsModal, ManageHabitSetsModal, WeeklyScheduleModal, EditHabitHistoryModal
 ├── pages/
 │   ├── AuthPage.tsx                    # Split-panel authentication & top user header

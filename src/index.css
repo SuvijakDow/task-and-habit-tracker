@@ -1,5 +1,53 @@
 :root {
   --font-master: 'Bai Jamjuree', system-ui, -apple-system, sans-serif;
+  /* Balanced Thai-friendly weight scale (prevents bloated 800/900 & synthetic faux-bold) */
+  --fw-medium: 400;
+  --fw-semibold: 500;
+  --fw-bold: 600;
+  --fw-extrabold: 600;
+  --fw-black: 700;
+  /* Breathing room for Thai glyphs & tone marks */
+  --app-letter-spacing: 0.01em;
+  --app-heading-tracking: 0em;
+}
+
+[data-font-weight="light"] {
+  --fw-medium: 400;
+  --fw-semibold: 400;
+  --fw-bold: 500;
+  --fw-extrabold: 500;
+  --fw-black: 600;
+}
+
+[data-font-weight="balanced"] {
+  --fw-medium: 400;
+  --fw-semibold: 500;
+  --fw-bold: 600;
+  --fw-extrabold: 600;
+  --fw-black: 700;
+}
+
+[data-font-weight="bold"] {
+  --fw-medium: 500;
+  --fw-semibold: 600;
+  --fw-bold: 700;
+  --fw-extrabold: 700;
+  --fw-black: 800;
+}
+
+[data-letter-spacing="normal"] {
+  --app-letter-spacing: 0.01em;
+  --app-heading-tracking: 0em;
+}
+
+[data-letter-spacing="relaxed"] {
+  --app-letter-spacing: 0.024em;
+  --app-heading-tracking: 0.014em;
+}
+
+[data-letter-spacing="wide"] {
+  --app-letter-spacing: 0.04em;
+  --app-heading-tracking: 0.026em;
 }
 
 @tailwind base;
@@ -14,6 +62,10 @@
   html, body {
     @apply font-sans;
     font-family: var(--font-master), system-ui, -apple-system, sans-serif !important;
+    font-synthesis-weight: none;
+    letter-spacing: var(--app-letter-spacing);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
   /* Hide spinner arrows for input[type=number] across Desktop browsers */
@@ -384,6 +436,26 @@ body::before {
     transition: none !important;
     transform: none !important;
   }
+}
+
+/* Global Typography Normalization (controlled via data-font-weight & data-letter-spacing) */
+.font-medium {
+  font-weight: var(--fw-medium) !important;
+}
+.font-semibold {
+  font-weight: var(--fw-semibold) !important;
+}
+.font-bold {
+  font-weight: var(--fw-bold) !important;
+}
+.font-extrabold {
+  font-weight: var(--fw-extrabold) !important;
+}
+.font-black {
+  font-weight: var(--fw-black) !important;
+}
+.tracking-tight {
+  letter-spacing: var(--app-heading-tracking) !important;
 }
 
 /* ==========================================

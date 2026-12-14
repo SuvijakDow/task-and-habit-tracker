@@ -14,7 +14,13 @@ import { createHabitSet, getUserHabitSets } from '@/services/habitSetService';
 import { createCategory, getUserCategories } from '@/services/categoryService';
 import { createTaskPreset, getUserTaskPresets } from '@/services/taskPresetService';
 import { clearAllUserData } from '@/services/accountService';
-import { getStoredFontId } from '@/utils/fontUtils';
+import {
+  FontWeightMode,
+  LetterSpacingMode,
+  getStoredFontId,
+  getStoredFontWeightMode,
+  getStoredLetterSpacingMode,
+} from '@/utils/fontUtils';
 import { GradientMode, getStoredGradientMode } from '@/utils/gradientUtils';
 import { SoundTheme, getStoredSoundTheme, getStoredSoundVolume } from '@/utils/audio';
 import { toLocalDate } from '@/utils/dateUtils';
@@ -27,6 +33,8 @@ export interface ImportBackupResult {
   habitsAddedCount: number;
   habitsMergedCount: number;
   importedFont?: string;
+  importedFontWeightMode?: FontWeightMode;
+  importedLetterSpacingMode?: LetterSpacingMode;
   importedGradient?: GradientMode;
   importedSoundTheme?: SoundTheme;
   importedSoundVolume?: number;
@@ -64,6 +72,8 @@ export const exportUserBackupFile = async (
   ]);
 
   const selectedFont = userProfile?.selectedFont || getStoredFontId();
+  const fontWeightMode = userProfile?.fontWeightMode || getStoredFontWeightMode();
+  const letterSpacingMode = userProfile?.letterSpacingMode || getStoredLetterSpacingMode();
   const gradientMode = userProfile?.gradientMode || getStoredGradientMode();
   const soundTheme = userProfile?.soundTheme || getStoredSoundTheme();
   const soundVolume =
@@ -74,12 +84,14 @@ export const exportUserBackupFile = async (
   const backupObj = {
     exportDate: new Date().toISOString(),
     appName: 'Task & Habit Tracker',
-    version: '2.1',
+    version: '2.2',
     user: {
       uid: user.uid,
       email: user.email,
       displayName: userProfile?.displayName || user.displayName,
       selectedFont,
+      fontWeightMode,
+      letterSpacingMode,
       gradientMode,
       soundTheme,
       soundVolume,
@@ -92,6 +104,8 @@ export const exportUserBackupFile = async (
       taskPresets: userTaskPresets,
       settings: {
         selectedFont,
+        fontWeightMode,
+        letterSpacingMode,
         gradientMode,
         soundTheme,
         soundVolume,
@@ -491,6 +505,10 @@ export const importUserBackupFile = async (
   }
 
   const importedFont = backupObj.data?.settings?.selectedFont || backupObj.user?.selectedFont;
+  const importedFontWeightMode =
+    backupObj.data?.settings?.fontWeightMode || backupObj.user?.fontWeightMode;
+  const importedLetterSpacingMode =
+    backupObj.data?.settings?.letterSpacingMode || backupObj.user?.letterSpacingMode;
   const importedGradient = backupObj.data?.settings?.gradientMode || backupObj.user?.gradientMode;
   const importedSoundTheme = backupObj.data?.settings?.soundTheme || backupObj.user?.soundTheme;
   const rawImportedVolume = backupObj.data?.settings?.soundVolume ?? backupObj.user?.soundVolume;
@@ -502,6 +520,8 @@ export const importUserBackupFile = async (
     habitsAddedCount,
     habitsMergedCount,
     importedFont,
+    importedFontWeightMode,
+    importedLetterSpacingMode,
     importedGradient,
     importedSoundTheme,
     importedSoundVolume,

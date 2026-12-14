@@ -1,0 +1,445 @@
+import React from 'react';
+import {
+  CalendarDays,
+  Check,
+  Palette,
+  RotateCcw,
+  SlidersHorizontal,
+  Sparkles,
+  Type,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
+import {
+  APP_FONTS,
+  DEFAULT_FONT_WEIGHT_MODE,
+  DEFAULT_LETTER_SPACING_MODE,
+  FONT_WEIGHT_OPTIONS,
+  FontWeightMode,
+  LETTER_SPACING_OPTIONS,
+  LetterSpacingMode,
+} from '@/utils/fontUtils';
+import { GradientMode } from '@/utils/gradientUtils';
+import { SOUND_THEMES, SoundTheme } from '@/utils/audio';
+
+interface AppearanceSoundSectionProps {
+  selectedFont: string;
+  onSelectFont: (fontId: string) => void;
+  selectedFontWeight: FontWeightMode;
+  onSelectFontWeight: (mode: FontWeightMode) => void;
+  selectedLetterSpacing: LetterSpacingMode;
+  onSelectLetterSpacing: (mode: LetterSpacingMode) => void;
+  selectedGradientMode: GradientMode;
+  onSelectGradientMode: (mode: GradientMode) => void;
+  selectedSoundTheme: SoundTheme;
+  onSelectSoundTheme: (theme: SoundTheme) => void;
+  selectedSoundVolume: number;
+  onSelectSoundVolume: (volume: number, preview?: boolean) => void;
+  disabled: boolean;
+}
+
+export const AppearanceSoundSection: React.FC<AppearanceSoundSectionProps> = ({
+  selectedFont,
+  onSelectFont,
+  selectedFontWeight,
+  onSelectFontWeight,
+  selectedLetterSpacing,
+  onSelectLetterSpacing,
+  selectedGradientMode,
+  onSelectGradientMode,
+  selectedSoundTheme,
+  onSelectSoundTheme,
+  selectedSoundVolume,
+  onSelectSoundVolume,
+  disabled,
+}) => {
+  const activeFont = APP_FONTS.find((f) => f.id === selectedFont) || APP_FONTS[0];
+  const isCustomTypography =
+    selectedFontWeight !== DEFAULT_FONT_WEIGHT_MODE ||
+    selectedLetterSpacing !== DEFAULT_LETTER_SPACING_MODE;
+
+  return (
+    <div className="space-y-4">
+      {/* Live Typography Preview Card */}
+      <div className="p-4 rounded-2xl bg-gradient-to-br from-purple-50/90 via-white to-pink-50/50 border border-purple-200/85 shadow-2xs space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[11px] font-bold text-purple-800 uppercase tracking-wider flex items-center gap-1.5">
+            <Sparkles className="w-3.5 h-3.5 text-pink-500" />
+            <span>Live Preview · {activeFont.name}</span>
+          </span>
+          {isCustomTypography && (
+            <button
+              type="button"
+              data-sound="switch"
+              disabled={disabled}
+              onClick={() => {
+                onSelectFontWeight(DEFAULT_FONT_WEIGHT_MODE);
+                onSelectLetterSpacing(DEFAULT_LETTER_SPACING_MODE);
+              }}
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white hover:bg-purple-50 text-purple-700 border border-purple-200 text-[10.5px] font-semibold transition"
+            >
+              <RotateCcw className="w-3 h-3" />
+              <span>Reset Tuning</span>
+            </button>
+          )}
+        </div>
+
+        {/* Mock Task Card demonstrating actual heading + Thai body + badge */}
+        <div className="p-3 rounded-xl bg-white border border-purple-100 shadow-2xs flex items-start gap-2.5">
+          <span className="mt-0.5 w-5 h-5 rounded-lg bg-purple-50 border-2 border-purple-300 shrink-0" />
+          <div className="min-w-0 flex-1 space-y-1">
+            <p className="text-sm sm:text-base font-extrabold text-slate-900 leading-snug truncate">
+              Dig Lo | ฝึกออกแบบวงจรโดยใช้ ASM Chart
+            </p>
+            <p className="text-xs text-slate-500 leading-snug">
+              ทบทวนสไลด์และลองทำแบบฝึกหัดท้ายบทให้ครบก่อนสอบ
+            </p>
+            <div className="flex items-center gap-1.5 pt-0.5 flex-wrap">
+              <span className="px-2 py-0.5 rounded-md text-[10.5px] font-bold bg-purple-100/80 text-purple-800 border border-purple-200/80">
+                Education
+              </span>
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                <CalendarDays className="w-3 h-3" />
+                <span>31 Dec · 17d left</span>
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Typography Tuning: Font Weight + Letter Spacing */}
+      <div className="p-4 rounded-2xl bg-white border border-purple-100/90 shadow-2xs space-y-3.5">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+            <SlidersHorizontal className="w-3.5 h-3.5 text-purple-600" />
+            <span>Typography Tuning</span>
+          </span>
+          <span className="text-[11px] text-slate-400 font-medium">Thai-optimized</span>
+        </div>
+
+        {/* Weight Selector */}
+        <div className="space-y-1.5">
+          <span className="text-xs font-semibold text-slate-600 block">Font Weight (ความหนา)</span>
+          <div className="grid grid-cols-3 gap-2">
+            {FONT_WEIGHT_OPTIONS.map((opt) => {
+              const isSelected = selectedFontWeight === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  data-sound="switch"
+                  disabled={disabled}
+                  onClick={() => onSelectFontWeight(opt.id)}
+                  className={`p-2.5 rounded-xl border text-left transition-all ${
+                    isSelected
+                      ? 'bg-purple-50/90 border-purple-500 ring-2 ring-purple-500/20 shadow-2xs'
+                      : 'bg-slate-50/60 border-purple-100 hover:border-purple-300 hover:bg-white'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-xs font-bold text-slate-900 truncate">{opt.label}</span>
+                    {isSelected && (
+                      <span className="w-3.5 h-3.5 rounded-full bg-purple-600 text-white flex items-center justify-center shrink-0">
+                        <Check className="w-2.5 h-2.5" />
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[10.5px] text-slate-500 mt-0.5 leading-tight">{opt.hint}</p>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Letter Spacing Selector */}
+        <div className="space-y-1.5">
+          <span className="text-xs font-semibold text-slate-600 block">
+            Letter Spacing (ระยะห่างตัวอักษร)
+          </span>
+          <div className="grid grid-cols-3 gap-2">
+            {LETTER_SPACING_OPTIONS.map((opt) => {
+              const isSelected = selectedLetterSpacing === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  data-sound="switch"
+                  disabled={disabled}
+                  onClick={() => onSelectLetterSpacing(opt.id)}
+                  className={`p-2.5 rounded-xl border text-left transition-all ${
+                    isSelected
+                      ? 'bg-purple-50/90 border-purple-500 ring-2 ring-purple-500/20 shadow-2xs'
+                      : 'bg-slate-50/60 border-purple-100 hover:border-purple-300 hover:bg-white'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-xs font-bold text-slate-900 truncate">{opt.label}</span>
+                    {isSelected && (
+                      <span className="w-3.5 h-3.5 rounded-full bg-purple-600 text-white flex items-center justify-center shrink-0">
+                        <Check className="w-2.5 h-2.5" />
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[10.5px] text-slate-500 mt-0.5 leading-tight">{opt.hint}</p>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      {/* Website Font Picker */}
+      <div className="p-4 rounded-2xl bg-white border border-purple-100/90 shadow-2xs space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <label className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+            <Type className="w-3.5 h-3.5 text-purple-600" />
+            <span>Website Font</span>
+          </label>
+          <span className="text-[11px] font-semibold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-md border border-purple-100">
+            Thai &amp; English
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          {APP_FONTS.map((font) => {
+            const isSelected = selectedFont === font.id;
+            return (
+              <button
+                key={font.id}
+                type="button"
+                data-sound="switch"
+                onClick={() => onSelectFont(font.id)}
+                disabled={disabled}
+                className={`flex flex-col text-left p-2.5 rounded-xl border transition-all cursor-pointer ${
+                  isSelected
+                    ? 'bg-purple-50/80 border-purple-500 ring-2 ring-purple-500/20 shadow-2xs'
+                    : 'bg-slate-50/50 border-purple-100/90 hover:border-purple-300 hover:bg-white'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-1 w-full mb-1">
+                  <span
+                    className="text-xs font-bold text-slate-900 truncate"
+                    style={{ fontFamily: font.fontFamily }}
+                  >
+                    {font.name}{' '}
+                    <span className="text-[11px] font-normal text-slate-500">
+                      ({font.nameThai})
+                    </span>
+                  </span>
+                  {isSelected && (
+                    <span className="h-4 w-4 bg-purple-600 rounded-full flex items-center justify-center shrink-0">
+                      <Check className="w-2.5 h-2.5 text-white" />
+                    </span>
+                  )}
+                </div>
+                <p
+                  className="text-[11px] text-slate-600 leading-snug line-clamp-1"
+                  style={{ fontFamily: font.fontFamily }}
+                >
+                  {font.previewText}
+                </p>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Color Style */}
+      <div className="p-4 rounded-2xl bg-white border border-purple-100/90 shadow-2xs space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+            <Palette className="w-3.5 h-3.5 text-purple-600" />
+            <span>Color Style</span>
+          </span>
+          <span className="text-[11px] text-slate-400 font-medium">Theme Mode</span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            data-sound="switch"
+            onClick={() => onSelectGradientMode('solid')}
+            disabled={disabled}
+            className={`flex flex-col text-left p-3 rounded-xl border transition-all cursor-pointer ${
+              selectedGradientMode === 'solid'
+                ? 'bg-purple-50/80 border-purple-500 ring-2 ring-purple-500/20 shadow-2xs'
+                : 'bg-slate-50/50 border-purple-100/90 hover:border-purple-300 hover:bg-white'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-1.5 w-full mb-0.5">
+              <div className="flex items-center gap-2">
+                <div className="w-4 h-4 rounded-full bg-purple-600 border border-purple-400 shrink-0" />
+                <span className="text-xs sm:text-sm font-bold text-slate-900">Solid Color</span>
+              </div>
+              {selectedGradientMode === 'solid' && (
+                <span className="h-4 w-4 bg-purple-600 rounded-full flex items-center justify-center shrink-0">
+                  <Check className="w-2.5 h-2.5 text-white" />
+                </span>
+              )}
+            </div>
+            <p className="text-[11px] text-slate-500 leading-tight">
+              Flat &amp; high-contrast without gradients
+            </p>
+          </button>
+
+          <button
+            type="button"
+            data-sound="switch"
+            onClick={() => onSelectGradientMode('gradient')}
+            disabled={disabled}
+            className={`flex flex-col text-left p-3 rounded-xl border transition-all cursor-pointer ${
+              selectedGradientMode === 'gradient'
+                ? 'bg-purple-50/80 border-purple-500 ring-2 ring-purple-500/20 shadow-2xs'
+                : 'bg-slate-50/50 border-purple-100/90 hover:border-purple-300 hover:bg-white'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-1.5 w-full mb-0.5">
+              <div className="flex items-center gap-2">
+                <div
+                  className="w-4 h-4 rounded-full shrink-0"
+                  style={{
+                    backgroundImage: 'linear-gradient(to right, #9333ea, #ec4899, #fbbf24)',
+                  }}
+                />
+                <span className="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-1">
+                  <Sparkles className="w-3.5 h-3.5 text-pink-500" />
+                  Gradient Theme
+                </span>
+              </div>
+              {selectedGradientMode === 'gradient' && (
+                <span className="h-4 w-4 bg-purple-600 rounded-full flex items-center justify-center shrink-0">
+                  <Check className="w-2.5 h-2.5 text-white" />
+                </span>
+              )}
+            </div>
+            <p className="text-[11px] text-slate-500 leading-tight">
+              Vibrant glass gradients (Default)
+            </p>
+          </button>
+        </div>
+      </div>
+
+      {/* Sound Effects */}
+      <div className="p-4 rounded-2xl bg-white border border-purple-100/90 shadow-2xs space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+            {selectedSoundTheme === 'off' ? (
+              <VolumeX className="w-3.5 h-3.5 text-purple-600" />
+            ) : (
+              <Volume2 className="w-3.5 h-3.5 text-purple-600" />
+            )}
+            <span>Sound Effects</span>
+          </span>
+          <span className="text-[11px] text-slate-400 font-medium">Tap to preview</span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          {SOUND_THEMES.map((sound) => {
+            const isSelected = selectedSoundTheme === sound.id;
+            return (
+              <button
+                key={sound.id}
+                type="button"
+                data-sound="none"
+                onClick={() => onSelectSoundTheme(sound.id)}
+                disabled={disabled}
+                className={`flex flex-col text-left p-2.5 rounded-xl border transition-all cursor-pointer ${
+                  isSelected
+                    ? 'bg-purple-50/80 border-purple-500 ring-2 ring-purple-500/20 shadow-2xs'
+                    : 'bg-slate-50/50 border-purple-100/90 hover:border-purple-300 hover:bg-white'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-1.5 w-full mb-0.5">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="text-xs sm:text-sm font-bold text-slate-900 truncate">
+                      {sound.name}
+                    </span>
+                    <span
+                      className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-md border shrink-0 ${
+                        sound.id === 'off'
+                          ? 'bg-slate-100 text-slate-600 border-slate-200'
+                          : 'bg-purple-50 text-purple-700 border-purple-200/80'
+                      }`}
+                    >
+                      {sound.badge}
+                    </span>
+                  </div>
+                  {isSelected && (
+                    <span className="h-4 w-4 bg-purple-600 rounded-full flex items-center justify-center shrink-0">
+                      <Check className="w-2.5 h-2.5 text-white" />
+                    </span>
+                  )}
+                </div>
+                <p className="text-[11px] text-slate-500 leading-tight">{sound.description}</p>
+              </button>
+            );
+          })}
+        </div>
+
+        {selectedSoundTheme !== 'off' && (
+          <div className="pt-2.5 border-t border-purple-100 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <label
+                htmlFor="settings-sound-volume"
+                className="text-xs font-bold text-slate-700 flex items-center gap-1.5"
+              >
+                <span>Volume</span>
+                <span className="px-1.5 py-0.5 rounded-md bg-purple-50 border border-purple-200/80 text-[11px] font-bold text-purple-700 tabular-nums">
+                  {selectedSoundVolume}%
+                </span>
+              </label>
+
+              <div className="flex items-center gap-1">
+                {[
+                  { label: 'Soft', value: 40 },
+                  { label: 'Medium', value: 75 },
+                  { label: 'Loud', value: 100 },
+                ].map((preset) => {
+                  const isActive = Math.abs(selectedSoundVolume - preset.value) <= 5;
+                  return (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      data-sound="none"
+                      disabled={disabled}
+                      onClick={() => onSelectSoundVolume(preset.value, true)}
+                      className={`px-2 py-0.5 rounded-lg text-[10.5px] font-bold border transition ${
+                        isActive
+                          ? 'bg-purple-600 text-white border-purple-600 shadow-2xs'
+                          : 'bg-white text-purple-700 border-purple-200 hover:bg-purple-50'
+                      }`}
+                    >
+                      {preset.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2.5">
+              <Volume2 className="w-3.5 h-3.5 text-purple-400 shrink-0" />
+              <input
+                id="settings-sound-volume"
+                type="range"
+                min={10}
+                max={100}
+                step={5}
+                value={selectedSoundVolume}
+                disabled={disabled}
+                onChange={(e) => onSelectSoundVolume(Number(e.target.value), false)}
+                onPointerUp={(e) =>
+                  onSelectSoundVolume(Number((e.target as HTMLInputElement).value), true)
+                }
+                onKeyUp={(e) =>
+                  onSelectSoundVolume(Number((e.target as HTMLInputElement).value), true)
+                }
+                className="flex-1 h-2 rounded-full accent-purple-600 cursor-pointer bg-purple-100"
+              />
+              <Volume2 className="w-4 h-4 text-purple-700 shrink-0" />
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};

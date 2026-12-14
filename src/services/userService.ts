@@ -88,6 +88,8 @@ export const getUserProfile = async (uid: string): Promise<UserProfile | null> =
       displayName: data.displayName || '',
       photoURL: data.photoURL || '',
       selectedFont: data.selectedFont || undefined,
+      fontWeightMode: data.fontWeightMode || undefined,
+      letterSpacingMode: data.letterSpacingMode || undefined,
       gradientMode: data.gradientMode || undefined,
       soundTheme: data.soundTheme || undefined,
       soundVolume: typeof data.soundVolume === 'number' ? data.soundVolume : undefined,
@@ -146,7 +148,7 @@ export const updateUserProfile = async (
   updates: Partial<
     Pick<
       UserProfile,
-      'displayName' | 'photoURL' | 'selectedFont' | 'gradientMode' | 'soundTheme' | 'soundVolume'
+      'displayName' | 'photoURL' | 'selectedFont' | 'fontWeightMode' | 'letterSpacingMode' | 'gradientMode' | 'soundTheme' | 'soundVolume'
     >
   >
 ): Promise<void> => {

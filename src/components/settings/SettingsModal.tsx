@@ -1,5 +1,14 @@
 import { useEffect, useRef, useState, memo } from 'react';
-import { Database, Download, RotateCcw, Settings, User, X } from 'lucide-react';
+import {
+  Check,
+  Database,
+  Download,
+  Palette,
+  RotateCcw,
+  Settings,
+  User,
+  X,
+} from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useDataRefresh } from '@/context/DataRefreshContext';
 import {
@@ -21,7 +30,17 @@ import {
   exportUserBackupFile,
   importUserBackupFile,
 } from '@/services/backupService';
-import { applyAppFont, getStoredFontId, preloadAllAppFonts } from '@/utils/fontUtils';
+import {
+  FontWeightMode,
+  LetterSpacingMode,
+  applyAppFont,
+  applyFontWeightMode,
+  applyLetterSpacingMode,
+  getStoredFontId,
+  getStoredFontWeightMode,
+  getStoredLetterSpacingMode,
+  preloadAllAppFonts,
+} from '@/utils/fontUtils';
 import { GradientMode, applyGradientMode, getStoredGradientMode } from '@/utils/gradientUtils';
 import {
   SoundTheme,
@@ -35,10 +54,13 @@ import {
 } from '@/utils/audio';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { showToast } from '@/components/ui/Toast';
-import { ProfileThemeTab } from './ProfileThemeTab';
+import { ProfileSection } from './ProfileSection';
+import { AppearanceSoundSection } from './AppearanceSoundSection';
 import { DataDangerZoneTab } from './DataDangerZoneTab';
 import { ImportBackupDialog } from './ImportBackupDialog';
 import { DeleteAccountDialog } from './DeleteAccountDialog';
+
+type SettingsTab = 'profile' | 'appearance' | 'data';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -56,10 +78,16 @@ export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: Se
     refreshAnalytics,
   } = useDataRefresh();
 
-  const [activeTab, setActiveTab] = useState<'profile' | 'data'>('profile');
+  const [activeTab, setActiveTab] = useState<SettingsTab>('appearance');
   const [displayName, setDisplayName] = useState(userProfile?.displayName || '');
   const [selectedAvatar, setSelectedAvatar] = useState(userProfile?.photoURL || '');
   const [selectedFont, setSelectedFont] = useState(userProfile?.selectedFont || getStoredFontId());
+  const [selectedFontWeight, setSelectedFontWeight] = useState<FontWeightMode>(
+    userProfile?.fontWeightMode || getStoredFontWeightMode()
+  );
+  const [selectedLetterSpacing, setSelectedLetterSpacing] = useState<LetterSpacingMode>(
+    userProfile?.letterSpacingMode || getStoredLetterSpacingMode()
+  );
   const [selectedGradientMode, setSelectedGradientMode] = useState<GradientMode>(
     userProfile?.gradientMode || getStoredGradientMode()
   );
@@ -88,7 +116,15 @@ export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: Se
   const [deletePassword, setDeletePassword] = useState('');
   const [isDeletingAccount, setIsDeletingAccount] = useState(false);
 
+  const initialNameRef = useRef<string>(userProfile?.displayName || '');
+  const initialAvatarRef = useRef<string>(userProfile?.photoURL || '');
   const initialFontRef = useRef<string>(userProfile?.selectedFont || getStoredFontId());
+  const initialFontWeightRef = useRef<FontWeightMode>(
+    userProfile?.fontWeightMode || getStoredFontWeightMode()
+  );
+  const initialLetterSpacingRef = useRef<LetterSpacingMode>(
+    userProfile?.letterSpacingMode || getStoredLetterSpacingMode()
+  );
   const initialGradientModeRef = useRef<GradientMode>(
     userProfile?.gradientMode || getStoredGradientMode()
   );
@@ -106,6 +142,8 @@ export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: Se
       userProfile?.displayName || user?.displayName || user?.email?.split('@')[0] || '';
     const avatar = userProfile?.photoURL || user?.photoURL || DEFAULT_AVATARS[0];
     const font = userProfile?.selectedFont || getStoredFontId();
+    const fontWeight = userProfile?.fontWeightMode || getStoredFontWeightMode();
+    const letterSpacing = userProfile?.letterSpacingMode || getStoredLetterSpacingMode();
     const gradientMode = userProfile?.gradientMode || getStoredGradientMode();
     const soundTheme = userProfile?.soundTheme || getStoredSoundTheme();
     const soundVolume =
@@ -113,7 +151,11 @@ export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: Se
         ? userProfile.soundVolume
         : getStoredSoundVolume();
 
+    initialNameRef.current = name;
+    initialAvatarRef.current = avatar;
     initialFontRef.current = font;
+    initialFontWeightRef.current = fontWeight;
+    initialLetterSpacingRef.current = letterSpacing;
     initialGradientModeRef.current = gradientMode;
     initialSoundThemeRef.current = soundTheme;
     initialSoundVolumeRef.current = soundVolume;
@@ -121,16 +163,20 @@ export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: Se
     setDisplayName(name);
     setSelectedAvatar(avatar);
     setSelectedFont(font);
+    setSelectedFontWeight(fontWeight);
+    setSelectedLetterSpacing(letterSpacing);
     setSelectedGradientMode(gradientMode);
     setSelectedSoundTheme(soundTheme);
     setSelectedSoundVolume(soundVolume);
     applyAppFont(font, false);
+    applyFontWeightMode(fontWeight, false);
+    applyLetterSpacingMode(letterSpacing, false);
     applyGradientMode(gradientMode, false);
     applySoundTheme(soundTheme, false);
     applySoundVolume(soundVolume, false);
     preloadAllAppFonts();
 
-    setActiveTab('profile');
+    setActiveTab('appearance');
     setError(null);
     setSuccess(false);
     setIsResetTasksOpen(false);
@@ -162,9 +208,29 @@ export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: Se
     user?.providerData.some((provider) => provider.providerId === 'password') ?? false;
   const deleteConfirmName = (userProfile?.displayName || displayName || '').trim();
 
+  const hasUnsavedChanges =
+    displayName.trim() !== initialNameRef.current.trim() ||
+    normalizeProfilePhotoURL(selectedAvatar) !== normalizeProfilePhotoURL(initialAvatarRef.current) ||
+    selectedFont !== initialFontRef.current ||
+    selectedFontWeight !== initialFontWeightRef.current ||
+    selectedLetterSpacing !== initialLetterSpacingRef.current ||
+    selectedGradientMode !== initialGradientModeRef.current ||
+    selectedSoundTheme !== initialSoundThemeRef.current ||
+    selectedSoundVolume !== initialSoundVolumeRef.current;
+
   const handleFontSelect = (fontId: string) => {
     setSelectedFont(fontId);
     applyAppFont(fontId, false);
+  };
+
+  const handleFontWeightSelect = (mode: FontWeightMode) => {
+    const resolved = applyFontWeightMode(mode, false);
+    setSelectedFontWeight(resolved);
+  };
+
+  const handleLetterSpacingSelect = (mode: LetterSpacingMode) => {
+    const resolved = applyLetterSpacingMode(mode, false);
+    setSelectedLetterSpacing(resolved);
   };
 
   const handleGradientModeSelect = (mode: GradientMode) => {
@@ -189,6 +255,8 @@ export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: Se
   const handleClose = () => {
     if (busy) return;
     applyAppFont(initialFontRef.current, false);
+    applyFontWeightMode(initialFontWeightRef.current, false);
+    applyLetterSpacingMode(initialLetterSpacingRef.current, false);
     applyGradientMode(initialGradientModeRef.current, false);
     applySoundTheme(initialSoundThemeRef.current, false);
     applySoundVolume(initialSoundVolumeRef.current, false);
@@ -225,16 +293,25 @@ export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: Se
         displayName: displayName.trim(),
         photoURL: normalizeProfilePhotoURL(selectedAvatar),
         selectedFont,
+        fontWeightMode: selectedFontWeight,
+        letterSpacingMode: selectedLetterSpacing,
         gradientMode: selectedGradientMode,
         soundTheme: selectedSoundTheme,
         soundVolume: selectedSoundVolume,
       });
 
+      initialNameRef.current = displayName.trim();
+      initialAvatarRef.current = selectedAvatar;
       initialFontRef.current = selectedFont;
+      initialFontWeightRef.current = selectedFontWeight;
+      initialLetterSpacingRef.current = selectedLetterSpacing;
       initialGradientModeRef.current = selectedGradientMode;
       initialSoundThemeRef.current = selectedSoundTheme;
       initialSoundVolumeRef.current = selectedSoundVolume;
+
       applyAppFont(selectedFont, true);
+      applyFontWeightMode(selectedFontWeight, true);
+      applyLetterSpacingMode(selectedLetterSpacing, true);
       applyGradientMode(selectedGradientMode, true);
       applySoundTheme(selectedSoundTheme, true);
       applySoundVolume(selectedSoundVolume, true);
@@ -245,10 +322,10 @@ export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: Se
       setTimeout(() => {
         onClose();
         setSuccess(false);
-      }, 800);
+      }, 750);
     } catch (err) {
-      setError('Failed to save profile. Please try again.');
-      console.error('Error saving profile:', err);
+      setError('Failed to save settings. Please try again.');
+      console.error('Error saving settings:', err);
     } finally {
       setIsSaving(false);
     }
@@ -282,6 +359,8 @@ export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: Se
       if (
         importMode === 'replace' &&
         (result.importedFont ||
+          result.importedFontWeightMode ||
+          result.importedLetterSpacingMode ||
           result.importedGradient ||
           result.importedSoundTheme ||
           typeof result.importedSoundVolume === 'number')
@@ -290,6 +369,16 @@ export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: Se
           setSelectedFont(result.importedFont);
           initialFontRef.current = result.importedFont;
           applyAppFont(result.importedFont, true);
+        }
+        if (result.importedFontWeightMode) {
+          const resolvedWeight = applyFontWeightMode(result.importedFontWeightMode, true);
+          setSelectedFontWeight(resolvedWeight);
+          initialFontWeightRef.current = resolvedWeight;
+        }
+        if (result.importedLetterSpacingMode) {
+          const resolvedSpacing = applyLetterSpacingMode(result.importedLetterSpacingMode, true);
+          setSelectedLetterSpacing(resolvedSpacing);
+          initialLetterSpacingRef.current = resolvedSpacing;
         }
         if (result.importedGradient) {
           setSelectedGradientMode(result.importedGradient);
@@ -308,6 +397,8 @@ export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: Se
         }
         await updateUserProfile(user.uid, {
           selectedFont: result.importedFont || selectedFont,
+          fontWeightMode: result.importedFontWeightMode || selectedFontWeight,
+          letterSpacingMode: result.importedLetterSpacingMode || selectedLetterSpacing,
           gradientMode: result.importedGradient || selectedGradientMode,
           soundTheme: result.importedSoundTheme || selectedSoundTheme,
           soundVolume:
@@ -413,141 +504,281 @@ export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: Se
     }
   };
 
+  const navItems: Array<{
+    id: SettingsTab;
+    label: string;
+    mobileLabel: string;
+    description: string;
+    icon: typeof User;
+    danger?: boolean;
+  }> = [
+    {
+      id: 'appearance',
+      label: 'Appearance & Sound',
+      mobileLabel: 'Appearance',
+      description: 'Font, weight, spacing & audio',
+      icon: Palette,
+    },
+    {
+      id: 'profile',
+      label: 'Profile',
+      mobileLabel: 'Profile',
+      description: 'Display name & avatar',
+      icon: User,
+    },
+    {
+      id: 'data',
+      label: 'Data & Account',
+      mobileLabel: 'Data',
+      description: 'Backup, reset & danger zone',
+      icon: Database,
+      danger: true,
+    },
+  ];
+
   return (
-    <div className="fixed inset-0 bg-gradient-to-b from-slate-950/40 via-purple-950/25 to-slate-950/40 backdrop-blur-sm flex items-center justify-center z-50 p-3 sm:p-4">
-      <div className="modal-enter w-full max-w-2xl max-h-[90vh] sm:max-h-[85vh] flex flex-col bg-white border border-purple-100 rounded-2xl shadow-[0_24px_56px_rgba(120,87,255,0.22)] overflow-hidden">
-        {/* Header with Title & Tabs */}
-        <div className="border-b border-purple-100/80 bg-gradient-to-r from-purple-50/50 via-white to-pink-50/30 shrink-0">
-          <div className="flex items-center justify-between p-4 sm:px-6 sm:py-4">
-            <div className="flex items-center gap-2.5">
-              <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-purple-600 via-fuchsia-600 to-pink-500 flex items-center justify-center shadow-md shadow-purple-500/25">
-                <Settings className="text-white" size={19} />
+    <div
+      className="fixed inset-0 bg-gradient-to-b from-slate-950/45 via-purple-950/30 to-slate-950/45 backdrop-blur-sm flex items-center justify-center z-50 p-2.5 sm:p-4"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !busy) handleClose();
+      }}
+    >
+      <div className="modal-enter w-full max-w-3xl max-h-[92dvh] sm:max-h-[86dvh] flex flex-col bg-slate-50/95 border border-purple-200/80 rounded-3xl shadow-[0_24px_60px_rgba(59,7,100,0.32)] overflow-hidden">
+        {/* Dark Plum-Violet Hero Header (matches all 3 pages & Deadline Calendar) */}
+        <div className="bg-gradient-to-br from-[#3b0764] via-[#581c87] to-[#701a75] text-white px-4 py-3.5 sm:px-6 sm:py-4 shrink-0 relative overflow-hidden">
+          <div className="absolute -right-10 -bottom-10 w-40 h-40 bg-pink-500/20 rounded-full blur-2xl pointer-events-none" />
+          <div className="relative z-10 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="h-9 w-9 rounded-xl bg-white/15 border border-white/25 backdrop-blur-md flex items-center justify-center shrink-0">
+                <Settings className="text-amber-300" size={18} />
               </div>
-              <h2 className="text-xl font-extrabold text-gray-900 tracking-tight">Settings</h2>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <h2 className="text-base sm:text-xl font-black text-white leading-tight truncate">
+                    Settings
+                  </h2>
+                  {hasUnsavedChanges && (
+                    <span className="px-2 py-0.5 rounded-full bg-amber-400/25 border border-amber-300/45 text-amber-200 text-[10px] font-bold whitespace-nowrap">
+                      Unsaved
+                    </span>
+                  )}
+                </div>
+                <p className="text-[11px] sm:text-xs text-purple-200/85 truncate">
+                  Customize typography, theme, sound, and data
+                </p>
+              </div>
             </div>
+
             <button
+              type="button"
               onClick={handleClose}
               disabled={busy}
-              className="h-9 w-9 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-700 transition-colors flex items-center justify-center border border-purple-100 disabled:opacity-50"
+              className="h-9 w-9 rounded-xl bg-white/10 hover:bg-white/20 text-purple-100 hover:text-white transition flex items-center justify-center border border-white/15 shrink-0 disabled:opacity-50"
               aria-label="Close settings"
             >
               <X size={18} />
             </button>
           </div>
 
-          <div className="flex items-center px-4 sm:px-6 gap-2 border-t border-purple-100/50 pt-2 pb-2">
-            <button
-              type="button"
-              onClick={() => setActiveTab('profile')}
-              className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-colors ${
-                activeTab === 'profile'
-                  ? 'bg-purple-600 text-white shadow-xs'
-                  : 'bg-white/80 text-gray-600 hover:bg-purple-50 hover:text-purple-900 border border-purple-100'
-              }`}
-            >
-              <User size={15} />
-              <span>Profile & Theme</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('data')}
-              className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-colors whitespace-nowrap ${
-                activeTab === 'data'
-                  ? 'bg-rose-600 text-white shadow-xs'
-                  : 'bg-white/80 text-gray-600 hover:bg-rose-50 hover:text-rose-900 border border-purple-100'
-              }`}
-            >
-              <Database size={15} />
-              <span>Data & Danger Zone</span>
-            </button>
+          {/* Mobile Segmented Tabs (< md) */}
+          <div className="relative z-10 mt-3 grid grid-cols-3 gap-1 p-1 rounded-2xl bg-black/25 border border-white/15 md:hidden">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const isActive = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  data-sound="switch"
+                  onClick={() => setActiveTab(item.id)}
+                  className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-xl text-xs font-bold transition-all ${
+                    isActive
+                      ? item.danger
+                        ? 'bg-rose-500 text-white shadow-sm'
+                        : 'bg-gradient-to-r from-purple-500 to-pink-500 text-white shadow-sm'
+                      : 'text-purple-200 hover:text-white hover:bg-white/10'
+                  }`}
+                >
+                  <Icon size={14} />
+                  <span className="truncate">{item.mobileLabel}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        {/* Scrollable Content Body */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 [will-change:scroll-position] transform-gpu">
-          {error && (
-            <div className="p-3 bg-rose-50/90 border border-rose-200 rounded-xl text-rose-700 text-sm font-medium">
-              {error}
-            </div>
-          )}
-          {success && (
-            <div className="p-3 bg-emerald-50/90 border border-emerald-200 rounded-xl text-emerald-700 text-sm font-semibold flex items-center gap-2">
-              <svg className="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
-              </svg>
-              Settings saved successfully!
-            </div>
-          )}
+        {/* Main Workspace: Desktop Left Sidebar + Scrollable Content */}
+        <div className="flex-1 min-h-0 flex flex-col md:flex-row overflow-hidden">
+          {/* Desktop Left Sidebar */}
+          <aside className="hidden md:flex md:flex-col justify-between w-56 shrink-0 bg-white/90 border-r border-purple-100/90 p-3">
+            <nav className="space-y-1.5" aria-label="Settings sections">
+              {navItems.map((item) => {
+                const Icon = item.icon;
+                const isActive = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    data-sound="switch"
+                    onClick={() => setActiveTab(item.id)}
+                    className={`w-full text-left px-3 py-2.5 rounded-2xl transition-all flex items-start gap-2.5 border ${
+                      isActive
+                        ? item.danger
+                          ? 'bg-rose-50 border-rose-200 text-rose-800 shadow-2xs'
+                          : 'bg-purple-50/90 border-purple-200 text-purple-900 shadow-2xs'
+                        : 'bg-transparent border-transparent text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                    }`}
+                  >
+                    <div
+                      className={`mt-0.5 w-7 h-7 rounded-xl flex items-center justify-center shrink-0 ${
+                        isActive
+                          ? item.danger
+                            ? 'bg-rose-500 text-white'
+                            : 'bg-purple-600 text-white'
+                          : 'bg-slate-100 text-slate-500'
+                      }`}
+                    >
+                      <Icon size={14} />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold leading-tight truncate">{item.label}</div>
+                      <div className="text-[10.5px] text-slate-400 leading-tight mt-0.5 truncate">
+                        {item.description}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </nav>
 
-          {activeTab === 'profile' ? (
-            <ProfileThemeTab
-              displayName={displayName}
-              onDisplayNameChange={setDisplayName}
-              avatarOptions={avatarOptions}
-              normalizedSelectedAvatar={normalizedSelectedAvatar}
-              isCustomUpload={isCustomUpload}
-              isUploading={isUploading}
-              onSelectAvatar={setSelectedAvatar}
-              onUploadFile={handleUploadFile}
-              selectedFont={selectedFont}
-              onSelectFont={handleFontSelect}
-              selectedGradientMode={selectedGradientMode}
-              onSelectGradientMode={handleGradientModeSelect}
-              selectedSoundTheme={selectedSoundTheme}
-              onSelectSoundTheme={handleSoundThemeSelect}
-              selectedSoundVolume={selectedSoundVolume}
-              onSelectSoundVolume={handleSoundVolumeSelect}
-              disabled={busy}
-            />
-          ) : (
-            <DataDangerZoneTab
-              disabled={busy}
-              isExporting={isExporting}
-              onExportClick={() => setIsExportDialogOpen(true)}
-              onImportClick={() => {
-                setImportMode('replace');
-                setIsImportDialogOpen(true);
-              }}
-              onResetTasksClick={() => setIsResetTasksOpen(true)}
-              onResetHabitsClick={() => setIsResetHabitsOpen(true)}
-              onDeleteAccountClick={() => setIsDeleteDialogOpen(true)}
-            />
-          )}
+            {/* Compact Signed-in User Badge */}
+            <div className="p-2.5 rounded-2xl bg-purple-50/60 border border-purple-100/90 flex items-center gap-2.5">
+              {normalizedSelectedAvatar ? (
+                <img
+                  src={normalizedSelectedAvatar}
+                  alt={displayName || 'User'}
+                  className="w-8 h-8 rounded-xl object-cover border border-purple-200 bg-white shrink-0"
+                  referrerPolicy="no-referrer"
+                />
+              ) : (
+                <div className="w-8 h-8 rounded-xl bg-purple-200 text-purple-800 font-bold text-xs flex items-center justify-center shrink-0">
+                  {(displayName || 'U').charAt(0).toUpperCase()}
+                </div>
+              )}
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-slate-800 truncate">
+                  {displayName || 'Account'}
+                </p>
+                <p className="text-[10px] text-slate-500 truncate">{user?.email}</p>
+              </div>
+            </div>
+          </aside>
+
+          {/* Scrollable Content Body */}
+          <div className="flex-1 overflow-y-auto p-3.5 sm:p-5 space-y-4 [will-change:scroll-position] transform-gpu">
+            {error && (
+              <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 text-xs sm:text-sm font-semibold">
+                {error}
+              </div>
+            )}
+            {success && (
+              <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-700 text-xs sm:text-sm font-semibold flex items-center gap-2">
+                <Check className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>Settings saved successfully!</span>
+              </div>
+            )}
+
+            {activeTab === 'appearance' && (
+              <AppearanceSoundSection
+                selectedFont={selectedFont}
+                onSelectFont={handleFontSelect}
+                selectedFontWeight={selectedFontWeight}
+                onSelectFontWeight={handleFontWeightSelect}
+                selectedLetterSpacing={selectedLetterSpacing}
+                onSelectLetterSpacing={handleLetterSpacingSelect}
+                selectedGradientMode={selectedGradientMode}
+                onSelectGradientMode={handleGradientModeSelect}
+                selectedSoundTheme={selectedSoundTheme}
+                onSelectSoundTheme={handleSoundThemeSelect}
+                selectedSoundVolume={selectedSoundVolume}
+                onSelectSoundVolume={handleSoundVolumeSelect}
+                disabled={busy}
+              />
+            )}
+
+            {activeTab === 'profile' && (
+              <ProfileSection
+                displayName={displayName}
+                email={user?.email || ''}
+                onDisplayNameChange={setDisplayName}
+                avatarOptions={avatarOptions}
+                normalizedSelectedAvatar={normalizedSelectedAvatar}
+                isCustomUpload={isCustomUpload}
+                isUploading={isUploading}
+                onSelectAvatar={setSelectedAvatar}
+                onUploadFile={handleUploadFile}
+                disabled={busy}
+              />
+            )}
+
+            {activeTab === 'data' && (
+              <DataDangerZoneTab
+                disabled={busy}
+                isExporting={isExporting}
+                onExportClick={() => setIsExportDialogOpen(true)}
+                onImportClick={() => {
+                  setImportMode('replace');
+                  setIsImportDialogOpen(true);
+                }}
+                onResetTasksClick={() => setIsResetTasksOpen(true)}
+                onResetHabitsClick={() => setIsResetHabitsOpen(true)}
+                onDeleteAccountClick={() => setIsDeleteDialogOpen(true)}
+              />
+            )}
+          </div>
         </div>
 
         {/* Sticky Footer */}
-        {activeTab === 'profile' ? (
-          <div className="flex items-center gap-3 p-4 border-t border-purple-100/80 bg-white/95 shrink-0 rounded-b-2xl">
-            <button
-              type="button"
-              onClick={handleClose}
-              disabled={busy}
-              className="flex-1 min-h-[42px] py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-bold rounded-xl border border-gray-200 transition-all disabled:opacity-50"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={handleSave}
-              disabled={busy}
-              className="flex-1 min-h-[42px] py-2 bg-gradient-to-r from-purple-600 via-fuchsia-600 to-pink-500 text-white text-sm font-bold rounded-xl shadow-md shadow-purple-500/25 hover:brightness-110 hover:scale-[1.01] transition-all disabled:opacity-50"
-            >
-              {isSaving ? 'Saving...' : 'Save Changes'}
-            </button>
-          </div>
-        ) : (
-          <div className="flex items-center justify-end p-4 border-t border-purple-100/80 bg-white/95 shrink-0 rounded-b-2xl">
-            <button
-              type="button"
-              onClick={handleClose}
-              disabled={busy}
-              className="min-h-[42px] px-6 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-bold rounded-xl border border-gray-200 transition-all disabled:opacity-50"
-            >
-              Close
-            </button>
-          </div>
-        )}
+        <div className="flex items-center justify-between gap-3 px-4 py-3 sm:px-5 border-t border-purple-100 bg-white shrink-0">
+          {activeTab === 'data' && !hasUnsavedChanges ? (
+            <div className="w-full flex justify-end">
+              <button
+                type="button"
+                onClick={handleClose}
+                disabled={busy}
+                className="min-h-[40px] px-6 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-bold rounded-xl border border-slate-200 transition disabled:opacity-50"
+              >
+                Close
+              </button>
+            </div>
+          ) : (
+            <>
+              <span className="hidden sm:inline text-xs text-slate-400 font-medium">
+                {hasUnsavedChanges
+                  ? 'Previewing live — click Save to keep changes'
+                  : 'All changes saved'}
+              </span>
+              <div className="flex items-center gap-2.5 w-full sm:w-auto">
+                <button
+                  type="button"
+                  onClick={handleClose}
+                  disabled={busy}
+                  className="flex-1 sm:flex-none min-h-[40px] px-5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-bold rounded-xl border border-slate-200 transition disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSave}
+                  disabled={busy}
+                  className="flex-1 sm:flex-none min-h-[40px] px-6 py-2 bg-gradient-to-r from-purple-600 via-fuchsia-600 to-pink-500 text-white text-xs sm:text-sm font-bold rounded-xl shadow-md shadow-purple-500/25 hover:brightness-105 transition disabled:opacity-50"
+                >
+                  {isSaving ? 'Saving...' : 'Save Changes'}
+                </button>
+              </div>
+            </>
+          )}
+        </div>
       </div>
 
       {/* Sub-Dialogs */}
@@ -582,7 +813,7 @@ export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: Se
       <ConfirmDialog
         isOpen={isExportDialogOpen}
         title="Export Data Backup?"
-        description="This will download a JSON file containing all your tasks (subtasks, deadlines & link chips), habits (schedules, targets, history & link chips), categories, periods/routines, and theme & sound preferences."
+        description="This will download a JSON file containing all your tasks (subtasks, deadlines & link chips), habits (schedules, targets, history & link chips), categories, periods/routines, and typography, theme & sound preferences."
         confirmLabel="Yes, Export"
         loadingLabel="Exporting..."
         isLoading={isExporting}

@@ -102,6 +102,8 @@ export interface UserProfile {
   displayName: string;
   photoURL: string;
   selectedFont?: string;
+  fontWeightMode?: 'light' | 'balanced' | 'bold';
+  letterSpacingMode?: 'normal' | 'relaxed' | 'wide';
   gradientMode?: 'gradient' | 'solid';
   soundTheme?: 'bubble' | 'crisp' | 'arcade' | 'off';
   soundVolume?: number;

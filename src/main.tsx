@@ -2,12 +2,21 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App.tsx'
 import './index.css'
-import { applyAppFont, getStoredFontId } from './utils/fontUtils'
+import {
+  applyAppFont,
+  applyFontWeightMode,
+  applyLetterSpacingMode,
+  getStoredFontId,
+  getStoredFontWeightMode,
+  getStoredLetterSpacingMode,
+} from './utils/fontUtils'
 import { applyGradientMode, getStoredGradientMode } from './utils/gradientUtils'
 import { applySoundTheme, applySoundVolume, getStoredSoundTheme, getStoredSoundVolume } from './utils/audio'
 
-// Apply cached master font, gradient mode, and sound preferences immediately before initial render
+// Apply cached master font, typography, gradient mode, and sound preferences immediately before initial render
 applyAppFont(getStoredFontId());
+applyFontWeightMode(getStoredFontWeightMode(), false);
+applyLetterSpacingMode(getStoredLetterSpacingMode(), false);
 applyGradientMode(getStoredGradientMode());
 applySoundTheme(getStoredSoundTheme(), false);
 applySoundVolume(getStoredSoundVolume(), false);
