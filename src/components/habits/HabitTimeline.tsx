@@ -37,7 +37,9 @@ interface PositionedSlot {
   totalColumns: number;
 }
 
-const HOUR_ROW_HEIGHT = 64;
+const HOUR_ROW_HEIGHT = 54;
+const DEFAULT_START_HOUR = 8;
+const DEFAULT_END_HOUR = 21;
 
 const formatMinutesHHMM = (mins: number): string => {
   const h = Math.floor(mins / 60) % 24;
@@ -96,7 +98,7 @@ export const HabitTimeline: React.FC<HabitTimelineProps> = React.memo(
 
     const timeRange = useMemo(() => {
       if (sortedSlots.length === 0) {
-        return { startHour: 8, endHour: 18 };
+        return { startHour: DEFAULT_START_HOUR, endHour: DEFAULT_END_HOUR };
       }
 
       const times = sortedSlots.flatMap((item) => [
@@ -107,14 +109,8 @@ export const HabitTimeline: React.FC<HabitTimelineProps> = React.memo(
       const minMinutes = Math.min(...times);
       const maxMinutes = Math.max(...times);
 
-      let startHour = Math.max(0, Math.floor((minMinutes - 45) / 60));
-      let endHour = Math.min(24, Math.ceil((maxMinutes + 45) / 60));
-
-      if (endHour - startHour < 5) {
-        const midHour = Math.floor((startHour + endHour) / 2);
-        startHour = Math.max(0, midHour - 2);
-        endHour = Math.min(24, startHour + 5);
-      }
+      const startHour = Math.max(0, Math.min(DEFAULT_START_HOUR, Math.floor(minMinutes / 60)));
+      const endHour = Math.min(24, Math.max(DEFAULT_END_HOUR, Math.ceil(maxMinutes / 60)));
 
       return { startHour, endHour };
     }, [sortedSlots]);
@@ -300,7 +296,7 @@ export const HabitTimeline: React.FC<HabitTimelineProps> = React.memo(
             </p>
           </div>
         ) : (
-          <div className="relative overflow-y-auto max-h-[540px] pr-0.5">
+          <div className="relative overflow-y-auto max-h-[760px] pr-0.5">
             <div className="flex min-w-full py-2.5">
               {/* Time labels (padded top/bottom so first & last hour are never clipped) */}
               <div
