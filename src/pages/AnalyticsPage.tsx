@@ -443,14 +443,26 @@ export function AnalyticsPage() {
       .map((h) => resolveHabitForRoutine(h, selectedSetId));
   }, [activeHabits, selectedSetId, habitSets]);
 
-  // Precompute all habit metrics once per filteredHabits change
+  // Precompute all habit metrics once per filteredHabits change (Inactive routines do not count as due Today)
   const metricsMap = useMemo(() => {
+    const activeSetIds = new Set(habitSets.filter((s) => s.isActive).map((s) => s.id));
+    const defaultSetIsActive = habitSets.length === 0 ? true : Boolean(habitSets[0]?.isActive);
+
     const map = new Map<string, HabitComputedMetrics>();
     for (const habit of filteredHabits) {
-      map.set(habit.id, computeHabitMetrics(habit));
+      const baseMetrics = computeHabitMetrics(habit);
+      const setIds = getHabitSetIds(habit);
+      const isHabitActive =
+        habitSets.length === 0
+          ? true
+          : setIds.length === 0
+          ? defaultSetIsActive
+          : setIds.some((id) => activeSetIds.has(id));
+
+      map.set(habit.id, isHabitActive ? baseMetrics : { ...baseMetrics, isDueToday: false });
     }
     return map;
-  }, [filteredHabits]);
+  }, [filteredHabits, habitSets]);
 
   const deferredSearchQuery = useDeferredValue(searchQuery);
 

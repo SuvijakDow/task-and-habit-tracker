@@ -376,6 +376,7 @@ export const HabitAnalyticsCard: React.FC<HabitAnalyticsCardProps> = React.memo(
               dailyProgress={habit.dailyProgress}
               dailyTargets={habit.dailyTargets}
               notScheduledDates={habit.notScheduledDates}
+              highlightToday={isPresetActive && metrics.isDueToday}
               onCellClick={(dateStr) => onEditHistoryDate(habit, dateStr)}
             />
           ) : (
@@ -398,6 +399,7 @@ export const HabitAnalyticsCard: React.FC<HabitAnalyticsCardProps> = React.memo(
 
                 const isPast = localDate < todayMidnight;
                 const isToday = localDate.getTime() === todayMidnight.getTime();
+                const showTodayHighlight = isToday && isPresetActive && isScheduled;
                 const loggedVal = habit.dailyProgress?.[dayStatus.date];
                 const target = habit.dailyTargets?.[dayStatus.date] ?? habit.targetValue;
                 const ratio = dayStatus.completed
@@ -412,7 +414,7 @@ export const HabitAnalyticsCard: React.FC<HabitAnalyticsCardProps> = React.memo(
                   circleClass +=
                     'cursor-pointer hover:scale-110 hover:ring-2 hover:ring-purple-300 ';
                 }
-                if (isToday) {
+                if (showTodayHighlight) {
                   circleClass += 'ring-2 ring-amber-400 ring-offset-1 ';
                 }
 
@@ -443,8 +445,12 @@ export const HabitAnalyticsCard: React.FC<HabitAnalyticsCardProps> = React.memo(
                     title={
                       isPast
                         ? `Click to edit status for ${dayStatus.date}`
-                        : isToday
+                        : showTodayHighlight
                         ? 'Today'
+                        : isToday
+                        ? isPresetActive
+                          ? 'Not scheduled today'
+                          : 'Inactive routine'
                         : undefined
                     }
                     className={`flex flex-col items-center gap-1 group focus:outline-none ${
@@ -453,7 +459,7 @@ export const HabitAnalyticsCard: React.FC<HabitAnalyticsCardProps> = React.memo(
                   >
                     <span
                       className={`text-[10px] font-bold transition-colors ${
-                        isToday
+                        showTodayHighlight
                           ? 'text-amber-600 font-black'
                           : isPast
                           ? 'text-slate-600 group-hover:text-purple-600'
@@ -467,7 +473,7 @@ export const HabitAnalyticsCard: React.FC<HabitAnalyticsCardProps> = React.memo(
                     </div>
                     <span
                       className={`text-[10px] font-bold transition-colors ${
-                        isToday
+                        showTodayHighlight
                           ? 'text-amber-600'
                           : isPast
                           ? 'text-slate-400 group-hover:text-purple-600'

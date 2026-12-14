@@ -21,6 +21,7 @@ interface ContributionHeatmapProps {
   dailyProgress?: Record<string, number>;
   dailyTargets?: Record<string, number>;
   notScheduledDates?: string[];
+  highlightToday?: boolean;
   onCellClick?: (dateStr: string) => void;
 }
 
@@ -41,6 +42,7 @@ export const ContributionHeatmap: React.FC<ContributionHeatmapProps> = React.mem
     dailyProgress,
     dailyTargets,
     notScheduledDates,
+    highlightToday = true,
     onCellClick,
   }) => {
     const scrollRef = useRef<HTMLDivElement>(null);
@@ -299,7 +301,7 @@ export const ContributionHeatmap: React.FC<ContributionHeatmapProps> = React.mem
                         badgeClass = 'bg-amber-100 text-amber-900';
                       }
 
-                      if (isToday) {
+                      if (isToday && highlightToday) {
                         cellClass += 'ring-2 ring-amber-400 ring-offset-1 ';
                       }
                       if (isPast) {
