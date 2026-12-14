@@ -519,10 +519,15 @@ body::before {
   background-color: #3b0764 !important;
 }
 
-/* 4. Top unified navbar & auth banner solid background */
+/* 4. Top unified navbar, dark timeline & auth banner solid background */
 [data-gradient-mode="solid"] [class*="bg-gradient-to-r"][class*="from-[#14082e]"] {
   background-image: none !important;
   background-color: #14082e !important;
+}
+
+[data-gradient-mode="solid"] [class*="bg-gradient-to-b"][class*="from-[#170e2e]"] {
+  background-image: none !important;
+  background-color: #150c2a !important;
 }
 
 /* 5. Text Gradient Clips: remove background clipping and transparent text, setting solid purple color without background highlight box */

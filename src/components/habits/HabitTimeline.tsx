@@ -1,11 +1,21 @@
 import React, { useMemo, useState } from 'react';
 import { CalendarClock, Check, Clock, RotateCcw } from 'lucide-react';
 import { DailyHabit } from '@/types';
-import { WEEKDAY_STYLES } from '@/constants/calendar';
 import { WEEKDAY_FULL_BY_LANG, WEEKDAY_SHORT_BY_LANG } from '@/i18n';
 import { useLanguage } from '@/context/LanguageContext';
 import { hexToRgba } from '@/utils/colorUtils';
 import { getHabitTimeSlotsForDay, timeToMinutes } from '@/utils/habitSchedule';
+
+/** Dark-surface Thai day-of-week active pills: Sun=Red, Mon=Yellow, Tue=Pink, Wed=Green, Thu=Orange, Fri=Blue, Sat=Purple */
+const DARK_WEEKDAY_PILLS = [
+  'bg-rose-500/25 text-rose-200 border-rose-400/65 ring-2 ring-rose-400/30',
+  'bg-amber-500/25 text-amber-200 border-amber-400/65 ring-2 ring-amber-400/30',
+  'bg-pink-500/25 text-pink-200 border-pink-400/65 ring-2 ring-pink-400/30',
+  'bg-emerald-500/25 text-emerald-200 border-emerald-400/65 ring-2 ring-emerald-400/30',
+  'bg-orange-500/25 text-orange-200 border-orange-400/65 ring-2 ring-orange-400/30',
+  'bg-sky-500/25 text-sky-200 border-sky-400/65 ring-2 ring-sky-400/30',
+  'bg-violet-500/30 text-violet-200 border-violet-400/70 ring-2 ring-violet-400/35',
+] as const;
 
 interface HabitTimelineProps {
   habits: DailyHabit[];
@@ -184,28 +194,28 @@ export const HabitTimeline: React.FC<HabitTimelineProps> = React.memo(
 
     return (
       <div
-        className={`glass-card rounded-2xl border border-purple-200/80 bg-white/95 p-3.5 sm:p-4 shadow-sm flex flex-col gap-3 ${className}`}
+        className={`rounded-2xl border border-purple-400/20 bg-gradient-to-b from-[#170e2e] via-[#130b25] to-[#0f091e] text-slate-100 p-3.5 sm:p-4 shadow-[0_12px_32px_rgba(15,8,34,0.28)] flex flex-col gap-3 ${className}`}
       >
         {/* Header */}
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
-            <div className="w-8 h-8 rounded-xl bg-purple-100/90 text-purple-700 border border-purple-200/80 flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-xl bg-purple-500/20 text-purple-300 border border-purple-400/30 flex items-center justify-center shrink-0">
               <CalendarClock className="w-4 h-4" />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <h3 className="text-sm sm:text-base font-extrabold text-slate-900 truncate">
+                <h3 className="text-sm sm:text-base font-extrabold text-white truncate">
                   {lang === 'th'
-                    ? `${t.habits.timelineTitle}วัน${weekdayFull[selectedDay]}`
+                    ? `${t.habits.timelineTitle}${weekdayFull[selectedDay]}`
                     : `${weekdayFull[selectedDay]}'s ${t.habits.timelineTitle}`}
                 </h3>
                 {isViewingToday && (
-                  <span className="px-1.5 py-0.5 rounded-md bg-amber-100 border border-amber-300/80 text-amber-900 text-[10px] font-black uppercase tracking-wider shrink-0">
+                  <span className="px-1.5 py-0.5 rounded-md bg-amber-400/20 border border-amber-400/45 text-amber-300 text-[10px] font-black uppercase tracking-wider shrink-0">
                     {t.common.today}
                   </span>
                 )}
               </div>
-              <p className="text-[11px] text-slate-500 font-medium">
+              <p className="text-[11px] text-slate-400 font-medium">
                 {sortedSlots.length === 0
                   ? pick('Free schedule', 'ตารางว่าง')
                   : pick(
@@ -213,7 +223,7 @@ export const HabitTimeline: React.FC<HabitTimelineProps> = React.memo(
                       `มี ${sortedSlots.length} ช่วงเวลา`
                     )}
                 {isViewingToday && (
-                  <span className="text-purple-600 font-semibold">
+                  <span className="text-purple-300 font-semibold">
                     {' '}
                     • {formatMinutesHHMM(nowMinutes)}
                   </span>
@@ -227,7 +237,7 @@ export const HabitTimeline: React.FC<HabitTimelineProps> = React.memo(
               type="button"
               data-sound="switch"
               onClick={() => setSelectedDay(todayDayIndex)}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold transition shadow-2xs shrink-0"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-purple-500 hover:bg-purple-400 text-white text-xs font-bold transition shadow-sm shrink-0"
               title={pick('Jump back to Today', 'กลับไปวันนี้')}
             >
               <RotateCcw className="w-3 h-3" />
@@ -237,12 +247,12 @@ export const HabitTimeline: React.FC<HabitTimelineProps> = React.memo(
         </div>
 
         {/* 7-Day Interactive Pill Strip (Sun - Sat) */}
-        <div className="grid grid-cols-7 gap-1 bg-purple-50/60 p-1 rounded-xl border border-purple-100/90">
+        <div className="grid grid-cols-7 gap-1 bg-white/[0.04] p-1 rounded-xl border border-white/10">
           {weekdayShort.map((label, dayIdx) => {
             const isSelected = dayIdx === selectedDay;
             const isToday = dayIdx === todayDayIndex;
             const count = slotCountsByDay[dayIdx];
-            const style = WEEKDAY_STYLES[dayIdx];
+            const activePillClass = DARK_WEEKDAY_PILLS[dayIdx];
 
             return (
               <button
@@ -252,18 +262,18 @@ export const HabitTimeline: React.FC<HabitTimelineProps> = React.memo(
                 onClick={() => setSelectedDay(dayIdx)}
                 className={`py-1.5 px-0.5 rounded-lg border transition-all flex flex-col items-center justify-center gap-0.5 focus:outline-none ${
                   isSelected
-                    ? `${style.pill} ring-2 ring-purple-500/40 scale-[1.02] font-black`
-                    : 'bg-white/80 hover:bg-white border-transparent text-slate-600 font-bold'
+                    ? `${activePillClass} scale-[1.02] font-black`
+                    : 'bg-white/[0.03] hover:bg-white/[0.09] border-transparent text-slate-300 hover:text-white font-bold'
                 }`}
               >
                 <span className="text-[10px] sm:text-[11px] leading-none">{label}</span>
                 <span className="flex items-center gap-0.5 h-1.5">
                   {isToday ? (
-                    <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shadow-[0_0_6px_rgba(251,191,36,0.85)]" />
                   ) : count > 0 ? (
                     <span
                       className={`w-1 h-1 rounded-full ${
-                        isSelected ? 'bg-current opacity-70' : 'bg-purple-300'
+                        isSelected ? 'bg-current opacity-85' : 'bg-purple-400/60'
                       }`}
                     />
                   ) : null}
@@ -275,9 +285,9 @@ export const HabitTimeline: React.FC<HabitTimelineProps> = React.memo(
 
         {/* Timeline Body */}
         {sortedSlots.length === 0 ? (
-          <div className="py-10 px-4 text-center rounded-2xl bg-purple-50/40 border border-dashed border-purple-200/90">
-            <Clock className="w-8 h-8 text-purple-300 mx-auto mb-2" />
-            <p className="text-xs sm:text-sm font-bold text-slate-700">
+          <div className="py-10 px-4 text-center rounded-2xl bg-white/[0.03] border border-dashed border-purple-400/25">
+            <Clock className="w-8 h-8 text-purple-400/60 mx-auto mb-2" />
+            <p className="text-xs sm:text-sm font-bold text-slate-200">
               {isViewingToday
                 ? pick('No habits scheduled for today', 'ไม่มีกิจวัตรที่ตั้งไว้สำหรับวันนี้')
                 : pick(
@@ -285,39 +295,42 @@ export const HabitTimeline: React.FC<HabitTimelineProps> = React.memo(
                     `ไม่มีกิจวัตรในวัน${weekdayFull[selectedDay]}`
                   )}
             </p>
-            <p className="text-[11px] text-slate-500 mt-0.5">
+            <p className="text-[11px] text-slate-400 mt-0.5">
               {t.habits.noScheduledOnDaySub}
             </p>
           </div>
         ) : (
           <div className="relative overflow-y-auto max-h-[540px] pr-0.5">
-            <div className="flex min-w-full">
-              {/* Time labels */}
-              <div className="w-11 sm:w-12 shrink-0">
-                {Array.from({ length: timeRange.endHour - timeRange.startHour }).map((_, i) => {
+            <div className="flex min-w-full py-2.5">
+              {/* Time labels (padded top/bottom so first & last hour are never clipped) */}
+              <div
+                className="w-11 sm:w-12 shrink-0 relative"
+                style={{ height: `${totalHeightPx}px` }}
+              >
+                {Array.from({ length: timeRange.endHour - timeRange.startHour + 1 }).map((_, i) => {
                   const hour = timeRange.startHour + i;
                   return (
-                    <div
+                    <span
                       key={`label-${hour}`}
-                      className="flex items-start justify-end pr-2 text-[10.5px] font-bold text-slate-400"
-                      style={{ height: `${HOUR_ROW_HEIGHT}px` }}
+                      className="absolute right-2 -translate-y-1/2 text-[10.5px] font-bold text-slate-400/90 tabular-nums leading-none select-none"
+                      style={{ top: `${i * HOUR_ROW_HEIGHT}px` }}
                     >
-                      <span className="-mt-1.5">{String(hour).padStart(2, '0')}:00</span>
-                    </div>
+                      {String(hour).padStart(2, '0')}:00
+                    </span>
                   );
                 })}
               </div>
 
               {/* Grid Canvas */}
               <div
-                className="flex-1 relative rounded-2xl bg-purple-50/35 border border-purple-100/90 overflow-hidden"
+                className="flex-1 relative rounded-2xl bg-[#0b0618]/90 border border-white/10 overflow-hidden"
                 style={{ height: `${totalHeightPx}px` }}
               >
                 {/* Hour lines */}
                 {Array.from({ length: timeRange.endHour - timeRange.startHour }).map((_, i) => (
                   <div
                     key={`line-${i}`}
-                    className="absolute left-0 right-0 border-b border-purple-100/80 last:border-b-0"
+                    className="absolute left-0 right-0 border-b border-white/[0.07] last:border-b-0"
                     style={{
                       top: `${i * HOUR_ROW_HEIGHT}px`,
                       height: `${HOUR_ROW_HEIGHT}px`,
@@ -371,19 +384,19 @@ export const HabitTimeline: React.FC<HabitTimelineProps> = React.memo(
                           `${habit.title} (${item.startTime}–${item.endTime}) • Click to edit`,
                           `${habit.title} (${item.startTime}–${item.endTime}) • คลิกเพื่อแก้ไข`
                         )}
-                        className={`w-full h-full rounded-xl border border-l-4 px-2.5 py-1 flex items-center justify-between gap-1.5 cursor-pointer transition-all hover:shadow-md overflow-hidden ${
+                        className={`w-full h-full rounded-xl border border-l-4 px-2.5 py-1 flex items-center justify-between gap-1.5 cursor-pointer transition-all hover:brightness-110 overflow-hidden ${
                           isNow
-                            ? 'ring-2 ring-pink-400/80 shadow-sm'
-                            : 'shadow-2xs'
-                        } ${isCompleted ? 'opacity-70' : ''}`}
+                            ? 'ring-2 ring-pink-400/90 shadow-[0_0_16px_rgba(244,114,182,0.28)]'
+                            : 'shadow-sm'
+                        } ${isCompleted ? 'opacity-80' : ''}`}
                         style={{
                           backgroundColor: isCompleted
-                            ? 'rgba(236, 253, 245, 0.92)'
-                            : hexToRgba(colorHex, 0.2),
+                            ? 'rgba(16, 185, 129, 0.14)'
+                            : hexToRgba(colorHex, 0.22),
                           borderColor: isCompleted
-                            ? 'rgba(16, 185, 129, 0.45)'
+                            ? 'rgba(52, 211, 153, 0.42)'
                             : hexToRgba(colorHex, 0.55),
-                          borderLeftColor: isCompleted ? '#10b981' : colorHex,
+                          borderLeftColor: isCompleted ? '#34d399' : colorHex,
                         }}
                       >
                         <div
@@ -395,14 +408,14 @@ export const HabitTimeline: React.FC<HabitTimelineProps> = React.memo(
                         >
                           <p
                             className={`text-xs font-extrabold truncate leading-tight ${
-                              isCompleted ? 'text-emerald-800 line-through' : 'text-slate-900'
+                              isCompleted ? 'text-emerald-300/90 line-through' : 'text-white'
                             }`}
                           >
                             {habit.title}
                           </p>
                           <p
-                            className={`text-[10px] font-bold truncate leading-tight shrink-0 ${
-                              isCompleted ? 'text-emerald-600/90' : 'text-slate-600'
+                            className={`text-[10px] font-bold truncate leading-tight shrink-0 tabular-nums ${
+                              isCompleted ? 'text-emerald-400/80' : 'text-slate-300/90'
                             }`}
                           >
                             {item.startTime}–{item.endTime}
@@ -421,8 +434,8 @@ export const HabitTimeline: React.FC<HabitTimelineProps> = React.memo(
                             }}
                             className={`w-5 h-5 rounded-md border-2 flex items-center justify-center shrink-0 transition active:scale-90 ${
                               isCompleted
-                                ? 'bg-emerald-500 border-emerald-500 text-white'
-                                : 'bg-white/90 border-purple-300 text-transparent hover:border-purple-500'
+                                ? 'bg-emerald-500 border-emerald-400 text-white shadow-[0_0_8px_rgba(16,185,129,0.5)]'
+                                : 'bg-white/10 border-white/35 text-transparent hover:border-purple-300 hover:bg-white/20'
                             }`}
                           >
                             <Check className="w-3 h-3 stroke-[3]" />
@@ -439,9 +452,9 @@ export const HabitTimeline: React.FC<HabitTimelineProps> = React.memo(
                     className="absolute left-0 right-0 z-20 pointer-events-none flex items-center"
                     style={{ top: `${nowTopPercent}%`, transform: 'translateY(-50%)' }}
                   >
-                    <span className="w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-white shadow-sm -ml-1 shrink-0" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-[#130b25] shadow-[0_0_8px_rgba(244,63,94,0.85)] -ml-1 shrink-0" />
                     <div className="flex-1 h-[2px] bg-gradient-to-r from-rose-500 via-pink-500 to-rose-400/70" />
-                    <span className="px-1.5 py-0.5 mr-1 rounded-md bg-rose-500 text-white text-[9px] font-black shadow-xs">
+                    <span className="px-1.5 py-0.5 mr-1 rounded-md bg-rose-500 text-white text-[9px] font-black shadow-sm tabular-nums">
                       {formatMinutesHHMM(nowMinutes)}
                     </span>
                   </div>
@@ -452,7 +465,7 @@ export const HabitTimeline: React.FC<HabitTimelineProps> = React.memo(
         )}
 
         {/* Subtle footer tip */}
-        <p className="text-[10.5px] text-slate-400 font-medium flex items-center justify-between px-0.5">
+        <p className="text-[10.5px] text-slate-400/85 font-medium flex items-center justify-between px-0.5">
           <span>{pick('Click any block to edit schedule', 'แตะที่บล็อกเพื่อแก้ไขเวลา')}</span>
           {isViewingToday && onToggleCompletion && (
             <span>{pick('Tap ✓ to check off', 'แตะ ✓ เพื่อเช็กเสร็จ')}</span>
