@@ -2,6 +2,7 @@ import React from 'react';
 import {
   CalendarDays,
   Check,
+  Eye,
   Globe,
   Palette,
   RotateCcw,
@@ -60,7 +61,7 @@ export const AppearanceSoundSection: React.FC<AppearanceSoundSectionProps> = ({
   onSelectSoundVolume,
   disabled,
 }) => {
-  const { t, isThai } = useLanguage();
+  const { t, isThai, pick } = useLanguage();
   const activeFont = APP_FONTS.find((f) => f.id === selectedFont) || APP_FONTS[0];
   const isCustomTypography =
     selectedFontWeight !== DEFAULT_FONT_WEIGHT_MODE ||
@@ -88,6 +89,66 @@ export const AppearanceSoundSection: React.FC<AppearanceSoundSectionProps> = ({
 
   return (
     <div className="space-y-4">
+      {/* Live Preview Specimen Stage (Non-interactive, top of Appearance & Sound) */}
+      <div className="p-3.5 sm:p-4 rounded-2xl bg-purple-50/70 border-2 border-dashed border-purple-300/80 space-y-2.5">
+        <div className="flex items-center justify-between gap-2 min-w-0">
+          <div className="text-[11px] font-bold text-purple-800 uppercase tracking-wider flex items-center gap-1.5 min-w-0">
+            <Eye className="w-3.5 h-3.5 text-purple-600 shrink-0" />
+            <span className="truncate">
+              {t.settings.livePreview} · {activeFont.name}
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <span className="px-2 py-0.5 rounded-full bg-white/90 border border-purple-200/90 text-[10px] font-semibold text-slate-500 whitespace-nowrap select-none">
+              {pick('Preview only', 'ตัวอย่างเท่านั้น')}
+            </span>
+            {isCustomTypography && (
+              <button
+                type="button"
+                data-sound="switch"
+                disabled={disabled}
+                onClick={() => {
+                  onSelectFontWeight(DEFAULT_FONT_WEIGHT_MODE);
+                  onSelectLetterSpacing(DEFAULT_LETTER_SPACING_MODE);
+                }}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white hover:bg-purple-100 text-purple-700 border border-purple-200/90 text-[10px] font-bold transition whitespace-nowrap"
+              >
+                <RotateCcw className="w-2.5 h-2.5 shrink-0" />
+                <span>{t.settings.resetTuning}</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Non-interactive specimen card */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none select-none cursor-default relative overflow-hidden p-3 rounded-xl bg-white/95 border border-purple-200/75 shadow-sm flex items-start gap-2.5"
+        >
+          <div className="absolute left-0 top-0 bottom-0 w-1 bg-purple-400/80" />
+          <span className="mt-0.5 ml-1 w-[18px] h-[18px] rounded-md bg-purple-50 border border-purple-300/80 shrink-0 flex items-center justify-center">
+            <Check className="w-3 h-3 text-purple-400/70" />
+          </span>
+          <div className="min-w-0 flex-1 space-y-1">
+            <p className="text-sm sm:text-base font-extrabold text-slate-900 leading-snug truncate">
+              Dig Lo | ฝึกออกแบบวงจรโดยใช้ ASM Chart
+            </p>
+            <p className="text-xs text-slate-500 leading-snug truncate">
+              ทบทวนสไลด์และทำแบบฝึกหัดท้ายบท
+            </p>
+            <div className="flex items-center gap-1.5 pt-0.5 flex-wrap">
+              <span className="px-2 py-0.5 rounded-md text-[10.5px] font-bold bg-purple-100/80 text-purple-800 border border-purple-200/80">
+                Education
+              </span>
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                <CalendarDays className="w-3 h-3" />
+                <span>{isThai ? '31 ธ.ค. · อีก 17 วัน' : '31 Dec · 17d left'}</span>
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
       {/* Language Selector */}
       <div className="p-4 rounded-2xl bg-white border border-purple-200/80 shadow-xs space-y-2.5">
         <div className="flex items-center justify-between gap-2">
@@ -135,55 +196,6 @@ export const AppearanceSoundSection: React.FC<AppearanceSoundSectionProps> = ({
               </button>
             );
           })}
-        </div>
-      </div>
-
-      {/* Live Typography Preview Card */}
-      <div className="p-3.5 sm:p-4 rounded-2xl bg-white border border-purple-200/85 shadow-xs space-y-2.5">
-        <div className="flex items-center justify-between gap-2 min-w-0">
-          <div className="text-[11px] font-bold text-purple-800 uppercase tracking-wider flex items-center gap-1.5 min-w-0">
-            <Sparkles className="w-3.5 h-3.5 text-pink-500 shrink-0" />
-            <span className="truncate">
-              {t.settings.livePreview} · {activeFont.name}
-            </span>
-          </div>
-          {isCustomTypography && (
-            <button
-              type="button"
-              data-sound="switch"
-              disabled={disabled}
-              onClick={() => {
-                onSelectFontWeight(DEFAULT_FONT_WEIGHT_MODE);
-                onSelectLetterSpacing(DEFAULT_LETTER_SPACING_MODE);
-              }}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200/90 text-[10.5px] font-bold transition whitespace-nowrap shrink-0"
-            >
-              <RotateCcw className="w-3 h-3 shrink-0" />
-              <span>{t.settings.resetTuning}</span>
-            </button>
-          )}
-        </div>
-
-        {/* Mock Task Card demonstrating actual heading + Thai body + badge */}
-        <div className="p-3 rounded-xl bg-purple-50/45 border border-purple-100 flex items-start gap-2.5">
-          <span className="mt-0.5 w-5 h-5 rounded-lg bg-purple-50 border-2 border-purple-300 shrink-0" />
-          <div className="min-w-0 flex-1 space-y-1">
-            <p className="text-sm sm:text-base font-extrabold text-slate-900 leading-snug truncate">
-              Dig Lo | ฝึกออกแบบวงจรโดยใช้ ASM Chart
-            </p>
-            <p className="text-xs text-slate-500 leading-snug truncate">
-              ทบทวนสไลด์และทำแบบฝึกหัดท้ายบท
-            </p>
-            <div className="flex items-center gap-1.5 pt-0.5 flex-wrap">
-              <span className="px-2 py-0.5 rounded-md text-[10.5px] font-bold bg-purple-100/80 text-purple-800 border border-purple-200/80">
-                Education
-              </span>
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                <CalendarDays className="w-3 h-3" />
-                <span>{isThai ? '31 ธ.ค. · อีก 17 วัน' : '31 Dec · 17d left'}</span>
-              </span>
-            </div>
-          </div>
         </div>
       </div>
 
