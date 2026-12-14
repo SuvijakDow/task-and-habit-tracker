@@ -27,11 +27,12 @@ A fast, modular productivity web application for managing period-based tasks, da
 - **Scalable List & Table Views**: Progressive batch rendering (`Show more` / collapsible Completed section) in **List View** and paginated bulk-action **Table View** built to stay smooth with 100–1,000+ tasks.
 
 ### 🔄 Daily Habits & Routines
-- **Multi-Routine Presets**: Assign habits across one or multiple routines (`General`, `Exam Week`, `Vacation`, etc.) and switch active routines instantaneously.
-- **Flexible Per-Day Schedules**: Support single daily time slots or multiple custom time slots per day of the week, visualized on both a **Daily Timeline** and a **Weekly Timetable Modal**.
-- **Quantitative Target Goals**: Track fractional daily goals (e.g., `5 videos`, `20 pages`) with quick `+/-` counters, inline numeric input, and live completion progress bars.
-- **Link Smart Chips**: 🔗 Attach auto-detected URL chips (YouTube workouts, Notion notes, study courses, GitHub, Drive, etc.) with custom labels and icons directly on Habit cards and Table rows.
-- **Dual View Modes**: Switch between **Card/List View** (split into Today's Scheduled vs. Other Days) and **Table View** with search (including link chip labels/URLs) and multi-select deletion.
+- **Desktop Split Workspace & Mobile Tabbed Flow**: On Desktop (`lg+`), Today's habit checklist sits side-by-side with a **Sticky Live Daily Timeline** (`7:5` split); on Mobile/Tablet, switch cleanly across **`List | Timeline | Table`** in one tap without endless scrolling, plus a collapsible **Scheduled for Other Days** section.
+- **Glassmorphic Daily Timeline & Live `NOW` Line**: Bright lavender-white glass timeline matching both Gradient and Solid Color Mode, featuring a 1-tap **7-Day Pill Strip (`Sun`–`Sat`)** styled with the Thai day-of-week palette, a real-time **red/pink `NOW` time indicator line** (auto-refreshing every 30s with midnight rollover), **direct check-off `✓` on today's blocks**, and click-to-edit schedules.
+- **Live Status, Real Streaks & Compact Cards**: Displays true consecutive streaks (`calculateStreak`), live **`Now`** and **`Next`** indicators, concrete today time slots even for flexible schedules, generous touch-friendly checkboxes, quantitative goal counters (`+/-` + inline numeric input + live progress bars), and **Link Smart Chips** packed cleanly into compact 2-row cards on mobile.
+- **Hero Progress & Unified Filters**: Hero banner embeds a live **Today's Progress Bar** (`Today | Done | Left | Progress %`) with an **All Done Today!** celebration state, paired with a unified Control Bar (Routine selector, Manage Routines, `All` / `Remaining` / `Done` quick filters, and live search across titles & link chips synced across List and Table views).
+- **Weekly Timetable Modal**: Full 7-day horizontal grid styled with the Thai day-of-week palette, highlighting **Today's row**, with click-to-edit blocks and crisp **PNG / SVG** image export.
+- **Multi-Routine Presets**: Assign habits across one or multiple routines (`General`, `Exam Week`, `Vacation`, etc.) with safe orphan-free routine deletion and instant active-routine switching.
 
 ### 📊 Dual-Mode Analytics & Insights (Bento Dashboard)
 - **Dual-Mode Switcher (`Habits | Tasks`)**: Switch seamlessly between **Habits Analytics** and **Tasks Analytics** inside a unified hero dashboard with dynamic 4-KPI summaries and instant background sync across pages.
@@ -165,7 +166,7 @@ src/
 │   ├── AuthPage.tsx                    # Split-panel authentication & top user header
 │   ├── MainPage.tsx                    # Lazy-loaded tab router with idle/hover chunk prefetching
 │   ├── TasksPage.tsx                   # Task Hub orchestrator with progressive rendering
-│   ├── HabitsPage.tsx                  # Daily Habits orchestrator
+│   ├── HabitsPage.tsx                  # Daily Habits Split Workspace (Checklist, Sticky Timeline & Table)
 │   └── AnalyticsPage.tsx               # Dual-Mode (Habits & Tasks) Bento Analytics orchestrator
 ├── App.tsx
 ├── main.tsx

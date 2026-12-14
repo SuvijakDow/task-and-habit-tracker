@@ -1,13 +1,23 @@
-import React, { useState, useMemo, useRef, useEffect } from 'react';
-import { Calendar, RotateCcw, ChevronDown } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { CalendarClock, Check, Clock, RotateCcw } from 'lucide-react';
 import { DailyHabit } from '@/types';
-import { formatToDateString } from '@/utils/dateUtils';
-import { timeToMinutes, getHabitTimeSlotsForDay } from '@/services/habitService';
+import {
+  WEEKDAY_FULL_LABELS,
+  WEEKDAY_SHORT_LABELS,
+  WEEKDAY_STYLES,
+} from '@/constants/calendar';
+import { hexToRgba } from '@/utils/colorUtils';
+import { getHabitTimeSlotsForDay, timeToMinutes } from '@/utils/habitSchedule';
 
 interface HabitTimelineProps {
   habits: DailyHabit[];
+  todayDate: string;
+  todayDayIndex: number;
+  nowMinutes: number;
   getHabitColor: (habitId: string) => string;
+  onToggleCompletion?: (habitId: string, isCompletedToday: boolean) => void;
   onEditHabit?: (habit: DailyHabit) => void;
+  className?: string;
 }
 
 interface PositionedSlot {
@@ -19,371 +29,420 @@ interface PositionedSlot {
   totalColumns: number;
 }
 
-const DAYS = [
-  { index: 0, short: 'Sun', full: 'Sunday', badgeStyle: 'bg-rose-500/25 text-rose-300 border-rose-400/50' },
-  { index: 1, short: 'Mon', full: 'Monday', badgeStyle: 'bg-amber-500/25 text-amber-300 border-amber-400/50' },
-  { index: 2, short: 'Tue', full: 'Tuesday', badgeStyle: 'bg-pink-500/25 text-pink-300 border-pink-400/50' },
-  { index: 3, short: 'Wed', full: 'Wednesday', badgeStyle: 'bg-emerald-500/25 text-emerald-300 border-emerald-400/50' },
-  { index: 4, short: 'Thu', full: 'Thursday', badgeStyle: 'bg-orange-500/25 text-orange-300 border-orange-400/50' },
-  { index: 5, short: 'Fri', full: 'Friday', badgeStyle: 'bg-sky-500/25 text-sky-300 border-sky-400/50' },
-  { index: 6, short: 'Sat', full: 'Saturday', badgeStyle: 'bg-purple-500/25 text-purple-300 border-purple-400/50' },
-];
+const HOUR_ROW_HEIGHT = 64;
 
-export const HabitTimeline: React.FC<HabitTimelineProps> = React.memo(({
-  habits,
-  getHabitColor,
-  onEditHabit,
-}) => {
-  const today = new Date();
-  const todayDayOfWeek = today.getDay();
-  const todayDateStr = formatToDateString(today);
+const formatMinutesHHMM = (mins: number): string => {
+  const h = Math.floor(mins / 60) % 24;
+  const m = mins % 60;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+};
 
-  // State for currently selected day of week (defaults to today)
-  const [selectedDay, setSelectedDay] = useState<number>(todayDayOfWeek);
-  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const dropdownRef = useRef<HTMLDivElement>(null);
+export const HabitTimeline: React.FC<HabitTimelineProps> = React.memo(
+  ({
+    habits,
+    todayDate,
+    todayDayIndex,
+    nowMinutes,
+    getHabitColor,
+    onToggleCompletion,
+    onEditHabit,
+    className = '',
+  }) => {
+    const [selectedDay, setSelectedDay] = useState<number>(todayDayIndex);
+    const isViewingToday = selectedDay === todayDayIndex;
 
-  const selectedDayInfo = DAYS.find((d) => d.index === selectedDay) || DAYS[todayDayOfWeek];
-  const isViewingToday = selectedDay === todayDayOfWeek;
-
-  // Click outside to close custom dropdown
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
-        setIsDropdownOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
-
-  // Flatten all time slots scheduled for selected day across habits
-  const selectedDaySlots = useMemo(() => {
-    return habits.flatMap((h) => {
-      const slots = getHabitTimeSlotsForDay(h, selectedDay);
-      return slots.map((slot, slotIndex) => ({
-        habit: h,
-        startTime: slot.startTime,
-        endTime: slot.endTime,
-        slotIndex,
-      }));
-    });
-  }, [habits, selectedDay]);
-
-  // Sort slots by start time
-  const sortedSlots = useMemo(() => {
-    return [...selectedDaySlots].sort(
-      (a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime)
-    );
-  }, [selectedDaySlots]);
-
-  // Calculate time range (min and max hours with ±1 hour buffer)
-  const timeRange = useMemo(() => {
-    if (sortedSlots.length === 0) {
-      return { startHour: 8, endHour: 18 };
-    }
-
-    const times = sortedSlots.flatMap((item) => [
-      timeToMinutes(item.startTime),
-      timeToMinutes(item.endTime),
-    ]);
-
-    const minMinutes = Math.min(...times);
-    const maxMinutes = Math.max(...times);
-
-    let startHour = Math.max(0, Math.floor((minMinutes - 60) / 60));
-    let endHour = Math.min(24, Math.ceil((maxMinutes + 60) / 60));
-
-    // Ensure at least 4 hours of display
-    if (endHour - startHour < 4) {
-      const midHour = Math.floor((startHour + endHour) / 2);
-      startHour = Math.max(0, midHour - 2);
-      endHour = Math.min(24, midHour + 2);
-    }
-
-    return { startHour, endHour };
-  }, [sortedSlots]);
-
-  // Calculate positions for overlapping slots
-  const positionedSlots = useMemo(() => {
-    const positioned: PositionedSlot[] = [];
-    const columns: number[] = new Array(sortedSlots.length).fill(-1);
-
-    // Assign the lowest available column
-    for (let i = 0; i < sortedSlots.length; i++) {
-      const slot = sortedSlots[i];
-      const startMin = timeToMinutes(slot.startTime);
-      const endMin = timeToMinutes(slot.endTime);
-      
-      const takenColumns = new Set<number>();
-      for (let j = 0; j < i; j++) {
-        const other = sortedSlots[j];
-        const otherStart = timeToMinutes(other.startTime);
-        const otherEnd = timeToMinutes(other.endTime);
-        
-        if (startMin < otherEnd && endMin > otherStart) {
-          takenColumns.add(columns[j]);
+    // Count scheduled slots per weekday for tiny indicator badges on the 7-day strip
+    const slotCountsByDay = useMemo(() => {
+      return [0, 1, 2, 3, 4, 5, 6].map((dayIdx) => {
+        let count = 0;
+        for (const h of habits) {
+          count += getHabitTimeSlotsForDay(h, dayIdx).length;
         }
-      }
-      
-      let col = 0;
-      while (takenColumns.has(col)) {
-        col++;
-      }
-      columns[i] = col;
-    }
-
-    // Calculate total columns required for each slot's group
-    for (let i = 0; i < sortedSlots.length; i++) {
-      const slot = sortedSlots[i];
-      const startMin = timeToMinutes(slot.startTime);
-      const endMin = timeToMinutes(slot.endTime);
-      
-      let maxColInGroup = columns[i];
-      for (let j = 0; j < sortedSlots.length; j++) {
-        const other = sortedSlots[j];
-        const otherStart = timeToMinutes(other.startTime);
-        const otherEnd = timeToMinutes(other.endTime);
-        
-        if (startMin < otherEnd && endMin > otherStart) {
-          maxColInGroup = Math.max(maxColInGroup, columns[j]);
-        }
-      }
-      
-      positioned.push({
-        ...slot,
-        column: columns[i],
-        totalColumns: maxColInGroup + 1,
+        return count;
       });
-    }
+    }, [habits]);
 
-    return positioned;
-  }, [sortedSlots]);
+    const selectedDaySlots = useMemo(() => {
+      return habits.flatMap((h) => {
+        if (isViewingToday && h.notScheduledDates?.includes(todayDate)) {
+          return [];
+        }
+        const slots = getHabitTimeSlotsForDay(h, selectedDay);
+        return slots.map((slot, slotIndex) => ({
+          habit: h,
+          startTime: slot.startTime,
+          endTime: slot.endTime,
+          slotIndex,
+        }));
+      });
+    }, [habits, selectedDay, isViewingToday, todayDate]);
 
-  const getSlotPosition = (slot: PositionedSlot) => {
-    const { startHour, endHour } = timeRange;
-    const totalMinutes = (endHour - startHour) * 60;
-    
-    const startMin = timeToMinutes(slot.startTime);
-    const endMin = timeToMinutes(slot.endTime);
-    const startHourMin = startHour * 60;
+    const sortedSlots = useMemo(() => {
+      return [...selectedDaySlots].sort(
+        (a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime)
+      );
+    }, [selectedDaySlots]);
 
-    const topPercent = ((startMin - startHourMin) / totalMinutes) * 100;
-    const heightPercent = ((endMin - startMin) / totalMinutes) * 100;
-    const leftPercent = (slot.column / Math.max(slot.totalColumns, 1)) * 100;
-    const widthPercent = 100 / Math.max(slot.totalColumns, 1);
+    const timeRange = useMemo(() => {
+      if (sortedSlots.length === 0) {
+        return { startHour: 8, endHour: 18 };
+      }
 
-    return { topPercent, heightPercent, leftPercent, widthPercent };
-  };
+      const times = sortedSlots.flatMap((item) => [
+        timeToMinutes(item.startTime),
+        timeToMinutes(item.endTime),
+      ]);
 
-  return (
-    <div className="mt-5 sm:mt-6 p-3 sm:p-5 rounded-3xl bg-slate-900/90 border border-purple-500/30 text-white shadow-xl">
-      {/* Sleek Single-Line Header: Icon + Custom Glassmorphic Day Dropdown + Today Reset */}
-      <div className="flex items-center justify-between gap-2 mb-3.5 pb-2.5 border-b border-slate-800">
-        <div className="flex items-center gap-2 min-w-0 max-w-full flex-1">
-          {/* Redesigned Glassmorphic Calendar Icon Badge */}
-          <div className="p-2 sm:p-2.5 rounded-2xl bg-gradient-to-br from-pink-500/20 via-purple-500/20 to-indigo-500/20 border border-pink-500/30 text-pink-300 shadow-md shadow-pink-950/40 flex items-center justify-center shrink-0">
-            <Calendar className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-pink-400" />
-          </div>
-          
-          {/* Custom Glassmorphic Day Selector Dropdown Menu */}
-          <div ref={dropdownRef} className="relative inline-block ml-1 sm:ml-1.5 min-w-0 max-w-full flex-1 sm:flex-initial">
-            <button
-              type="button"
-              onClick={() => setIsDropdownOpen((prev) => !prev)}
-              className="inline-flex items-center justify-between gap-1.5 sm:gap-3 px-3 sm:px-4 py-2 sm:py-2.5 w-full sm:w-auto min-w-0 max-w-full sm:min-w-[260px] rounded-2xl bg-slate-950 hover:bg-slate-900 text-white font-extrabold text-xs sm:text-sm md:text-base border border-purple-400/50 shadow-xl shadow-purple-950/60 transition-all active:scale-98"
-            >
-              <span className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 truncate">
-                <span className={`text-[9px] sm:text-xs font-black px-1.5 sm:px-2 py-0.5 rounded-lg border uppercase tracking-wider shrink-0 ${selectedDayInfo.badgeStyle}`}>
-                  {selectedDayInfo.short}
-                </span>
-                <span className="font-bold text-white text-xs sm:text-sm truncate">
-                  {`${selectedDayInfo.full}'s Schedule`}
-                </span>
+      const minMinutes = Math.min(...times);
+      const maxMinutes = Math.max(...times);
+
+      let startHour = Math.max(0, Math.floor((minMinutes - 45) / 60));
+      let endHour = Math.min(24, Math.ceil((maxMinutes + 45) / 60));
+
+      if (endHour - startHour < 5) {
+        const midHour = Math.floor((startHour + endHour) / 2);
+        startHour = Math.max(0, midHour - 2);
+        endHour = Math.min(24, startHour + 5);
+      }
+
+      return { startHour, endHour };
+    }, [sortedSlots]);
+
+    const positionedSlots = useMemo(() => {
+      const positioned: PositionedSlot[] = [];
+      const columns: number[] = new Array(sortedSlots.length).fill(-1);
+
+      for (let i = 0; i < sortedSlots.length; i++) {
+        const slot = sortedSlots[i];
+        const startMin = timeToMinutes(slot.startTime);
+        const endMin = Math.max(startMin + 15, timeToMinutes(slot.endTime));
+
+        const takenColumns = new Set<number>();
+        for (let j = 0; j < i; j++) {
+          const other = sortedSlots[j];
+          const otherStart = timeToMinutes(other.startTime);
+          const otherEnd = Math.max(otherStart + 15, timeToMinutes(other.endTime));
+
+          if (startMin < otherEnd && endMin > otherStart) {
+            takenColumns.add(columns[j]);
+          }
+        }
+
+        let col = 0;
+        while (takenColumns.has(col)) col++;
+        columns[i] = col;
+      }
+
+      for (let i = 0; i < sortedSlots.length; i++) {
+        const slot = sortedSlots[i];
+        const startMin = timeToMinutes(slot.startTime);
+        const endMin = Math.max(startMin + 15, timeToMinutes(slot.endTime));
+
+        let maxColInGroup = columns[i];
+        for (let j = 0; j < sortedSlots.length; j++) {
+          const other = sortedSlots[j];
+          const otherStart = timeToMinutes(other.startTime);
+          const otherEnd = Math.max(otherStart + 15, timeToMinutes(other.endTime));
+
+          if (startMin < otherEnd && endMin > otherStart) {
+            maxColInGroup = Math.max(maxColInGroup, columns[j]);
+          }
+        }
+
+        positioned.push({
+          ...slot,
+          column: columns[i],
+          totalColumns: maxColInGroup + 1,
+        });
+      }
+
+      return positioned;
+    }, [sortedSlots]);
+
+    const totalGridMinutes = (timeRange.endHour - timeRange.startHour) * 60;
+    const startHourMin = timeRange.startHour * 60;
+    const endHourMin = timeRange.endHour * 60;
+    const showNowLine = isViewingToday && nowMinutes >= startHourMin && nowMinutes <= endHourMin;
+    const nowTopPercent = showNowLine
+      ? ((nowMinutes - startHourMin) / totalGridMinutes) * 100
+      : 0;
+
+    const getSlotPosition = (slot: PositionedSlot) => {
+      const startMin = timeToMinutes(slot.startTime);
+      const endMin = Math.max(startMin + 20, timeToMinutes(slot.endTime));
+
+      const topPercent = ((startMin - startHourMin) / totalGridMinutes) * 100;
+      const heightPercent = ((endMin - startMin) / totalGridMinutes) * 100;
+      const leftPercent = (slot.column / Math.max(slot.totalColumns, 1)) * 100;
+      const widthPercent = 100 / Math.max(slot.totalColumns, 1);
+
+      return { topPercent, heightPercent, leftPercent, widthPercent };
+    };
+
+    const totalHeightPx = (timeRange.endHour - timeRange.startHour) * HOUR_ROW_HEIGHT;
+
+    return (
+      <div
+        className={`glass-card rounded-2xl border border-purple-200/80 bg-white/95 p-3.5 sm:p-4 shadow-sm flex flex-col gap-3 ${className}`}
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="w-8 h-8 rounded-xl bg-purple-100/90 text-purple-700 border border-purple-200/80 flex items-center justify-center shrink-0">
+              <CalendarClock className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <h3 className="text-sm sm:text-base font-extrabold text-slate-900 truncate">
+                  {WEEKDAY_FULL_LABELS[selectedDay]}&apos;s Timeline
+                </h3>
                 {isViewingToday && (
-                  <span className="text-[8px] sm:text-[10px] font-black px-1.5 sm:px-2 py-0.5 rounded-md uppercase tracking-wider shrink-0 bg-amber-500/20 text-amber-300 border border-amber-400/40">
+                  <span className="px-1.5 py-0.5 rounded-md bg-amber-100 border border-amber-300/80 text-amber-900 text-[10px] font-black uppercase tracking-wider shrink-0">
                     Today
                   </span>
                 )}
-              </span>
-              <ChevronDown className={`w-3.5 h-3.5 sm:w-4 sm:h-4 text-purple-300 shrink-0 transition-transform duration-200 ${isDropdownOpen ? 'rotate-180 text-pink-400' : ''}`} />
-            </button>
-
-            {isDropdownOpen && (
-              <div className="absolute left-0 top-full mt-2 z-[100] w-[276px] sm:w-[300px] max-w-[calc(100vw-3.8rem)] rounded-2xl bg-slate-950 border border-purple-500/50 p-1.5 shadow-[0_24px_60px_rgba(0,0,0,0.95)] animate-in fade-in zoom-in-95 duration-150">
-                {DAYS.map((day) => {
-                  const isSelected = day.index === selectedDay;
-                  const isToday = day.index === todayDayOfWeek;
-
-                  return (
-                    <button
-                      key={day.index}
-                      type="button"
-                      onClick={() => {
-                        setSelectedDay(day.index);
-                        setIsDropdownOpen(false);
-                      }}
-                      className={`w-full text-left px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm transition-all flex items-center justify-between my-0.5 ${
-                        isSelected
-                          ? 'bg-gradient-to-r from-purple-600 to-pink-500 text-white font-extrabold shadow-md shadow-purple-500/35 border border-white/20'
-                          : 'bg-slate-900/80 hover:bg-slate-800 text-white font-bold border border-slate-800/80'
-                      }`}
-                    >
-                      <span className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-                        <span className={`text-[9px] sm:text-[10px] font-black px-1.5 sm:px-2 py-0.5 rounded-lg border uppercase tracking-wider shrink-0 ${isSelected ? 'bg-white/25 text-white border-white/40' : day.badgeStyle}`}>
-                          {day.short}
-                        </span>
-                        <span className="font-bold text-white text-xs sm:text-sm whitespace-nowrap">
-                          {`${day.full}'s Schedule`}
-                        </span>
-                      </span>
-                      {isToday && (
-                        <span className={`text-[8px] sm:text-[9px] font-black px-1.5 py-0.5 rounded-md uppercase tracking-wider shrink-0 ml-1.5 ${
-                          isSelected ? 'bg-amber-400/35 text-amber-100 border border-amber-300/40' : 'bg-amber-500/20 text-amber-300 border border-amber-400/40'
-                        }`}>
-                          Today
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
               </div>
-            )}
+              <p className="text-[11px] text-slate-500 font-medium">
+                {sortedSlots.length === 0
+                  ? 'Free schedule'
+                  : `${sortedSlots.length} ${sortedSlots.length === 1 ? 'block' : 'blocks'} scheduled`}
+                {isViewingToday && (
+                  <span className="text-purple-600 font-semibold">
+                    {' '}
+                    • {formatMinutesHHMM(nowMinutes)}
+                  </span>
+                )}
+              </p>
+            </div>
           </div>
 
-          {/* Jump to Today Shortcut Button (Shown only when viewing another day) */}
           {!isViewingToday && (
             <button
               type="button"
-              onClick={() => setSelectedDay(todayDayOfWeek)}
-              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-gradient-to-r from-purple-600 to-pink-500 hover:from-purple-500 hover:to-pink-400 text-white border border-purple-300/40 text-xs font-extrabold transition shrink-0 shadow-md shadow-purple-950/50 active:scale-95 ml-auto sm:ml-2"
+              data-sound="switch"
+              onClick={() => setSelectedDay(todayDayIndex)}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold transition shadow-2xs shrink-0"
               title="Jump back to Today"
             >
-              <RotateCcw className="w-3.5 h-3.5 text-white shrink-0" />
-              <span className="whitespace-nowrap">Today</span>
+              <RotateCcw className="w-3 h-3" />
+              <span>Today</span>
             </button>
           )}
         </div>
-      </div>
 
-      {/* Content: Empty State vs Timeline Grid */}
-      {selectedDaySlots.length === 0 ? (
-        <div className="py-8 text-center bg-slate-950/40 rounded-2xl border border-purple-500/10">
-          <p className="text-xs sm:text-sm font-medium text-gray-400">
-            No habits scheduled for {isViewingToday ? 'today' : selectedDayInfo.full}
-          </p>
+        {/* 7-Day Interactive Pill Strip (Sun - Sat) */}
+        <div className="grid grid-cols-7 gap-1 bg-purple-50/60 p-1 rounded-xl border border-purple-100/90">
+          {WEEKDAY_SHORT_LABELS.map((label, dayIdx) => {
+            const isSelected = dayIdx === selectedDay;
+            const isToday = dayIdx === todayDayIndex;
+            const count = slotCountsByDay[dayIdx];
+            const style = WEEKDAY_STYLES[dayIdx];
+
+            return (
+              <button
+                key={label}
+                type="button"
+                data-sound="switch"
+                onClick={() => setSelectedDay(dayIdx)}
+                className={`py-1.5 px-0.5 rounded-lg border transition-all flex flex-col items-center justify-center gap-0.5 focus:outline-none ${
+                  isSelected
+                    ? `${style.pill} ring-2 ring-purple-500/40 scale-[1.02] font-black`
+                    : 'bg-white/80 hover:bg-white border-transparent text-slate-600 font-bold'
+                }`}
+              >
+                <span className="text-[10px] sm:text-[11px] leading-none">{label}</span>
+                <span className="flex items-center gap-0.5 h-1.5">
+                  {isToday ? (
+                    <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                  ) : count > 0 ? (
+                    <span
+                      className={`w-1 h-1 rounded-full ${
+                        isSelected ? 'bg-current opacity-70' : 'bg-purple-300'
+                      }`}
+                    />
+                  ) : null}
+                </span>
+              </button>
+            );
+          })}
         </div>
-      ) : (
-        <div className="relative overflow-x-auto">
-          <div className="flex min-w-full">
-            {/* Time labels sidebar */}
-            <div className="w-12 flex-shrink-0 pt-[1px]">
-              {Array.from({ length: timeRange.endHour - timeRange.startHour }).map((_, i) => {
-                const hour = timeRange.startHour + i;
-                return (
-                  <div
-                    key={`label-${hour}`}
-                    className="flex items-start justify-end pr-2 text-xs font-semibold text-gray-400 border-b border-slate-800"
-                    style={{ height: '84px' }}
-                  >
-                    {String(hour).padStart(2, '0')}:00
-                  </div>
-                );
-              })}
-            </div>
 
-            {/* Timeline grid */}
-            <div
-              className="flex-grow relative bg-slate-950/80 rounded-2xl border border-purple-500/20 overflow-hidden"
-              style={{ height: `${(timeRange.endHour - timeRange.startHour) * 84 + 2}px` }}
-            >
-              {/* Hour grid lines */}
-              {Array.from({ length: timeRange.endHour - timeRange.startHour }).map((_, i) => {
-                const hour = timeRange.startHour + i;
-                return (
+        {/* Timeline Body */}
+        {sortedSlots.length === 0 ? (
+          <div className="py-10 px-4 text-center rounded-2xl bg-purple-50/40 border border-dashed border-purple-200/90">
+            <Clock className="w-8 h-8 text-purple-300 mx-auto mb-2" />
+            <p className="text-xs sm:text-sm font-bold text-slate-700">
+              No habits scheduled for {isViewingToday ? 'today' : WEEKDAY_FULL_LABELS[selectedDay]}
+            </p>
+            <p className="text-[11px] text-slate-500 mt-0.5">
+              Tap another day above or add a habit to fill your timeline.
+            </p>
+          </div>
+        ) : (
+          <div className="relative overflow-y-auto max-h-[540px] pr-0.5">
+            <div className="flex min-w-full">
+              {/* Time labels */}
+              <div className="w-11 sm:w-12 shrink-0">
+                {Array.from({ length: timeRange.endHour - timeRange.startHour }).map((_, i) => {
+                  const hour = timeRange.startHour + i;
+                  return (
+                    <div
+                      key={`label-${hour}`}
+                      className="flex items-start justify-end pr-2 text-[10.5px] font-bold text-slate-400"
+                      style={{ height: `${HOUR_ROW_HEIGHT}px` }}
+                    >
+                      <span className="-mt-1.5">{String(hour).padStart(2, '0')}:00</span>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Grid Canvas */}
+              <div
+                className="flex-1 relative rounded-2xl bg-purple-50/35 border border-purple-100/90 overflow-hidden"
+                style={{ height: `${totalHeightPx}px` }}
+              >
+                {/* Hour lines */}
+                {Array.from({ length: timeRange.endHour - timeRange.startHour }).map((_, i) => (
                   <div
-                    key={`line-${hour}`}
-                    className="absolute left-0 right-0 border-b border-slate-800/80"
+                    key={`line-${i}`}
+                    className="absolute left-0 right-0 border-b border-purple-100/80 last:border-b-0"
                     style={{
-                      top: `${(i / (timeRange.endHour - timeRange.startHour)) * 100}%`,
-                      height: '84px',
+                      top: `${i * HOUR_ROW_HEIGHT}px`,
+                      height: `${HOUR_ROW_HEIGHT}px`,
                     }}
                   />
-                );
-              })}
+                ))}
 
-              {/* Habit blocks */}
-              {positionedSlots.map((item, idx) => {
-                const habit = item.habit;
-                const { topPercent, heightPercent, leftPercent, widthPercent } = getSlotPosition(item);
-                const isCompleted = isViewingToday && habit.completedDates.includes(todayDateStr);
-                const habitColor = getHabitColor(habit.id);
-                const isHex = habitColor.startsWith('#');
-                const sMin = timeToMinutes(item.startTime);
-                const eMin = timeToMinutes(item.endTime);
-                const durationMins = Math.max(1, eMin - sMin);
+                {/* Habit Time Blocks */}
+                {positionedSlots.map((item, idx) => {
+                  const habit = item.habit;
+                  const { topPercent, heightPercent, leftPercent, widthPercent } =
+                    getSlotPosition(item);
+                  const isCompleted =
+                    isViewingToday &&
+                    (habit.completedDates.includes(todayDate) ||
+                      Boolean(
+                        habit.targetValue &&
+                          habit.targetValue > 0 &&
+                          (habit.dailyProgress?.[todayDate] || 0) >= habit.targetValue
+                      ));
+                  const colorHex = getHabitColor(habit.id);
+                  const sMin = timeToMinutes(item.startTime);
+                  const eMin = Math.max(sMin + 20, timeToMinutes(item.endTime));
+                  const durationMins = eMin - sMin;
+                  const isNow =
+                    isViewingToday && !isCompleted && nowMinutes >= sMin && nowMinutes < eMin;
 
-                return (
-                  <div
-                    key={`${habit.id}-${item.startTime}-${idx}`}
-                    className={`absolute cursor-pointer transition-all hover:shadow-lg hover:z-30 ${
-                      isCompleted ? 'opacity-60' : 'opacity-100'
-                    }`}
-                    style={{
-                      top: `calc(${topPercent}% + 1px)`,
-                      left: `${leftPercent}%`,
-                      width: `${widthPercent}%`,
-                      height: `calc(${heightPercent}% - 2px)`,
-                      minHeight: '30px',
-                    }}
-                    onClick={() => {
-                      if (onEditHabit) {
-                        onEditHabit(habit);
-                      }
-                    }}
-                    title={`${habit.title}\nTime: ${item.startTime} - ${item.endTime}\nClick to edit habit`}
-                  >
+                  return (
                     <div
-                      className={`w-full h-full rounded-xl px-3 py-1.5 flex ${
-                        durationMins < 25 ? 'flex-row items-center justify-between' : 'flex-col justify-center'
-                      } border-l-4 border-white/80 text-white shadow-md overflow-hidden ${
-                        !isHex ? habitColor : ''
-                      }`}
-                      style={isHex ? { backgroundColor: habitColor } : undefined}
+                      key={`${habit.id}-${item.startTime}-${idx}`}
+                      className="absolute px-1 py-0.5 transition-all hover:z-30"
+                      style={{
+                        top: `${topPercent}%`,
+                        left: `${leftPercent}%`,
+                        width: `${widthPercent}%`,
+                        height: `${heightPercent}%`,
+                        minHeight: '32px',
+                      }}
                     >
-                      {durationMins < 25 ? (
-                        <>
-                          <span className="text-xs font-bold text-white truncate leading-none mr-2">
-                            {habit.title}
-                          </span>
-                          <span className="text-[10px] font-semibold text-white/90 whitespace-nowrap leading-none flex-shrink-0">
-                            {item.startTime} - {item.endTime}
-                          </span>
-                        </>
-                      ) : (
-                        <>
-                          <p className="text-xs sm:text-sm font-bold text-white truncate leading-tight">
+                      <div
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => onEditHabit?.(habit)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            onEditHabit?.(habit);
+                          }
+                        }}
+                        title={`${habit.title} (${item.startTime}–${item.endTime}) • Click to edit`}
+                        className={`w-full h-full rounded-xl border border-l-4 px-2.5 py-1 flex items-center justify-between gap-1.5 cursor-pointer transition-all hover:shadow-md overflow-hidden ${
+                          isNow
+                            ? 'ring-2 ring-pink-400/80 shadow-sm'
+                            : 'shadow-2xs'
+                        } ${isCompleted ? 'opacity-70' : ''}`}
+                        style={{
+                          backgroundColor: isCompleted
+                            ? 'rgba(236, 253, 245, 0.92)'
+                            : hexToRgba(colorHex, 0.2),
+                          borderColor: isCompleted
+                            ? 'rgba(16, 185, 129, 0.45)'
+                            : hexToRgba(colorHex, 0.55),
+                          borderLeftColor: isCompleted ? '#10b981' : colorHex,
+                        }}
+                      >
+                        <div
+                          className={`min-w-0 flex-1 ${
+                            durationMins < 35
+                              ? 'flex items-center gap-1.5'
+                              : 'flex flex-col justify-center'
+                          }`}
+                        >
+                          <p
+                            className={`text-xs font-extrabold truncate leading-tight ${
+                              isCompleted ? 'text-emerald-800 line-through' : 'text-slate-900'
+                            }`}
+                          >
                             {habit.title}
                           </p>
-                          <p className="text-[10px] sm:text-xs font-semibold text-white/90 truncate mt-0.5 leading-tight">
-                            {item.startTime} - {item.endTime}
+                          <p
+                            className={`text-[10px] font-bold truncate leading-tight shrink-0 ${
+                              isCompleted ? 'text-emerald-600/90' : 'text-slate-600'
+                            }`}
+                          >
+                            {item.startTime}–{item.endTime}
                           </p>
-                        </>
-                      )}
+                        </div>
+
+                        {isViewingToday && onToggleCompletion && (
+                          <button
+                            type="button"
+                            role="checkbox"
+                            aria-checked={isCompleted}
+                            aria-label={`Toggle ${habit.title}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onToggleCompletion(habit.id, isCompleted);
+                            }}
+                            className={`w-5 h-5 rounded-md border-2 flex items-center justify-center shrink-0 transition active:scale-90 ${
+                              isCompleted
+                                ? 'bg-emerald-500 border-emerald-500 text-white'
+                                : 'bg-white/90 border-purple-300 text-transparent hover:border-purple-500'
+                            }`}
+                          >
+                            <Check className="w-3 h-3 stroke-[3]" />
+                          </button>
+                        )}
+                      </div>
                     </div>
+                  );
+                })}
+
+                {/* Live NOW Time Indicator Line */}
+                {showNowLine && (
+                  <div
+                    className="absolute left-0 right-0 z-20 pointer-events-none flex items-center"
+                    style={{ top: `${nowTopPercent}%`, transform: 'translateY(-50%)' }}
+                  >
+                    <span className="w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-white shadow-sm -ml-1 shrink-0" />
+                    <div className="flex-1 h-[2px] bg-gradient-to-r from-rose-500 via-pink-500 to-rose-400/70" />
+                    <span className="px-1.5 py-0.5 mr-1 rounded-md bg-rose-500 text-white text-[9px] font-black shadow-xs">
+                      {formatMinutesHHMM(nowMinutes)}
+                    </span>
                   </div>
-                );
-              })}
+                )}
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* Help text */}
-      <div className="mt-3 flex items-center gap-2 text-xs text-gray-400">
-        <span className="text-purple-400">●</span>
-        <span>Click a habit block to edit habit time</span>
+        {/* Subtle footer tip */}
+        <p className="text-[10.5px] text-slate-400 font-medium flex items-center justify-between px-0.5">
+          <span>Click any block to edit schedule</span>
+          {isViewingToday && onToggleCompletion && <span>Tap ✓ to check off</span>}
+        </p>
       </div>
-    </div>
-  );
-});
+    );
+  }
+);

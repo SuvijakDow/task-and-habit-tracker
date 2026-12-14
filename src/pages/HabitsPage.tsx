@@ -1,5 +1,21 @@
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { Activity, Flame, CalendarRange, Settings2, Calendar, Plus, Sun } from 'lucide-react';
+import { useState, useEffect, useCallback, useMemo, useRef, useDeferredValue } from 'react';
+import {
+  Activity,
+  Calendar,
+  CalendarClock,
+  CalendarRange,
+  CheckCircle2,
+  ChevronDown,
+  Flame,
+  LayoutList,
+  Plus,
+  Search,
+  Settings2,
+  Sparkles,
+  Sun,
+  Table2,
+  X,
+} from 'lucide-react';
 import { DailyHabit, HabitSet, getHabitSetIds } from '@/types';
 import { useAuth } from '@/context/AuthContext';
 import { useDataRefresh } from '@/context/DataRefreshContext';
@@ -21,7 +37,11 @@ import {
 } from '@/services/habitSetService';
 import { getTodayDateString } from '@/utils/dateUtils';
 import { getHabitColorHex } from '@/utils/colorUtils';
-import { sortHabitsByTodaySchedule } from '@/utils/habitSchedule';
+import {
+  getHabitTimeSlotsForDay,
+  sortHabitsByTodaySchedule,
+  timeToMinutes,
+} from '@/utils/habitSchedule';
 import { showToast } from '@/components/ui/Toast';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import {
@@ -39,6 +59,26 @@ import HabitsTable from '@/components/habits/HabitsTable';
 import { WeeklyScheduleModal } from '@/components/modals/WeeklyScheduleModal';
 import { ManageHabitSetsModal } from '@/components/modals/ManageHabitSetsModal';
 
+type HabitsViewMode = 'list' | 'timeline' | 'table';
+type HabitStatusFilter = 'all' | 'pending' | 'done';
+
+const getCurrentTimeSnapshot = () => {
+  const now = new Date();
+  return {
+    todayDate: getTodayDateString(),
+    todayDayIndex: now.getDay(),
+    nowMinutes: now.getHours() * 60 + now.getMinutes(),
+  };
+};
+
+const isHabitCompletedOnDate = (habit: DailyHabit, dateStr: string): boolean => {
+  if (habit.completedDates?.includes(dateStr)) return true;
+  if (habit.targetValue && habit.targetValue > 0) {
+    return (habit.dailyProgress?.[dateStr] || 0) >= habit.targetValue;
+  }
+  return false;
+};
+
 export function HabitsPage() {
   const { user, loading: authLoading } = useAuth();
   const { registerRefreshHabits, registerRefreshHabitSets, refreshAnalytics } = useDataRefresh();
@@ -52,37 +92,32 @@ export function HabitsPage() {
 
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [viewMode, setViewMode] = useState<'list' | 'table'>('list');
+  const [viewMode, setViewMode] = useState<HabitsViewMode>('list');
+  const [statusFilter, setStatusFilter] = useState<HabitStatusFilter>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const deferredSearchQuery = useDeferredValue(searchQuery);
+  const [isOtherDaysExpanded, setIsOtherDaysExpanded] = useState(true);
+
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [editingHabit, setEditingHabit] = useState<DailyHabit | null>(null);
   const [isWeeklyModalOpen, setIsWeeklyModalOpen] = useState(false);
   const [deletingHabitId, setDeletingHabitId] = useState<string | null>(null);
-  const [todayDate] = useState(getTodayDateString());
+
+  // Live clock snapshot (updates every 30s for NOW line & midnight rollover)
+  const [timeSnap, setTimeSnap] = useState(getCurrentTimeSnapshot);
+  const { todayDate, todayDayIndex, nowMinutes } = timeSnap;
 
   useEffect(() => {
-    if (!user) {
-      setHabits([]);
-      setHabitSets([]);
-      setLoadError(null);
-      setLoading(false);
-      return;
-    }
-    loadHabits();
-  }, [user]);
+    const syncClock = () => setTimeSnap(getCurrentTimeSnapshot());
+    const interval = window.setInterval(syncClock, 30_000);
+    window.addEventListener('focus', syncClock);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('focus', syncClock);
+    };
+  }, []);
 
-  useEffect(() => {
-    registerRefreshHabits(() => {
-      loadHabits();
-    });
-  }, [registerRefreshHabits]);
-
-  useEffect(() => {
-    registerRefreshHabitSets(() => {
-      loadHabits();
-    });
-  }, [registerRefreshHabitSets]);
-
-  const loadHabits = async () => {
+  const loadHabits = useCallback(async () => {
     if (!user) return;
     try {
       setLoading(true);
@@ -104,7 +139,30 @@ export function HabitsPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [user]);
+
+  useEffect(() => {
+    if (!user) {
+      setHabits([]);
+      setHabitSets([]);
+      setLoadError(null);
+      setLoading(false);
+      return;
+    }
+    loadHabits();
+  }, [user, loadHabits]);
+
+  useEffect(() => {
+    registerRefreshHabits(() => {
+      loadHabits();
+    });
+  }, [registerRefreshHabits, loadHabits]);
+
+  useEffect(() => {
+    registerRefreshHabitSets(() => {
+      loadHabits();
+    });
+  }, [registerRefreshHabitSets, loadHabits]);
 
   const sortedHabitSets = useMemo(() => {
     return [...habitSets].sort((a, b) =>
@@ -128,45 +186,88 @@ export function HabitsPage() {
     });
   }, [habits, activeSet, habitSets]);
 
-  const todayDayIndex = new Date().getDay();
-
-  const { habitsDueToday, habitsOtherDays } = useMemo(() => {
-    const dueToday = sortHabitsByTodaySchedule(
-      activeRoutineHabits.filter((h) => h.scheduledDays.includes(todayDayIndex)),
+  // All habits scheduled for today (unfiltered by search/status, used for Hero Banner stats)
+  const allHabitsDueToday = useMemo(() => {
+    return sortHabitsByTodaySchedule(
+      activeRoutineHabits.filter(
+        (h) => !h.notScheduledDates?.includes(todayDate) && h.scheduledDays.includes(todayDayIndex)
+      ),
       todayDayIndex
     );
-    const otherDays = sortHabitsByTodaySchedule(
-      activeRoutineHabits.filter((h) => !h.scheduledDays.includes(todayDayIndex)),
-      todayDayIndex
-    );
-    return { habitsDueToday: dueToday, habitsOtherDays: otherDays };
-  }, [activeRoutineHabits, todayDayIndex]);
+  }, [activeRoutineHabits, todayDate, todayDayIndex]);
 
-  const scheduledTodayCount = habitsDueToday.length;
+  const scheduledTodayCount = allHabitsDueToday.length;
 
   const completedTodayCount = useMemo(() => {
-    const todayStr = getTodayDateString();
-    return habitsDueToday.filter((h) => {
-      if (h.completedDates?.includes(todayStr)) return true;
-      if (h.targetValue && h.targetValue > 0) {
-        return (h.dailyProgress?.[todayStr] || 0) >= h.targetValue;
-      }
-      return false;
-    }).length;
-  }, [habitsDueToday]);
+    return allHabitsDueToday.filter((h) => isHabitCompletedOnDate(h, todayDate)).length;
+  }, [allHabitsDueToday, todayDate]);
+
+  const remainingTodayCount = Math.max(0, scheduledTodayCount - completedTodayCount);
 
   const todayPercent = useMemo(() => {
-    if (habitsDueToday.length === 0) return 0;
-    const todayStr = getTodayDateString();
-    const totalProgressSum = habitsDueToday.reduce((acc, h) => {
-      if (h.completedDates?.includes(todayStr)) return acc + 1.0;
+    if (allHabitsDueToday.length === 0) return 0;
+    const totalProgressSum = allHabitsDueToday.reduce((acc, h) => {
+      if (h.completedDates?.includes(todayDate)) return acc + 1.0;
       if (h.targetValue && h.targetValue > 0) {
-        return acc + Math.min(1.0, (h.dailyProgress?.[todayStr] || 0) / h.targetValue);
+        return acc + Math.min(1.0, (h.dailyProgress?.[todayDate] || 0) / h.targetValue);
       }
       return acc;
     }, 0);
-    return Math.round((totalProgressSum / habitsDueToday.length) * 100);
-  }, [habitsDueToday]);
+    return Math.round((totalProgressSum / allHabitsDueToday.length) * 100);
+  }, [allHabitsDueToday, todayDate]);
+
+  const isAllDoneToday = scheduledTodayCount > 0 && completedTodayCount === scheduledTodayCount;
+
+  // Filtered habits (search + status filter) shared cleanly across List & Table views
+  const filteredRoutineHabits = useMemo(() => {
+    const normalized = deferredSearchQuery.trim().toLowerCase();
+    return activeRoutineHabits.filter((h) => {
+      if (normalized.length > 0) {
+        const matchesTitle = h.title.toLowerCase().includes(normalized);
+        const matchesLinkLabel = (h.linkChip?.label || '').toLowerCase().includes(normalized);
+        const matchesLinkUrl = (h.linkChip?.url || '').toLowerCase().includes(normalized);
+        if (!matchesTitle && !matchesLinkLabel && !matchesLinkUrl) return false;
+      }
+
+      if (statusFilter === 'all') return true;
+      const done = isHabitCompletedOnDate(h, todayDate);
+      return statusFilter === 'done' ? done : !done;
+    });
+  }, [activeRoutineHabits, deferredSearchQuery, statusFilter, todayDate]);
+
+  const { habitsDueToday, habitsOtherDays } = useMemo(() => {
+    const dueToday = sortHabitsByTodaySchedule(
+      filteredRoutineHabits.filter(
+        (h) => !h.notScheduledDates?.includes(todayDate) && h.scheduledDays.includes(todayDayIndex)
+      ),
+      todayDayIndex
+    );
+    const otherDays = sortHabitsByTodaySchedule(
+      filteredRoutineHabits.filter(
+        (h) => h.notScheduledDates?.includes(todayDate) || !h.scheduledDays.includes(todayDayIndex)
+      ),
+      todayDayIndex
+    );
+    return { habitsDueToday: dueToday, habitsOtherDays: otherDays };
+  }, [filteredRoutineHabits, todayDate, todayDayIndex]);
+
+  // Identify the very next upcoming uncompleted habit today for the "Up Next" badge
+  const upNextHabitId = useMemo(() => {
+    let bestId: string | null = null;
+    let bestStart = Infinity;
+    for (const h of allHabitsDueToday) {
+      if (isHabitCompletedOnDate(h, todayDate)) continue;
+      const slots = getHabitTimeSlotsForDay(h, todayDayIndex);
+      for (const slot of slots) {
+        const start = timeToMinutes(slot.startTime);
+        if (start > nowMinutes && start < bestStart) {
+          bestStart = start;
+          bestId = h.id;
+        }
+      }
+    }
+    return bestId;
+  }, [allHabitsDueToday, todayDate, todayDayIndex, nowMinutes]);
 
   const handleSelectActiveSet = async (setId: string) => {
     if (!user || setId === activeSetId) return;
@@ -218,6 +319,7 @@ export function HabitsPage() {
       await setActiveHabitSet(user.uid, remainingSets[0].id);
       setActiveSetId(remainingSets[0].id);
     }
+    refreshAnalytics();
     showToast('Deleted preset and associated habits', 'success');
   };
 
@@ -442,6 +544,16 @@ export function HabitsPage() {
     }
   };
 
+  const getTimelineHabitColor = useCallback(
+    (id: string) => {
+      const h = activeRoutineHabits.find((item) => item.id === id);
+      return h ? getHabitColorHex(h, habits) : '#A78BFA';
+    },
+    [activeRoutineHabits, habits]
+  );
+
+  const hasActiveFilters = searchQuery.trim().length > 0 || statusFilter !== 'all';
+
   if (authLoading) {
     return (
       <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-4 md:pt-6 pb-8 md:pb-12">
@@ -470,152 +582,272 @@ export function HabitsPage() {
     <div className="min-h-screen pt-3.5 sm:pt-4 md:pt-2 pb-6 md:pb-12">
       <div className="max-w-3xl lg:max-w-6xl xl:max-w-7xl mx-auto px-3 sm:px-6">
         {/* Hero Dashboard Overview Banner */}
-        <div className="hero-banner-compact glass-card p-4 sm:p-6 mb-5 sm:mb-6 bg-gradient-to-br from-[#3b0764] via-[#581c87] to-[#701a75] text-white rounded-3xl border border-pink-400/30 shadow-xl shadow-fuchsia-950/40 relative overflow-hidden">
+        <div className="hero-banner-compact glass-card p-4 sm:p-5 mb-4 sm:mb-5 bg-gradient-to-br from-[#3b0764] via-[#581c87] to-[#701a75] text-white rounded-3xl border border-pink-400/30 shadow-xl shadow-fuchsia-950/40 relative overflow-hidden">
           <div className="absolute -right-12 -bottom-12 w-48 h-48 bg-pink-500/20 rounded-full blur-3xl pointer-events-none" />
           <div className="absolute -left-12 -top-12 w-48 h-48 bg-purple-500/20 rounded-full blur-3xl pointer-events-none" />
 
-          <div className="relative z-10 flex flex-col xl:flex-row xl:items-center justify-between gap-3.5 sm:gap-4">
-            <div className="flex flex-col sm:flex-row sm:items-center xl:flex-col xl:items-start justify-between gap-3 xl:gap-1">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/15 border border-white/25 backdrop-blur-md shadow-2xs">
+          <div className="relative z-10 flex flex-col gap-3.5">
+            {/* Row 1: Title + Primary Actions */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/15 border border-white/25 backdrop-blur-md shadow-2xs shrink-0">
                   <Flame className="w-5 h-5 text-amber-300 animate-pulse" />
                 </div>
-                <h1 className="hero-banner-title text-xl sm:text-2xl font-black text-white tracking-tight">
-                  Daily Habits
-                </h1>
+                <div className="min-w-0 flex items-center gap-2 flex-wrap">
+                  <h1 className="hero-banner-title text-lg sm:text-2xl font-black text-white tracking-tight">
+                    Daily Habits
+                  </h1>
+                  {isAllDoneToday && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-400/25 border border-emerald-300/45 text-emerald-200 text-[10.5px] font-extrabold">
+                      <Sparkles className="w-3 h-3 text-emerald-300" />
+                      All Done Today!
+                    </span>
+                  )}
+                </div>
               </div>
 
-              <div className="grid grid-cols-2 sm:flex sm:items-center xl:hidden gap-2 sm:gap-2.5 w-full sm:w-auto">
+              <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 shrink-0">
                 <button
+                  type="button"
                   onClick={() => setIsWeeklyModalOpen(true)}
-                  className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2 sm:py-2.5 bg-white/15 hover:bg-white/25 text-white border border-white/20 rounded-xl backdrop-blur-md transition-all text-xs sm:text-sm font-semibold whitespace-nowrap shadow-2xs"
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 sm:py-2.5 bg-white/15 hover:bg-white/25 text-white border border-white/20 rounded-xl backdrop-blur-md transition-all text-xs sm:text-sm font-bold whitespace-nowrap shadow-2xs"
                   title="Weekly Timetable"
                 >
                   <CalendarRange className="w-4 h-4 text-purple-200" />
                   <span>Timetable</span>
                 </button>
                 <button
+                  type="button"
                   onClick={() => setIsAddModalOpen(true)}
-                  className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 sm:px-5 py-2 sm:py-2.5 bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 text-white rounded-xl shadow-[0_8px_20px_rgba(244,63,94,0.3)] hover:shadow-[0_12px_28px_rgba(244,63,94,0.4)] hover:-translate-y-0.5 transition-all text-xs sm:text-sm font-bold whitespace-nowrap"
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2 sm:py-2.5 bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 text-white rounded-xl shadow-[0_8px_20px_rgba(244,63,94,0.3)] hover:shadow-[0_12px_28px_rgba(244,63,94,0.4)] hover:-translate-y-0.5 transition-all text-xs sm:text-sm font-extrabold whitespace-nowrap"
                 >
-                  <Plus className="w-4 h-4 sm:w-5 sm:h-5 stroke-[2.5]" />
+                  <Plus className="w-4 h-4 stroke-[2.5]" />
                   <span>Add Habit</span>
                 </button>
               </div>
             </div>
 
-            <div className="hero-banner-stats grid grid-cols-3 gap-1.5 sm:gap-2 xl:gap-4 bg-white/10 backdrop-blur-md p-2 sm:p-2.5 xl:p-3 rounded-2xl border border-white/15 text-center w-full xl:flex-1 xl:max-w-xl xl:mx-4 shrink-0">
-              <div className="px-1 sm:px-2 py-0.5 min-w-0">
-                <div className="text-[10px] xl:text-xs text-purple-200 uppercase font-bold tracking-wider whitespace-nowrap">
-                  Scheduled
+            {/* Row 2: 4-KPI Strip + Embedded Today Progress Bar */}
+            <div className="hero-banner-stats bg-white/10 backdrop-blur-md p-2.5 sm:p-3 rounded-2xl border border-white/15 space-y-2.5">
+              <div className="grid grid-cols-4 gap-1.5 sm:gap-2 text-center">
+                <div className="px-1 min-w-0">
+                  <div className="text-[9.5px] sm:text-[11px] text-purple-200 uppercase font-bold tracking-wider truncate">
+                    Today
+                  </div>
+                  <div className="hero-banner-stats-val text-sm sm:text-lg font-black text-amber-300">
+                    {scheduledTodayCount}
+                  </div>
                 </div>
-                <div className="hero-banner-stats-val text-base sm:text-lg font-black text-amber-300">
-                  {scheduledTodayCount}
+                <div className="px-1 border-l border-white/15 min-w-0">
+                  <div className="text-[9.5px] sm:text-[11px] text-purple-200 uppercase font-bold tracking-wider truncate">
+                    Done
+                  </div>
+                  <div className="hero-banner-stats-val text-sm sm:text-lg font-black text-emerald-300 inline-flex items-center justify-center gap-1">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-300 hidden sm:inline shrink-0" />
+                    <span>{completedTodayCount}</span>
+                  </div>
+                </div>
+                <div className="px-1 border-l border-white/15 min-w-0">
+                  <div className="text-[9.5px] sm:text-[11px] text-purple-200 uppercase font-bold tracking-wider truncate">
+                    Left
+                  </div>
+                  <div className="hero-banner-stats-val text-sm sm:text-lg font-black text-white">
+                    {remainingTodayCount}
+                  </div>
+                </div>
+                <div className="px-1 border-l border-white/15 min-w-0">
+                  <div className="text-[9.5px] sm:text-[11px] text-purple-200 uppercase font-bold tracking-wider truncate">
+                    Progress
+                  </div>
+                  <div className="hero-banner-stats-val text-sm sm:text-lg font-black text-pink-300">
+                    {todayPercent}%
+                  </div>
                 </div>
               </div>
-              <div className="px-1 sm:px-2 py-0.5 border-x border-white/15 min-w-0">
-                <div className="text-[10px] xl:text-xs text-purple-200 uppercase font-bold tracking-wider whitespace-nowrap">
-                  Completed
-                </div>
-                <div className="hero-banner-stats-val text-base sm:text-lg font-black text-emerald-300">
-                  {completedTodayCount}
-                </div>
-              </div>
-              <div className="px-1 sm:px-2 py-0.5 min-w-0">
-                <div className="text-[10px] xl:text-xs text-purple-200 uppercase font-bold tracking-wider whitespace-nowrap">
-                  Today %
-                </div>
-                <div className="hero-banner-stats-val text-base sm:text-lg font-black text-pink-300">
-                  {todayPercent}%
-                </div>
-              </div>
-            </div>
 
-            <div className="hidden xl:flex xl:items-center gap-2.5 shrink-0">
-              <button
-                onClick={() => setIsWeeklyModalOpen(true)}
-                className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-white/15 hover:bg-white/25 text-white border border-white/20 rounded-xl backdrop-blur-md transition-all text-sm font-semibold whitespace-nowrap shadow-2xs"
-                title="Weekly Timetable"
-              >
-                <CalendarRange className="w-4 h-4 text-purple-200" />
-                <span>Timetable</span>
-              </button>
-              <button
-                onClick={() => setIsAddModalOpen(true)}
-                className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 text-white rounded-xl shadow-[0_8px_20px_rgba(244,63,94,0.3)] hover:shadow-[0_12px_28px_rgba(244,63,94,0.4)] hover:-translate-y-0.5 transition-all text-sm font-bold whitespace-nowrap"
-              >
-                <Plus className="w-5 h-5 stroke-[2.5]" />
-                <span>Add Habit</span>
-              </button>
+              <div className="w-full h-2 rounded-full bg-black/25 overflow-hidden">
+                <div
+                  className={`h-full rounded-full transition-all duration-500 ${
+                    isAllDoneToday
+                      ? 'bg-gradient-to-r from-emerald-400 to-teal-300'
+                      : 'bg-gradient-to-r from-amber-300 via-pink-400 to-fuchsia-400'
+                  }`}
+                  style={{ width: `${scheduledTodayCount === 0 ? 100 : todayPercent}%` }}
+                />
+              </div>
             </div>
           </div>
         </div>
 
-        {/* Unified Control Bar: View Toggle & Routine Preset Selector */}
-        <div className="relative z-10 mb-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-1.5 sm:gap-3 rounded-2xl border border-purple-100/90 bg-white/80 p-1.5 shadow-xs backdrop-blur-md sm:p-2">
-          <div className="flex items-center gap-1 bg-white border border-purple-200/80 rounded-xl p-1 shadow-2xs">
-            <button
-              type="button"
-              onClick={() => setViewMode('list')}
-              className={`flex-1 sm:flex-none px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition ${
-                viewMode === 'list' ? 'bg-purple-600 text-white shadow-xs' : 'text-gray-700 hover:bg-gray-50'
-              }`}
-              aria-pressed={viewMode === 'list'}
-              aria-label="List view"
-            >
-              List
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('table')}
-              className={`flex-1 sm:flex-none px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition ${
-                viewMode === 'table' ? 'bg-purple-600 text-white shadow-xs' : 'text-gray-700 hover:bg-gray-50'
-              }`}
-              aria-pressed={viewMode === 'table'}
-              aria-label="Table view"
-            >
-              Table
-            </button>
+        {/* Unified Glass Control Bar */}
+        <div className="relative z-20 mb-4 sm:mb-5 glass-card rounded-2xl border border-purple-200/75 bg-white/90 p-2.5 sm:p-3 flex flex-col gap-2.5">
+          {/* Top Row: View Mode Switcher + Routine Selector + Manage */}
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+            {/* Segmented View Switcher: List | Timeline (mobile/tablet only) | Table */}
+            <div className="flex items-center gap-1 bg-purple-50/70 border border-purple-200/80 rounded-xl p-1 shrink-0">
+              <button
+                type="button"
+                data-sound="switch"
+                onClick={() => setViewMode('list')}
+                className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+                  viewMode === 'list' || viewMode === 'timeline'
+                    ? 'lg:bg-purple-600 lg:text-white lg:shadow-2xs ' +
+                      (viewMode === 'list'
+                        ? 'bg-purple-600 text-white shadow-2xs'
+                        : 'text-slate-600 hover:bg-white')
+                    : 'text-slate-600 hover:bg-white'
+                }`}
+                aria-pressed={viewMode === 'list'}
+              >
+                <LayoutList className="w-3.5 h-3.5" />
+                <span>List</span>
+              </button>
+
+              {/* Mobile / Tablet Timeline tab (Desktop already pins Timeline beside List!) */}
+              <button
+                type="button"
+                data-sound="switch"
+                onClick={() => setViewMode('timeline')}
+                className={`lg:hidden flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+                  viewMode === 'timeline'
+                    ? 'bg-purple-600 text-white shadow-2xs'
+                    : 'text-slate-600 hover:bg-white'
+                }`}
+                aria-pressed={viewMode === 'timeline'}
+              >
+                <CalendarClock className="w-3.5 h-3.5" />
+                <span>Timeline</span>
+              </button>
+
+              <button
+                type="button"
+                data-sound="switch"
+                onClick={() => setViewMode('table')}
+                className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+                  viewMode === 'table'
+                    ? 'bg-purple-600 text-white shadow-2xs'
+                    : 'text-slate-600 hover:bg-white'
+                }`}
+                aria-pressed={viewMode === 'table'}
+              >
+                <Table2 className="w-3.5 h-3.5" />
+                <span>Table</span>
+              </button>
+            </div>
+
+            <div className="flex items-center gap-2 flex-1 min-w-0">
+              <RoutineSelectorDropdown
+                habitSets={sortedHabitSets}
+                selectedSetId={activeSetId}
+                onSelect={handleSelectActiveSet}
+                headerLabel="Switch Active Routine"
+                className="sm:max-w-xs"
+              />
+              <button
+                type="button"
+                onClick={() => setIsManageSetsModalOpen(true)}
+                className="inline-flex min-h-[36px] sm:min-h-[38px] items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-xl bg-white border border-purple-200 text-purple-700 hover:bg-purple-50 transition shadow-2xs whitespace-nowrap shrink-0"
+              >
+                <Settings2 className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Manage Routines</span>
+                <span className="sm:hidden">Manage</span>
+              </button>
+            </div>
           </div>
 
-          <div className="flex items-center gap-1.5 flex-1 min-w-0">
-            <RoutineSelectorDropdown
-              habitSets={sortedHabitSets}
-              selectedSetId={activeSetId}
-              onSelect={handleSelectActiveSet}
-              headerLabel="Switch Active Routine"
-            />
-            <button
-              type="button"
-              onClick={() => setIsManageSetsModalOpen(true)}
-              className="inline-flex min-h-[36px] sm:min-h-[38px] items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl bg-white border border-purple-200 text-purple-700 hover:bg-purple-50 transition shadow-2xs whitespace-nowrap"
-            >
-              <Settings2 className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Manage Routines</span>
-              <span className="sm:hidden">Manage</span>
-            </button>
+          {/* Second Row: Quick Status Filter Pills + Unified Search */}
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:pb-0 shrink-0">
+              <button
+                type="button"
+                data-sound="switch"
+                onClick={() => setStatusFilter('all')}
+                className={`px-2.5 py-1.5 rounded-xl text-xs font-bold border transition whitespace-nowrap ${
+                  statusFilter === 'all'
+                    ? 'bg-purple-600 text-white border-purple-600 shadow-2xs'
+                    : 'bg-white text-slate-600 border-purple-200/80 hover:bg-purple-50'
+                }`}
+              >
+                All ({activeRoutineHabits.length})
+              </button>
+              <button
+                type="button"
+                data-sound="switch"
+                onClick={() => setStatusFilter('pending')}
+                className={`px-2.5 py-1.5 rounded-xl text-xs font-bold border transition whitespace-nowrap ${
+                  statusFilter === 'pending'
+                    ? 'bg-gradient-to-r from-purple-600 to-pink-500 text-white border-transparent shadow-2xs'
+                    : 'bg-white text-slate-600 border-purple-200/80 hover:bg-purple-50'
+                }`}
+              >
+                Remaining ({remainingTodayCount})
+              </button>
+              <button
+                type="button"
+                data-sound="switch"
+                onClick={() => setStatusFilter('done')}
+                className={`px-2.5 py-1.5 rounded-xl text-xs font-bold border transition whitespace-nowrap ${
+                  statusFilter === 'done'
+                    ? 'bg-emerald-500 text-white border-emerald-500 shadow-2xs'
+                    : 'bg-white text-slate-600 border-purple-200/80 hover:bg-emerald-50'
+                }`}
+              >
+                Done ({completedTodayCount})
+              </button>
+            </div>
+
+            <div className="relative flex-1 min-w-0">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-purple-600 pointer-events-none" />
+              <input
+                aria-label="Search habits"
+                placeholder="Search habits or links..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full min-h-[36px] pr-8 bg-white border border-purple-200 rounded-xl text-xs sm:text-sm text-gray-700 placeholder:text-gray-400 shadow-2xs focus:border-purple-400 focus:outline-none transition-all"
+                style={{ paddingLeft: '2.1rem' }}
+              />
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery('');
+                    setStatusFilter('all');
+                  }}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-purple-600 p-1 rounded-lg"
+                  title="Clear search & filters"
+                  aria-label="Clear search & filters"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
           </div>
         </div>
 
         {/* Content Section */}
         {loading ? (
-          <div className="space-y-3">
-            {[0, 1, 2].map((idx) => (
-              <div key={idx} className="glass-card p-4 sm:p-5 space-y-2.5">
-                <div className="flex items-center gap-3">
-                  <div className="h-5 w-5 rounded-md skeleton-shimmer shrink-0" />
-                  <div className="h-5 w-2/3 sm:w-1/3 rounded-lg skeleton-shimmer" />
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div className="lg:col-span-7 space-y-3">
+              {[0, 1, 2].map((idx) => (
+                <div key={idx} className="glass-card p-4 sm:p-5 space-y-2.5">
+                  <div className="flex items-center gap-3">
+                    <div className="h-6 w-6 rounded-xl skeleton-shimmer shrink-0" />
+                    <div className="h-5 w-2/3 sm:w-1/3 rounded-lg skeleton-shimmer" />
+                  </div>
+                  <div className="flex items-center gap-2 pl-9">
+                    <div className="h-5 w-24 rounded-md skeleton-shimmer" />
+                    <div className="h-5 w-20 rounded-md skeleton-shimmer" />
+                  </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <div className="h-5 w-20 rounded-md skeleton-shimmer" />
-                  <div className="h-5 w-28 rounded-md skeleton-shimmer" />
-                </div>
-              </div>
-            ))}
+              ))}
+            </div>
+            <div className="hidden lg:block lg:col-span-5 h-96 rounded-2xl skeleton-shimmer border border-purple-100/80" />
           </div>
         ) : loadError && habits.length === 0 ? (
           <div className="glass-card p-6 md:p-10 text-center">
-            <h2 className="text-lg md:text-xl font-semibold text-gray-800 mb-2">Habits unavailable</h2>
+            <h2 className="text-lg md:text-xl font-semibold text-gray-800 mb-2">
+              Habits unavailable
+            </h2>
             <p className="text-gray-600 mb-5">{loadError}</p>
             <button
               type="button"
@@ -626,69 +858,157 @@ export function HabitsPage() {
             </button>
           </div>
         ) : activeRoutineHabits.length === 0 ? (
-          <div className="glass-card p-5 sm:p-8 md:p-12 text-center">
-            <div className="mb-4 flex justify-center">
+          <div className="glass-card p-6 sm:p-10 text-center rounded-2xl border border-purple-200/75 bg-white/95">
+            <div className="mb-3 flex justify-center">
               <Activity className="h-10 w-10 md:h-12 md:w-12 text-purple-300" />
             </div>
-            <h3 className="text-lg md:text-xl font-semibold text-gray-800 mb-2">
+            <h3 className="text-base sm:text-lg font-extrabold text-gray-800 mb-1.5">
               No habits in this routine preset
             </h3>
-            <p className="text-xs sm:text-sm text-gray-600 mb-4">
-              Start building better habits in this routine preset by adding one above!
+            <p className="text-xs sm:text-sm text-gray-500 mb-4">
+              Start building better habits in this routine preset by adding one!
             </p>
             <button
               type="button"
               onClick={() => setIsAddModalOpen(true)}
-              className="inline-flex items-center justify-center min-h-[44px] px-5 py-2.5 rounded-lg bg-purple-100 text-purple-700 font-semibold hover:bg-purple-200 transition"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-5 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-pink-500 text-white text-sm font-bold hover:from-purple-700 hover:to-pink-600 shadow-md transition"
             >
-              Add habit to preset
+              <Plus className="w-4 h-4 stroke-[2.5]" />
+              <span>Add Habit</span>
             </button>
           </div>
+        ) : viewMode === 'table' ? (
+          /* FULL-WIDTH TABLE VIEW */
+          <HabitsTable
+            habits={filteredRoutineHabits}
+            allHabits={habits}
+            todayDate={todayDate}
+            todayDayIndex={todayDayIndex}
+            onToggleCompletion={handleToggleHabit}
+            onProgressChange={handleProgressChange}
+            onEdit={handleEditHabit}
+            onDelete={setDeletingHabitId}
+            onBulkDelete={handleBulkDeleteHabits}
+          />
         ) : (
-          <>
-            {viewMode === 'table' ? (
-              <HabitsTable
-                habits={activeRoutineHabits}
-                todayDate={todayDate}
-                onToggleCompletion={handleToggleHabit}
-                onProgressChange={handleProgressChange}
-                onEdit={handleEditHabit}
-                onDelete={setDeletingHabitId}
-                onBulkDelete={handleBulkDeleteHabits}
-              />
-            ) : (
-              <div className="space-y-6">
-                {/* Today's Habits Section */}
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between px-1">
-                    <h3 className="text-xs sm:text-sm font-bold text-purple-900 flex items-center gap-2">
-                      <Activity className="w-4 h-4 text-purple-600 animate-pulse" />
-                      Today's Scheduled Habits
-                      <span className="px-2 py-0.5 text-xs font-bold rounded-full bg-purple-100 text-purple-800 border border-purple-200">
-                        {habitsDueToday.length}
-                      </span>
-                    </h3>
-                  </div>
-                  {habitsDueToday.length === 0 ? (
+          /* DESKTOP SPLIT WORKSPACE (Checklist Left + Sticky Timeline Right) & MOBILE TABBED VIEW */
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 xl:gap-5 items-start">
+            {/* LEFT COLUMN: Habits Checklist (Hidden only on mobile when Timeline tab is active) */}
+            <div
+              className={`lg:col-span-7 space-y-5 ${
+                viewMode === 'timeline' ? 'hidden lg:block' : 'block'
+              }`}
+            >
+              {/* Today's Scheduled Habits */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between px-1">
+                  <h3 className="text-xs sm:text-sm font-extrabold text-purple-950 flex items-center gap-2">
+                    <Activity className="w-4 h-4 text-purple-600" />
+                    <span>Today&apos;s Scheduled Habits</span>
+                    <span className="px-2 py-0.5 text-xs font-bold rounded-full bg-purple-100 text-purple-800 border border-purple-200">
+                      {habitsDueToday.length}
+                    </span>
+                  </h3>
+
+                  {scheduledTodayCount > 0 && (
+                    <span
+                      className={`text-xs font-bold ${
+                        isAllDoneToday ? 'text-emerald-600' : 'text-slate-500'
+                      }`}
+                    >
+                      {isAllDoneToday
+                        ? 'All done ✨'
+                        : `${completedTodayCount}/${scheduledTodayCount} done`}
+                    </span>
+                  )}
+                </div>
+
+                {habitsDueToday.length === 0 ? (
+                  hasActiveFilters ? (
+                    <div className="glass-card p-6 text-center rounded-2xl border border-purple-100 bg-white/95">
+                      <Search className="w-7 h-7 text-purple-300 mx-auto mb-2" />
+                      <p className="text-sm font-bold text-slate-700">
+                        No habits scheduled today match your filter
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSearchQuery('');
+                          setStatusFilter('all');
+                        }}
+                        className="mt-2.5 px-3.5 py-1.5 rounded-xl bg-purple-100 hover:bg-purple-200 text-purple-800 text-xs font-bold transition"
+                      >
+                        Reset Filters
+                      </button>
+                    </div>
+                  ) : (
                     <div className="glass-card p-6 sm:p-8 text-center bg-gradient-to-b from-purple-50/50 via-pink-50/30 to-white rounded-2xl border border-dashed border-purple-200/90 shadow-2xs">
                       <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-amber-500 via-orange-500 to-pink-500 text-white flex items-center justify-center mx-auto mb-3 shadow-md shadow-amber-500/20">
-                        <Sun className="w-6 h-6 animate-pulse text-white drop-shadow-xs" />
+                        <Sun className="w-6 h-6 text-white" />
                       </div>
                       <h4 className="text-sm sm:text-base font-extrabold text-gray-900 mb-1">
                         Free Day Ahead! ☀️
                       </h4>
                       <p className="text-xs text-gray-600 max-w-sm mx-auto font-medium">
-                        No habits scheduled for today. Enjoy your rest or check habits scheduled for other days below!
+                        No habits scheduled for today. Enjoy your rest or review your schedule for
+                        other days below.
                       </p>
                     </div>
-                  ) : (
-                    <div className="space-y-3 list-stagger">
-                      {habitsDueToday.map((habit) => (
+                  )
+                ) : (
+                  <div className="space-y-2.5 list-stagger">
+                    {habitsDueToday.map((habit) => (
+                      <HabitCard
+                        key={habit.id}
+                        habit={habit}
+                        todayDate={todayDate}
+                        todayDayIndex={todayDayIndex}
+                        nowMinutes={nowMinutes}
+                        isUpNext={habit.id === upNextHabitId}
+                        colorHex={getHabitColorHex(habit, habits)}
+                        onToggleCompletion={handleToggleHabit}
+                        onProgressChange={handleProgressChange}
+                        onEdit={handleEditHabit}
+                        onDelete={setDeletingHabitId}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Collapsible Other Days Section */}
+              {habitsOtherDays.length > 0 && (
+                <div className="space-y-2.5 pt-1">
+                  <button
+                    type="button"
+                    data-sound="switch"
+                    onClick={() => setIsOtherDaysExpanded((prev) => !prev)}
+                    aria-expanded={isOtherDaysExpanded}
+                    className="w-full flex items-center justify-between px-2 py-1.5 rounded-xl hover:bg-white/60 transition text-left"
+                  >
+                    <span className="text-xs sm:text-sm font-bold text-slate-500 flex items-center gap-2">
+                      <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                      <span>Scheduled for Other Days</span>
+                      <span className="px-2 py-0.5 text-xs font-semibold rounded-full bg-slate-100 text-slate-600 border border-slate-200">
+                        {habitsOtherDays.length}
+                      </span>
+                    </span>
+                    <ChevronDown
+                      className={`w-4 h-4 text-slate-400 transition-transform duration-200 ${
+                        isOtherDaysExpanded ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
+
+                  {isOtherDaysExpanded && (
+                    <div className="space-y-2.5 list-stagger">
+                      {habitsOtherDays.map((habit) => (
                         <HabitCard
                           key={habit.id}
                           habit={habit}
                           todayDate={todayDate}
                           todayDayIndex={todayDayIndex}
+                          nowMinutes={nowMinutes}
                           colorHex={getHabitColorHex(habit, habits)}
                           onToggleCompletion={handleToggleHabit}
                           onProgressChange={handleProgressChange}
@@ -699,48 +1019,26 @@ export function HabitsPage() {
                     </div>
                   )}
                 </div>
+              )}
+            </div>
 
-                {/* Other Days Habits Section */}
-                {habitsOtherDays.length > 0 && (
-                  <div className="space-y-3 pt-2">
-                    <div className="flex items-center justify-between px-1">
-                      <h3 className="text-xs font-bold text-gray-500 flex items-center gap-2">
-                        <Calendar className="w-3.5 h-3.5 text-gray-400" />
-                        Scheduled for Other Days
-                        <span className="px-2 py-0.5 text-xs font-semibold rounded-full bg-gray-100 text-gray-600 border border-gray-200">
-                          {habitsOtherDays.length}
-                        </span>
-                      </h3>
-                    </div>
-                    <div className="space-y-3 list-stagger opacity-85">
-                      {habitsOtherDays.map((habit) => (
-                        <HabitCard
-                          key={habit.id}
-                          habit={habit}
-                          todayDate={todayDate}
-                          todayDayIndex={todayDayIndex}
-                          colorHex={getHabitColorHex(habit, habits)}
-                          onToggleCompletion={handleToggleHabit}
-                          onProgressChange={handleProgressChange}
-                          onEdit={handleEditHabit}
-                          onDelete={setDeletingHabitId}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-
-            <HabitTimeline
-              habits={activeRoutineHabits}
-              getHabitColor={(id) => {
-                const h = activeRoutineHabits.find((item) => item.id === id);
-                return h ? getHabitColorHex(h, activeRoutineHabits) : '#A78BFA';
-              }}
-              onEditHabit={handleEditHabit}
-            />
-          </>
+            {/* RIGHT COLUMN: Sticky Live Daily Timeline (Always pinned on Desktop; shown on mobile when Timeline tab active) */}
+            <div
+              className={`lg:col-span-5 lg:sticky lg:top-20 ${
+                viewMode === 'timeline' ? 'block' : 'hidden lg:block'
+              }`}
+            >
+              <HabitTimeline
+                habits={activeRoutineHabits}
+                todayDate={todayDate}
+                todayDayIndex={todayDayIndex}
+                nowMinutes={nowMinutes}
+                getHabitColor={getTimelineHabitColor}
+                onToggleCompletion={handleToggleHabit}
+                onEditHabit={handleEditHabit}
+              />
+            </div>
+          </div>
         )}
 
         {/* Isolated Add & Edit Habit Modals */}

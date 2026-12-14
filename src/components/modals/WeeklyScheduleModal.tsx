@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { X, CalendarRange, Clock, Download } from 'lucide-react';
 import { toPng, toSvg } from 'html-to-image';
 import { DailyHabit } from '@/types';
+import { WEEKDAY_STYLES } from '@/constants/calendar';
 import { timeToMinutes, getHabitColorHex, hexToRgba, getHabitTimeSlotsForDay } from '@/services/habitService';
 
 interface WeeklyScheduleModalProps {
@@ -13,13 +14,13 @@ interface WeeklyScheduleModalProps {
 }
 
 const DAYS_OF_WEEK = [
-  { id: 1, short: 'MON', full: 'Monday', color: 'text-yellow-600 bg-yellow-50 border-yellow-200' },
-  { id: 2, short: 'TUE', full: 'Tuesday', color: 'text-pink-600 bg-pink-50 border-pink-200' },
-  { id: 3, short: 'WED', full: 'Wednesday', color: 'text-emerald-600 bg-emerald-50 border-emerald-200' },
-  { id: 4, short: 'THU', full: 'Thursday', color: 'text-orange-600 bg-orange-50 border-orange-200' },
-  { id: 5, short: 'FRI', full: 'Friday', color: 'text-blue-600 bg-blue-50 border-blue-200' },
-  { id: 6, short: 'SAT', full: 'Saturday', color: 'text-purple-600 bg-purple-50 border-purple-200' },
-  { id: 0, short: 'SUN', full: 'Sunday', color: 'text-red-600 bg-red-50 border-red-200' },
+  { id: 1, short: 'MON', full: 'Monday' },
+  { id: 2, short: 'TUE', full: 'Tuesday' },
+  { id: 3, short: 'WED', full: 'Wednesday' },
+  { id: 4, short: 'THU', full: 'Thursday' },
+  { id: 5, short: 'FRI', full: 'Friday' },
+  { id: 6, short: 'SAT', full: 'Saturday' },
+  { id: 0, short: 'SUN', full: 'Sunday' },
 ];
 
 export const WeeklyScheduleModal: React.FC<WeeklyScheduleModalProps> = React.memo(({
@@ -104,11 +105,17 @@ export const WeeklyScheduleModal: React.FC<WeeklyScheduleModalProps> = React.mem
 
   const totalGridMinutes = (endHour - startHour) * 60;
   const startGridMinutes = startHour * 60;
+  const todayDayId = new Date().getDay();
 
   if (!isOpen) return null;
 
   return createPortal(
-    <div className="fixed inset-0 bg-gradient-to-b from-slate-950/40 via-purple-950/25 to-slate-900/40 backdrop-blur-sm flex items-center justify-center z-[9999] p-2 sm:p-4">
+    <div
+      className="fixed inset-0 bg-gradient-to-b from-slate-950/40 via-purple-950/25 to-slate-900/40 backdrop-blur-sm flex items-center justify-center z-[9999] p-2 sm:p-4"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
       <div className="modal-enter w-full max-w-[96vw] 2xl:max-w-[1500px] max-h-[92dvh] flex flex-col bg-white rounded-2xl shadow-2xl border border-purple-100 overflow-hidden">
         {/* Header */}
         <div className="flex flex-row items-center justify-between px-3 sm:px-6 py-2.5 sm:py-3.5 border-b border-gray-100 bg-gradient-to-r from-purple-50 via-pink-50/50 to-white gap-2">
@@ -231,17 +238,26 @@ export const WeeklyScheduleModal: React.FC<WeeklyScheduleModalProps> = React.mem
 
                   const maxLayer = layers.length > 0 ? Math.max(...layers) : 0;
                   const rowHeight = Math.max(48, (maxLayer + 1) * 44 + 6);
+                  const isTodayRow = day.id === todayDayId;
+                  const weekdayStyle = WEEKDAY_STYLES[day.id];
 
                   return (
                     <div
                       key={day.id}
-                      className="grid grid-cols-[100px_1fr] relative hover:bg-slate-50/40 transition-colors"
+                      className={`grid grid-cols-[100px_1fr] relative transition-colors ${
+                        isTodayRow ? 'bg-amber-50/40' : 'hover:bg-slate-50/40'
+                      }`}
                       style={{ minHeight: `${rowHeight}px` }}
                     >
                       <div
-                        className={`px-2 py-2 border-r border-gray-200 font-bold text-xs sm:text-sm flex items-center justify-center ${day.color} border-l-4`}
+                        className={`px-2 py-2 border-r border-gray-200 font-extrabold text-xs sm:text-sm flex flex-col items-center justify-center gap-0.5 border-l-4 ${weekdayStyle.strip}`}
                       >
                         <span>{day.short}</span>
+                        {isTodayRow && (
+                          <span className="px-1.5 py-0.5 rounded bg-amber-400 text-amber-950 text-[8.5px] font-black uppercase leading-none">
+                            Today
+                          </span>
+                        )}
                       </div>
 
                       <div className="relative w-full h-full">
