@@ -43,7 +43,7 @@ import {
   getStoredLetterSpacingMode,
   preloadAllAppFonts,
 } from '@/utils/fontUtils';
-import { GradientMode, applyGradientMode, getStoredGradientMode } from '@/utils/gradientUtils';
+import { GradientMode, applyGradientMode, getStoredGradientMode, normalizeThemeMode } from '@/utils/gradientUtils';
 import {
   SoundTheme,
   applySoundTheme,
@@ -68,6 +68,24 @@ interface SettingsModalProps {
   isOpen: boolean;
   onClose: () => void;
 }
+
+const DEFAULT_APPEARANCE_SETTINGS: {
+  language: AppLanguage;
+  selectedFont: string;
+  fontWeightMode: FontWeightMode;
+  letterSpacingMode: LetterSpacingMode;
+  gradientMode: GradientMode;
+  soundTheme: SoundTheme;
+  soundVolume: number;
+} = {
+  language: 'th',
+  selectedFont: 'ibm_plex_sans_thai',
+  fontWeightMode: 'light',
+  letterSpacingMode: 'tight',
+  gradientMode: 'light-solid',
+  soundTheme: 'bubble',
+  soundVolume: 75,
+};
 
 export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
   const { user, userProfile, refreshUserProfile } = useAuth();
@@ -95,7 +113,7 @@ export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: Se
     userProfile?.letterSpacingMode || getStoredLetterSpacingMode()
   );
   const [selectedGradientMode, setSelectedGradientMode] = useState<GradientMode>(
-    userProfile?.gradientMode || getStoredGradientMode()
+    userProfile?.gradientMode ? normalizeThemeMode(userProfile.gradientMode) : getStoredGradientMode()
   );
   const [selectedSoundTheme, setSelectedSoundTheme] = useState<SoundTheme>(
     userProfile?.soundTheme || getStoredSoundTheme()
@@ -133,7 +151,7 @@ export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: Se
     userProfile?.letterSpacingMode || getStoredLetterSpacingMode()
   );
   const initialGradientModeRef = useRef<GradientMode>(
-    userProfile?.gradientMode || getStoredGradientMode()
+    userProfile?.gradientMode ? normalizeThemeMode(userProfile.gradientMode) : getStoredGradientMode()
   );
   const initialSoundThemeRef = useRef<SoundTheme>(
     userProfile?.soundTheme || getStoredSoundTheme()
@@ -152,7 +170,9 @@ export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: Se
     const font = userProfile?.selectedFont || getStoredFontId();
     const fontWeight = userProfile?.fontWeightMode || getStoredFontWeightMode();
     const letterSpacing = userProfile?.letterSpacingMode || getStoredLetterSpacingMode();
-    const gradientMode = userProfile?.gradientMode || getStoredGradientMode();
+    const gradientMode = userProfile?.gradientMode
+      ? normalizeThemeMode(userProfile.gradientMode)
+      : getStoredGradientMode();
     const soundTheme = userProfile?.soundTheme || getStoredSoundTheme();
     const soundVolume =
       typeof userProfile?.soundVolume === 'number'
@@ -267,6 +287,35 @@ export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: Se
     if (preview) {
       playThemePreviewSound(selectedSoundTheme);
     }
+  };
+
+  const isAtAppearanceDefaults =
+    selectedLanguage === DEFAULT_APPEARANCE_SETTINGS.language &&
+    selectedFont === DEFAULT_APPEARANCE_SETTINGS.selectedFont &&
+    selectedFontWeight === DEFAULT_APPEARANCE_SETTINGS.fontWeightMode &&
+    selectedLetterSpacing === DEFAULT_APPEARANCE_SETTINGS.letterSpacingMode &&
+    selectedGradientMode === DEFAULT_APPEARANCE_SETTINGS.gradientMode &&
+    selectedSoundTheme === DEFAULT_APPEARANCE_SETTINGS.soundTheme &&
+    selectedSoundVolume === DEFAULT_APPEARANCE_SETTINGS.soundVolume;
+
+  const handleResetAppearanceDefaults = () => {
+    const d = DEFAULT_APPEARANCE_SETTINGS;
+    setSelectedLanguage(d.language);
+    setSelectedFont(d.selectedFont);
+    setSelectedFontWeight(d.fontWeightMode);
+    setSelectedLetterSpacing(d.letterSpacingMode);
+    setSelectedGradientMode(d.gradientMode);
+    setSelectedSoundTheme(d.soundTheme);
+    setSelectedSoundVolume(d.soundVolume);
+
+    applyAppLanguage(d.language, false);
+    applyAppFont(d.selectedFont, false);
+    applyFontWeightMode(d.fontWeightMode, false);
+    applyLetterSpacingMode(d.letterSpacingMode, false);
+    applyGradientMode(d.gradientMode, false);
+    applySoundTheme(d.soundTheme, false);
+    applySoundVolume(d.soundVolume, false);
+    playThemePreviewSound(d.soundTheme);
   };
 
   const handleClose = () => {
@@ -392,6 +441,14 @@ export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: Se
           result.importedSoundTheme ||
           typeof result.importedSoundVolume === 'number')
       ) {
+        let nextLanguage = initialLanguageRef.current;
+        let nextFont = initialFontRef.current;
+        let nextWeight = initialFontWeightRef.current;
+        let nextSpacing = initialLetterSpacingRef.current;
+        let nextGradient = initialGradientModeRef.current;
+        let nextSoundTheme = initialSoundThemeRef.current;
+        let nextSoundVolume = initialSoundVolumeRef.current;
+
         if (result.importedDisplayName) {
           setDisplayName(result.importedDisplayName);
           initialNameRef.current = result.importedDisplayName;
@@ -402,55 +459,54 @@ export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: Se
           initialAvatarRef.current = normalizedPhoto;
         }
         if (result.importedLanguage) {
-          setSelectedLanguage(result.importedLanguage);
-          initialLanguageRef.current = result.importedLanguage;
-          applyAppLanguage(result.importedLanguage, true);
+          nextLanguage = result.importedLanguage;
+          setSelectedLanguage(nextLanguage);
+          initialLanguageRef.current = nextLanguage;
+          applyAppLanguage(nextLanguage, true);
         }
         if (result.importedFont) {
-          setSelectedFont(result.importedFont);
-          initialFontRef.current = result.importedFont;
-          applyAppFont(result.importedFont, true);
+          nextFont = result.importedFont;
+          setSelectedFont(nextFont);
+          initialFontRef.current = nextFont;
+          applyAppFont(nextFont, true);
         }
         if (result.importedFontWeightMode) {
-          const resolvedWeight = applyFontWeightMode(result.importedFontWeightMode, true);
-          setSelectedFontWeight(resolvedWeight);
-          initialFontWeightRef.current = resolvedWeight;
+          nextWeight = applyFontWeightMode(result.importedFontWeightMode, true);
+          setSelectedFontWeight(nextWeight);
+          initialFontWeightRef.current = nextWeight;
         }
         if (result.importedLetterSpacingMode) {
-          const resolvedSpacing = applyLetterSpacingMode(result.importedLetterSpacingMode, true);
-          setSelectedLetterSpacing(resolvedSpacing);
-          initialLetterSpacingRef.current = resolvedSpacing;
+          nextSpacing = applyLetterSpacingMode(result.importedLetterSpacingMode, true);
+          setSelectedLetterSpacing(nextSpacing);
+          initialLetterSpacingRef.current = nextSpacing;
         }
         if (result.importedGradient) {
-          setSelectedGradientMode(result.importedGradient);
-          initialGradientModeRef.current = result.importedGradient;
-          applyGradientMode(result.importedGradient, true);
+          nextGradient = applyGradientMode(result.importedGradient, true);
+          setSelectedGradientMode(nextGradient);
+          initialGradientModeRef.current = nextGradient;
         }
         if (result.importedSoundTheme) {
-          const resolved = applySoundTheme(result.importedSoundTheme, true);
-          setSelectedSoundTheme(resolved);
-          initialSoundThemeRef.current = resolved;
+          nextSoundTheme = applySoundTheme(result.importedSoundTheme, true);
+          setSelectedSoundTheme(nextSoundTheme);
+          initialSoundThemeRef.current = nextSoundTheme;
         }
         if (typeof result.importedSoundVolume === 'number') {
-          const resolvedVol = applySoundVolume(result.importedSoundVolume, true);
-          setSelectedSoundVolume(resolvedVol);
-          initialSoundVolumeRef.current = resolvedVol;
+          nextSoundVolume = applySoundVolume(result.importedSoundVolume, true);
+          setSelectedSoundVolume(nextSoundVolume);
+          initialSoundVolumeRef.current = nextSoundVolume;
         }
         await updateUserProfile(user.uid, {
           ...(result.importedDisplayName ? { displayName: result.importedDisplayName } : {}),
           ...(result.importedPhotoURL
             ? { photoURL: normalizeProfilePhotoURL(result.importedPhotoURL) }
             : {}),
-          language: result.importedLanguage || selectedLanguage,
-          selectedFont: result.importedFont || selectedFont,
-          fontWeightMode: result.importedFontWeightMode || selectedFontWeight,
-          letterSpacingMode: result.importedLetterSpacingMode || selectedLetterSpacing,
-          gradientMode: result.importedGradient || selectedGradientMode,
-          soundTheme: result.importedSoundTheme || selectedSoundTheme,
-          soundVolume:
-            typeof result.importedSoundVolume === 'number'
-              ? result.importedSoundVolume
-              : selectedSoundVolume,
+          language: nextLanguage,
+          selectedFont: nextFont,
+          fontWeightMode: nextWeight,
+          letterSpacingMode: nextSpacing,
+          gradientMode: nextGradient,
+          soundTheme: nextSoundTheme,
+          soundVolume: nextSoundVolume,
         });
         await refreshUserProfile();
       }
@@ -596,8 +652,8 @@ export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: Se
       }}
     >
       <div className="modal-enter w-full max-w-3xl max-h-[92dvh] sm:max-h-[86dvh] flex flex-col bg-[#f1e9fa] border border-purple-300/80 rounded-3xl shadow-[0_24px_60px_rgba(59,7,100,0.34)] overflow-hidden">
-        {/* Dark Plum-Violet Hero Header (matches all 3 pages & Deadline Calendar) */}
-        <div className="bg-gradient-to-br from-[#3b0764] via-[#581c87] to-[#701a75] text-white px-4 py-3.5 sm:px-6 sm:py-4 shrink-0 relative overflow-hidden">
+        {/* Hero Header (matches all 3 pages & Deadline Calendar — Inverted Hierarchy in Dark Mode) */}
+        <div className="modal-hero-header bg-gradient-to-br from-[#3b0764] via-[#581c87] to-[#701a75] text-white px-4 py-3.5 sm:px-6 sm:py-4 shrink-0 relative overflow-hidden">
           <div className="absolute -right-10 -bottom-10 w-40 h-40 bg-pink-500/20 rounded-full blur-2xl pointer-events-none" />
           <div className="relative z-10 flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
@@ -756,6 +812,8 @@ export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: Se
                 onSelectSoundTheme={handleSoundThemeSelect}
                 selectedSoundVolume={selectedSoundVolume}
                 onSelectSoundVolume={handleSoundVolumeSelect}
+                onResetDefaults={handleResetAppearanceDefaults}
+                isAtDefaults={isAtAppearanceDefaults}
                 disabled={busy}
               />
             )}

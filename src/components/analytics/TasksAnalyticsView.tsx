@@ -309,7 +309,7 @@ export const TasksAnalyticsView: React.FC<TasksAnalyticsViewProps> = React.memo(
                         cy="48"
                         r={donutRadius}
                         fill="none"
-                        stroke="#f3e8ff"
+                        stroke="var(--ring-track, #f3e8ff)"
                         strokeWidth="10"
                       />
                       <circle

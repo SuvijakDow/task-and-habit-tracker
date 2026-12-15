@@ -45,7 +45,9 @@ export const CalendarDragGhost: React.FC<CalendarDragGhostProps> = ({
             borderColor: item.categoryColor,
             borderLeftWidth: '4px',
             borderLeftColor: item.categoryColor,
-            backgroundColor: item.isCompleted ? '#ecfdf5' : '#ffffff',
+            backgroundColor: item.isCompleted
+              ? 'var(--status-done-bg-solid, #ecfdf5)'
+              : 'var(--bg-surface-solid, #ffffff)',
           }}
         >
           {item.type === 'subtask' && (
@@ -53,7 +55,11 @@ export const CalendarDragGhost: React.FC<CalendarDragGhostProps> = ({
           )}
           <span
             className="text-xs font-extrabold truncate"
-            style={{ color: item.isCompleted ? '#065f46' : item.categoryTextColor }}
+            style={{
+              color: item.isCompleted
+                ? 'var(--status-done-text, #065f46)'
+                : item.categoryTextColor,
+            }}
           >
             {item.title}
           </span>

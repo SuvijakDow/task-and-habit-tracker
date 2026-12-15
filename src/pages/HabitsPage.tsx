@@ -1217,7 +1217,7 @@ export function HabitsPage() {
                   <h3 className="text-xs sm:text-sm font-extrabold text-purple-950 flex items-center gap-2">
                     <Activity className="w-4 h-4 text-purple-600" />
                     <span>{t.habits.todaysScheduled}</span>
-                    <span className="px-2 py-0.5 text-xs font-bold rounded-full bg-purple-100 text-purple-800 border border-purple-200">
+                    <span className="px-2 py-0.5 text-xs font-bold rounded-full bg-white/85 text-purple-900 border border-purple-200/90 shadow-2xs">
                       {habitsDueToday.length}
                     </span>
                   </h3>
@@ -1225,7 +1225,7 @@ export function HabitsPage() {
                   {scheduledTodayCount > 0 && (
                     <span
                       className={`text-xs font-bold ${
-                        isAllDoneToday ? 'text-emerald-600' : 'text-slate-500'
+                        isAllDoneToday ? 'text-emerald-700' : 'text-purple-900/80'
                       }`}
                     >
                       {isAllDoneToday
@@ -1297,15 +1297,15 @@ export function HabitsPage() {
                     aria-expanded={isOtherDaysExpanded}
                     className="w-full flex items-center justify-between px-2 py-1.5 rounded-xl hover:bg-white/60 transition text-left"
                   >
-                    <span className="text-xs sm:text-sm font-bold text-slate-500 flex items-center gap-2">
-                      <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                    <span className="text-xs sm:text-sm font-bold text-purple-950/80 flex items-center gap-2">
+                      <Calendar className="w-3.5 h-3.5 text-purple-700" />
                       <span>{t.habits.scheduledOtherDays}</span>
-                      <span className="px-2 py-0.5 text-xs font-semibold rounded-full bg-slate-100 text-slate-600 border border-slate-200">
+                      <span className="px-2 py-0.5 text-xs font-bold rounded-full bg-white/85 text-purple-900 border border-purple-200/90">
                         {habitsOtherDays.length}
                       </span>
                     </span>
                     <ChevronDown
-                      className={`w-4 h-4 text-slate-400 transition-transform duration-200 ${
+                      className={`w-4 h-4 text-purple-700 transition-transform duration-200 ${
                         isOtherDaysExpanded ? 'rotate-180' : ''
                       }`}
                     />

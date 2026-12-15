@@ -320,7 +320,7 @@ export const HabitAnalyticsCard: React.FC<HabitAnalyticsCardProps> = React.memo(
                 cy="28"
                 r={radius}
                 fill="none"
-                stroke="#f3e8ff"
+                stroke="var(--ring-track, #f3e8ff)"
                 strokeWidth="5.5"
               />
               <circle

@@ -1677,18 +1677,18 @@ export function TasksPage() {
                             >
                               <CheckCircle2 className="w-4.5 h-4.5 sm:w-5 sm:h-5 text-emerald-600 shrink-0" />
                               <span>{t.tasks.completedTasks}</span>
-                              <span className="px-2 py-0.5 text-xs font-bold rounded-full bg-purple-100/90 text-purple-800 border border-purple-200/90">
+                              <span className="px-2 py-0.5 text-xs font-bold rounded-full bg-white/85 text-purple-900 border border-purple-200/90 shadow-2xs">
                                 {completedTasks.length}
                               </span>
                               <ChevronDown
-                                className={`w-4 h-4 text-purple-500 transition-transform duration-200 ${
+                                className={`w-4 h-4 text-purple-700 transition-transform duration-200 ${
                                   isCompletedExpanded ? 'rotate-180' : ''
                                 }`}
                               />
                             </button>
 
                             {isCompletedExpanded && completedTasks.length > COMPLETED_LIST_BATCH_SIZE && (
-                              <span className="text-[11px] sm:text-xs font-semibold text-purple-700/75 whitespace-nowrap">
+                              <span className="text-[11px] sm:text-xs font-bold text-purple-900/80 whitespace-nowrap">
                                 {pick(
                                   `Showing ${Math.min(visibleCompletedCount, completedTasks.length)} of ${completedTasks.length}`,
                                   `แสดง ${Math.min(visibleCompletedCount, completedTasks.length)} จาก ${completedTasks.length}`

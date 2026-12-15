@@ -152,13 +152,13 @@ export function MainPage({
   return (
     <div className="min-h-screen">
       {/* Sticky Unified Top Navbar (aligned pixel-for-pixel with max-w-7xl page content) */}
-      <header className="sticky top-0 z-30 bg-gradient-to-r from-[#14082e]/95 via-[#1c0b42]/95 to-[#14082e]/95 backdrop-blur-xl border-b border-purple-500/25 shadow-[0_6px_24px_rgba(20,8,46,0.28)]">
+      <header className="app-top-navbar sticky top-0 z-30 bg-gradient-to-r from-[#14082e]/95 via-[#1c0b42]/95 to-[#14082e]/95 backdrop-blur-xl border-b border-purple-500/25 shadow-[0_6px_24px_rgba(20,8,46,0.28)]">
         <div className="relative max-w-3xl lg:max-w-6xl xl:max-w-7xl mx-auto px-3 sm:px-6 h-14 md:h-[60px] flex items-center justify-between gap-2 sm:gap-4">
           {/* Left: Profile Identity (click to open Settings) */}
           <button
             type="button"
             onClick={onOpenSettings}
-            className="min-w-0 flex items-center gap-2.5 text-left group rounded-xl py-1 pr-2 -ml-1 pl-1 hover:bg-white/5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400"
+            className="app-nav-profile-btn min-w-0 flex items-center gap-2.5 text-left group rounded-xl py-1 pr-2 -ml-1 pl-1 hover:bg-white/5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400"
             title={pick('Profile & Settings', 'โปรไฟล์ & ตั้งค่า')}
           >
             <div className="p-[2px] rounded-full bg-gradient-to-tr from-purple-500 via-pink-500 to-amber-400 shadow-sm shadow-purple-500/30 shrink-0 group-hover:scale-105 transition-transform">
@@ -166,20 +166,20 @@ export function MainPage({
                 <img
                   src={profilePhoto}
                   alt={profileName || 'Profile'}
-                  className="h-8 w-8 md:h-9 md:w-9 rounded-full border-2 border-[#14082e] object-cover bg-slate-900"
+                  className="app-nav-avatar h-8 w-8 md:h-9 md:w-9 rounded-full border-2 border-[#14082e] object-cover bg-slate-900"
                   referrerPolicy="no-referrer"
                 />
               ) : (
-                <div className="h-8 w-8 md:h-9 md:w-9 rounded-full border-2 border-[#14082e] bg-purple-900 text-purple-100 font-bold flex items-center justify-center text-xs md:text-sm">
+                <div className="app-nav-avatar h-8 w-8 md:h-9 md:w-9 rounded-full border-2 border-[#14082e] bg-purple-900 text-purple-100 font-bold flex items-center justify-center text-xs md:text-sm">
                   {(profileName || 'U').charAt(0).toUpperCase()}
                 </div>
               )}
             </div>
             <div className="min-w-0">
-              <div className="text-xs sm:text-sm font-bold text-white truncate leading-tight group-hover:text-pink-200 transition-colors">
+              <div className="app-nav-name text-xs sm:text-sm font-bold text-white truncate leading-tight group-hover:text-pink-200 transition-colors">
                 {profileName}
               </div>
-              <div className="hidden sm:block text-[11px] text-purple-200/70 truncate leading-tight mt-0.5 max-w-[170px] lg:max-w-[220px]">
+              <div className="app-nav-email block text-[10px] sm:text-[11px] text-purple-200/70 truncate leading-tight mt-0.5 max-w-[185px] sm:max-w-[200px] lg:max-w-[230px]">
                 {userEmail}
               </div>
             </div>
@@ -188,7 +188,7 @@ export function MainPage({
           {/* Center (Desktop md+): Integrated Segmented Navigation Tabs */}
           <nav
             aria-label="Primary navigation"
-            className="hidden md:grid grid-cols-3 items-center gap-1 p-1 rounded-2xl bg-white/[0.07] border border-white/10 shadow-inner w-full max-w-[420px] lg:max-w-[460px]"
+            className="app-nav-tabs hidden md:grid grid-cols-3 items-center gap-1 p-1 rounded-2xl bg-white/[0.07] border border-white/10 shadow-inner w-full max-w-[420px] lg:max-w-[460px]"
           >
             {navItems.map((item) => {
               const isActive = currentPage === item.key;
@@ -203,12 +203,12 @@ export function MainPage({
                   title={`${item.label} (Shortcut: ${item.shortcut})`}
                   className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs lg:text-sm font-bold transition-all duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 whitespace-nowrap ${
                     isActive
-                      ? 'bg-gradient-to-r from-purple-600 via-fuchsia-600 to-pink-500 text-white shadow-md shadow-purple-500/35 border border-white/20'
-                      : 'text-purple-200/85 hover:text-white hover:bg-white/10 border border-transparent'
+                      ? 'app-nav-tab-active bg-gradient-to-r from-purple-600 via-fuchsia-600 to-pink-500 text-white shadow-md shadow-purple-500/35 border border-white/20'
+                      : 'app-nav-tab text-purple-200/85 hover:text-white hover:bg-white/10 border border-transparent'
                   }`}
                 >
                   <item.icon
-                    className={`h-4 w-4 shrink-0 ${isActive ? 'text-white' : 'text-purple-300/90'}`}
+                    className={`app-nav-tab-icon h-4 w-4 shrink-0 ${isActive ? 'text-white' : 'text-purple-300/90'}`}
                   />
                   <span>{item.label}</span>
                 </button>
@@ -221,7 +221,7 @@ export function MainPage({
             <button
               type="button"
               onClick={onOpenSettings}
-              className="h-9 w-9 rounded-xl bg-white/10 hover:bg-white/20 text-purple-100 hover:text-white border border-white/15 transition-all flex items-center justify-center shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400"
+              className="app-nav-action h-9 w-9 rounded-xl bg-white/10 hover:bg-white/20 text-purple-100 hover:text-white border border-white/15 transition-all flex items-center justify-center shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400"
               title={t.nav.settings}
               aria-label={t.nav.settings}
             >
@@ -232,7 +232,7 @@ export function MainPage({
               type="button"
               onClick={onRequestSignOut}
               disabled={isSigningOut}
-              className="h-9 px-2.5 sm:px-3.5 bg-white/10 hover:bg-rose-500/25 text-purple-100 hover:text-white font-bold rounded-xl border border-white/15 hover:border-rose-400/40 transition-all disabled:opacity-50 text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 whitespace-nowrap shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400"
+              className="app-nav-action app-nav-signout h-9 px-2.5 sm:px-3.5 bg-white/10 hover:bg-rose-500/25 text-purple-100 hover:text-white font-bold rounded-xl border border-white/15 hover:border-rose-400/40 transition-all disabled:opacity-50 text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 whitespace-nowrap shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400"
               title={t.nav.signOut}
               aria-label={t.nav.signOut}
             >
@@ -260,15 +260,15 @@ export function MainPage({
                 onTouchStart={() => prefetchPage(item.key)}
                 className={`min-h-[44px] rounded-xl px-2 py-1.5 text-[11px] font-bold transition-all duration-150 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 ${
                   isActive
-                    ? 'bg-gradient-to-r from-purple-600 via-fuchsia-600 to-pink-500 text-white shadow-md shadow-purple-600/35 border border-white/20'
-                    : 'bg-transparent text-purple-100/90 hover:text-white hover:bg-white/10 border border-transparent'
+                    ? 'app-nav-tab-active bg-gradient-to-r from-purple-600 via-fuchsia-600 to-pink-500 text-white shadow-md shadow-purple-600/35 border border-white/20'
+                    : 'app-nav-tab bg-transparent text-purple-100/90 hover:text-white hover:bg-white/10 border border-transparent'
                 }`}
                 aria-label={item.label}
                 aria-current={isActive ? 'page' : undefined}
               >
                 <span className="flex flex-col items-center justify-center gap-0.5">
                   <item.icon
-                    className={`h-4 w-4 ${isActive ? 'text-white' : 'text-purple-200/90'}`}
+                    className={`app-nav-tab-icon h-4 w-4 ${isActive ? 'text-white' : 'text-purple-200/90'}`}
                   />
                   <span className="leading-none">{item.mobileLabel}</span>
                 </span>

@@ -116,7 +116,7 @@ export interface UserProfile {
   selectedFont?: string;
   fontWeightMode?: 'light' | 'balanced' | 'bold';
   letterSpacingMode?: 'tight' | 'normal' | 'relaxed' | 'wide';
-  gradientMode?: 'gradient' | 'solid';
+  gradientMode?: 'light-solid' | 'light-gradient' | 'dark-solid' | 'dark-gradient';
   soundTheme?: 'bubble' | 'crisp' | 'arcade' | 'off';
   soundVolume?: number;
   createdAt: Date;

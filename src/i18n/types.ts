@@ -104,10 +104,13 @@ export interface Translations {
     thaiEnglish: string;
     colorStyle: string;
     themeMode: string;
-    solidColor: string;
-    solidColorDesc: string;
-    gradientTheme: string;
-    gradientThemeDesc: string;
+    lightTheme: string;
+    lightThemeDesc: string;
+    darkTheme: string;
+    darkThemeDesc: string;
+    gradientEffect: string;
+    gradientOnDesc: string;
+    gradientOffDesc: string;
     soundEffects: string;
     tapToPreview: string;
     volume: string;

@@ -28,6 +28,24 @@ export const toLocalDate = (date: Date | string | null | undefined | any): Date 
     const d = date.toDate();
     return isNaN(d.getTime()) ? null : d;
   }
+  if (typeof date === 'object') {
+    const secs =
+      typeof date.seconds === 'number'
+        ? date.seconds
+        : typeof date._seconds === 'number'
+        ? date._seconds
+        : null;
+    if (secs !== null) {
+      const nanos =
+        typeof date.nanoseconds === 'number'
+          ? date.nanoseconds
+          : typeof date._nanoseconds === 'number'
+          ? date._nanoseconds
+          : 0;
+      const d = new Date(secs * 1000 + Math.floor(nanos / 1_000_000));
+      return isNaN(d.getTime()) ? null : d;
+    }
+  }
   if (typeof date === 'string') {
     const trimmed = date.trim();
     if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {

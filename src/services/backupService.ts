@@ -24,7 +24,13 @@ import {
   getStoredFontWeightMode,
   getStoredLetterSpacingMode,
 } from '@/utils/fontUtils';
-import { GradientMode, getStoredGradientMode } from '@/utils/gradientUtils';
+import {
+  GradientMode,
+  composeThemeMode,
+  getStoredGradientMode,
+  normalizeThemeMode,
+  parseThemeMode,
+} from '@/utils/gradientUtils';
 import { SoundTheme, getStoredSoundTheme, getStoredSoundVolume } from '@/utils/audio';
 import { AppLanguage, getStoredLanguage, isValidLanguage } from '@/i18n';
 import { toLocalDate } from '@/utils/dateUtils';
@@ -84,7 +90,8 @@ export const exportUserBackupFile = async (
   const selectedFont = userProfile?.selectedFont || getStoredFontId();
   const fontWeightMode = userProfile?.fontWeightMode || getStoredFontWeightMode();
   const letterSpacingMode = userProfile?.letterSpacingMode || getStoredLetterSpacingMode();
-  const gradientMode = userProfile?.gradientMode || getStoredGradientMode();
+  const gradientMode = normalizeThemeMode(userProfile?.gradientMode || getStoredGradientMode());
+  const { colorScheme, gradientEnabled } = parseThemeMode(gradientMode);
   const soundTheme = userProfile?.soundTheme || getStoredSoundTheme();
   const soundVolume =
     typeof userProfile?.soundVolume === 'number'
@@ -94,7 +101,7 @@ export const exportUserBackupFile = async (
   const backupObj = {
     exportDate: new Date().toISOString(),
     appName: 'Task & Habit Tracker',
-    version: '2.4',
+    version: '2.5',
     user: {
       uid: user.uid,
       email: user.email,
@@ -105,6 +112,8 @@ export const exportUserBackupFile = async (
       fontWeightMode,
       letterSpacingMode,
       gradientMode,
+      colorScheme,
+      gradientEnabled,
       soundTheme,
       soundVolume,
     },
@@ -122,6 +131,8 @@ export const exportUserBackupFile = async (
         fontWeightMode,
         letterSpacingMode,
         gradientMode,
+        colorScheme,
+        gradientEnabled,
         soundTheme,
         soundVolume,
       },
@@ -133,8 +144,11 @@ export const exportUserBackupFile = async (
   const link = document.createElement('a');
   link.href = url;
   link.download = `tracker-backup-${new Date().toISOString().split('T')[0]}.json`;
+  link.style.display = 'none';
+  document.body.appendChild(link);
   link.click();
-  URL.revokeObjectURL(url);
+  document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
 
 export const importUserBackupFile = async (
@@ -182,6 +196,7 @@ export const importUserBackupFile = async (
   }
 
   const categoryMapping = new Map<string, string>();
+  const categoryNameMapping = new Map<string, string>();
   const habitSetMapping = new Map<string, string>();
   const taskPresetMapping = new Map<string, string>();
 
@@ -189,12 +204,14 @@ export const importUserBackupFile = async (
   if (Array.isArray(categories) && categories.length > 0) {
     for (const category of categories) {
       try {
+        const normalizedCatName = (category.name || '').trim().toLowerCase();
         if (importMode === 'merge') {
           const matchedCategory = existingCategories.find(
-            (c) => c.name.trim().toLowerCase() === (category.name || '').trim().toLowerCase()
+            (c) => c.name.trim().toLowerCase() === normalizedCatName
           );
           if (matchedCategory) {
-            categoryMapping.set(category.id, matchedCategory.id);
+            if (category.id) categoryMapping.set(category.id, matchedCategory.id);
+            if (normalizedCatName) categoryNameMapping.set(normalizedCatName, matchedCategory.id);
             continue;
           }
         }
@@ -203,7 +220,8 @@ export const importUserBackupFile = async (
           name: category.name,
           color: category.color,
         });
-        categoryMapping.set(category.id, newCategory.id);
+        if (category.id) categoryMapping.set(category.id, newCategory.id);
+        if (normalizedCatName) categoryNameMapping.set(normalizedCatName, newCategory.id);
         if (importMode === 'merge') existingCategories.push(newCategory);
       } catch (err) {
         console.warn('Failed to import category:', category.name, err);
@@ -212,8 +230,10 @@ export const importUserBackupFile = async (
   }
 
   // 2. Habit sets (Routines)
+  let firstImportedHabitSetId: string | undefined;
   if (Array.isArray(habitSets) && habitSets.length > 0) {
     const anyBackupSetActive = habitSets.some((s: any) => Boolean(s?.isActive));
+    let assignedActiveSet = false;
     for (let idx = 0; idx < habitSets.length; idx++) {
       const set = habitSets[idx];
       try {
@@ -223,16 +243,20 @@ export const importUserBackupFile = async (
           );
           if (matchedSet) {
             habitSetMapping.set(set.id, matchedSet.id);
+            if (!firstImportedHabitSetId) firstImportedHabitSetId = matchedSet.id;
             continue;
           }
         }
 
-        const shouldBeActive =
-          importMode === 'replace'
-            ? anyBackupSetActive
-              ? Boolean(set.isActive)
-              : idx === 0
-            : existingHabitSets.length === 0;
+        let shouldBeActive = false;
+        if (importMode === 'replace') {
+          if (!assignedActiveSet && (anyBackupSetActive ? Boolean(set.isActive) : idx === 0)) {
+            shouldBeActive = true;
+            assignedActiveSet = true;
+          }
+        } else {
+          shouldBeActive = existingHabitSets.length === 0;
+        }
 
         const newSet = await createHabitSet(userId, {
           name: set.name,
@@ -240,6 +264,7 @@ export const importUserBackupFile = async (
           isActive: shouldBeActive,
         });
         habitSetMapping.set(set.id, newSet.id);
+        if (!firstImportedHabitSetId) firstImportedHabitSetId = newSet.id;
         if (importMode === 'merge') existingHabitSets.push(newSet);
       } catch (err) {
         console.warn('Failed to import habit set:', set.name, err);
@@ -250,6 +275,7 @@ export const importUserBackupFile = async (
   // 3. Task presets (Periods)
   if (Array.isArray(taskPresets) && taskPresets.length > 0) {
     const anyBackupPresetActive = taskPresets.some((p: any) => Boolean(p?.isActive));
+    let assignedActivePreset = false;
     for (let idx = 0; idx < taskPresets.length; idx++) {
       const preset = taskPresets[idx];
       try {
@@ -263,12 +289,15 @@ export const importUserBackupFile = async (
           }
         }
 
-        const shouldBeActive =
-          importMode === 'replace'
-            ? anyBackupPresetActive
-              ? Boolean(preset.isActive)
-              : idx === 0
-            : existingTaskPresets.length === 0;
+        let shouldBeActive = false;
+        if (importMode === 'replace') {
+          if (!assignedActivePreset && (anyBackupPresetActive ? Boolean(preset.isActive) : idx === 0)) {
+            shouldBeActive = true;
+            assignedActivePreset = true;
+          }
+        } else {
+          shouldBeActive = existingTaskPresets.length === 0;
+        }
 
         const newPreset = await createTaskPreset(userId, preset.name, preset.color, shouldBeActive);
         taskPresetMapping.set(preset.id, newPreset.id);
@@ -286,7 +315,12 @@ export const importUserBackupFile = async (
   if (Array.isArray(tasks) && tasks.length > 0) {
     for (const task of tasks) {
       try {
-        const mappedCategoryId = categoryMapping.get(task.category) || task.category;
+        const mappedCategoryId =
+          categoryMapping.get(task.category) ||
+          (typeof task.category === 'string'
+            ? categoryNameMapping.get(task.category.trim().toLowerCase())
+            : undefined) ||
+          task.category;
         const mappedPresetId = taskPresetMapping.get(task.setId) || task.setId;
         const normalizedTitle = (task.title || '').trim().toLowerCase();
         const parsedDueDate = toLocalDate(task.dueDate);
@@ -395,18 +429,33 @@ export const importUserBackupFile = async (
   if (Array.isArray(habits) && habits.length > 0) {
     for (const habit of habits) {
       try {
-        const mappedSetId = habit.setId ? habitSetMapping.get(habit.setId) || habit.setId : undefined;
-        const mappedSetIds = Array.isArray(habit.setIds)
-          ? habit.setIds.map((id: string) => habitSetMapping.get(id) || id)
-          : mappedSetId
-          ? [mappedSetId]
+        const rawSetIds: string[] = Array.isArray(habit.setIds)
+          ? habit.setIds.filter((id: unknown): id is string => typeof id === 'string' && Boolean(id))
+          : habit.setId && typeof habit.setId === 'string'
+          ? [habit.setId]
           : [];
+
+        const mappedSetIds = Array.from(
+          new Set(
+            habitSetMapping.size > 0
+              ? rawSetIds
+                  .map((id) => habitSetMapping.get(id))
+                  .filter((id): id is string => Boolean(id))
+              : rawSetIds
+          )
+        );
+        if (mappedSetIds.length === 0 && firstImportedHabitSetId) {
+          mappedSetIds.push(firstImportedHabitSetId);
+        }
+        const mappedSetId = mappedSetIds[0];
 
         const mappedRoutineConfigs: Record<string, RoutineHabitConfig> = {};
         if (habit.routineConfigs && typeof habit.routineConfigs === 'object') {
           Object.entries(habit.routineConfigs).forEach(([oldSetId, rawCfg]) => {
             if (!rawCfg || typeof rawCfg !== 'object') return;
-            const newSetId = habitSetMapping.get(oldSetId) || oldSetId;
+            const newSetId =
+              habitSetMapping.size > 0 ? habitSetMapping.get(oldSetId) : oldSetId;
+            if (!newSetId) return;
             mappedRoutineConfigs[newSetId] = sanitizeRoutineConfig(rawCfg as RoutineHabitConfig);
           });
         }
@@ -600,7 +649,22 @@ export const importUserBackupFile = async (
     backupObj.data?.settings?.fontWeightMode || backupObj.user?.fontWeightMode;
   const importedLetterSpacingMode =
     backupObj.data?.settings?.letterSpacingMode || backupObj.user?.letterSpacingMode;
-  const importedGradient = backupObj.data?.settings?.gradientMode || backupObj.user?.gradientMode;
+  const rawImportedGradient =
+    backupObj.data?.settings?.gradientMode || backupObj.user?.gradientMode;
+  const rawImportedScheme =
+    backupObj.data?.settings?.colorScheme ?? backupObj.user?.colorScheme;
+  const rawImportedGradientEnabled =
+    backupObj.data?.settings?.gradientEnabled ?? backupObj.user?.gradientEnabled;
+
+  let importedGradient: GradientMode | undefined;
+  if (typeof rawImportedGradient === 'string' && rawImportedGradient.trim()) {
+    importedGradient = normalizeThemeMode(rawImportedGradient);
+  } else if (
+    (rawImportedScheme === 'light' || rawImportedScheme === 'dark') &&
+    typeof rawImportedGradientEnabled === 'boolean'
+  ) {
+    importedGradient = composeThemeMode(rawImportedScheme, rawImportedGradientEnabled);
+  }
   const importedSoundTheme = backupObj.data?.settings?.soundTheme || backupObj.user?.soundTheme;
   const rawImportedVolume = backupObj.data?.settings?.soundVolume ?? backupObj.user?.soundVolume;
   const importedSoundVolume = typeof rawImportedVolume === 'number' ? rawImportedVolume : undefined;

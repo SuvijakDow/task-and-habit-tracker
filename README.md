@@ -17,7 +17,7 @@ A fast, modular productivity web application for managing period-based tasks, da
 | 📋 **Task Hub** | Period-based tasks, subtask deadlines, interactive **Deadline Calendar**, sticky 7-day focus radar, Link Smart Chips |
 | 🔄 **Daily Habits** | Split Checklist + live **`NOW` Timeline**, shared lifetime habits with **per-routine schedules**, weekly timetable export |
 | 📊 **Analytics** | Dual-mode (`Habits \| Tasks`) Bento dashboard, 14-day momentum, weekday rhythm, editable **Contribution Heatmaps** |
-| 🎨 **Experience** | **Thai / English (`EN \| ไทย`)** switcher, Thai-tuned typography, 4 sound themes, **Standalone PWA**, JSON Backup v2.4 |
+| 🎨 **Experience** | **4-Theme System (`Light \| Dark` × `Solid \| Gradient`)**, **Thai / English (`EN \| ไทย`)**, Thai-tuned typography, 4 sound themes, **PWA**, JSON Backup v2.5 |
 
 ---
 
@@ -39,11 +39,12 @@ A fast, modular productivity web application for managing period-based tasks, da
 - ✏️ **Editable History** — GitHub-style contribution heatmap with clickable past cells (`Completed`, `Partial`, `Not Scheduled`, `Missed`) and instant optimistic updates.
 
 ### 🎨 Customization, Audio & PWA
+- 🎨 **4-Theme Color System (`Light / Dark` × `Gradient On / Off`)** — Unified brand purple identity with **Inverted Hierarchy** (deep violet top bar & hero over soft lavender-pink `#E6D7F5` canvas in Light mode; muted lavender top bar & hero over elevated slate-violet `#1C192B` / `#262238` layers + dark mobile dock in Dark mode), plus a strict flat **Solid Mode** with zero residual gradients.
 - 🌐 **Thai / English Localization (`EN / ไทย`)** — Instant live-preview language switching in Settings (plus quick toggle on the login screen), natural Thai + loanword phrasing, AD-year dates, and cloud sync across devices.
-- 🧭 **Unified Sticky Navbar & Floating Mobile Dock** — Single-bar Desktop header with `1`/`2`/`3` tab shortcuts and a floating glass pill dock on Mobile/iPad.
-- 🔤 **Thai-Optimized Typography & Themes** — 11 curated Thai/English fonts (incl. *IBM Plex Sans Thai*, *Bai Jamjuree*, *Prompt*, *Kanit*) with **Font Weight** & **Letter Spacing** tuning, live preview, and **Gradient / Solid Color** modes.
+- 🧭 **Unified Sticky Navbar & Floating Mobile Dock** — Single-bar Desktop header with `1`/`2`/`3` tab shortcuts, mobile profile + email header, and a theme-matched floating dock on Mobile/iPad.
+- 🔤 **Thai-Optimized Typography & Live Preview** — 11 curated Thai/English fonts (incl. *IBM Plex Sans Thai*, *Bai Jamjuree*, *Prompt*, *Kanit*) with **Font Weight** & **Letter Spacing** tuning, non-interactive live mini-app preview, and one-click Reset to defaults.
 - 🔊 **Tactile Sound Engine** — 4 Web Audio themes (*Soft Bubble*, *Crisp Minimal*, *Playful Chime*, *Muted*) with volume slider and GPU click-spark effects.
-- 📱 **Installable PWA & JSON Backup v2.4** — Fullscreen standalone PWA for iPadOS/iOS & Android, plus full JSON **Export / Replace / Merge** backups covering all tasks, routines, habits, and Settings (profile, language, typography, theme & audio).
+- 📱 **Installable PWA & JSON Backup v2.5** — Fullscreen standalone PWA for iPadOS/iOS & Android, plus mobile-safe JSON **Export / Replace / Merge** backups covering all tasks, routines, habits, and Settings (profile, language, typography, 4-theme state & audio).
 
 <details>
 <summary>⌨️ <b>Keyboard Shortcuts & Calendar Color Guide</b></summary>
@@ -59,7 +60,7 @@ A fast, modular productivity web application for managing period-based tasks, da
 ## 🛠️ Tech Stack
 
 - **Frontend**: React 18, TypeScript 5, Vite 5
-- **Styling**: Tailwind CSS 3, Custom Glassmorphism & Solid Mode CSS
+- **Styling**: Tailwind CSS 3, 2-Axis Light/Dark Theme Tokens, Glassmorphism & Strict Solid Mode CSS
 - **Backend & Database**: Firebase v10 (Authentication, Cloud Firestore)
 - **Utilities**: `lucide-react`, `date-fns`, `html-to-image`
 
@@ -145,7 +146,7 @@ src/
 │   ├── colorUtils.ts                   # Shared hex validation, rgba conversion & contrast helpers
 │   ├── dateUtils.ts                    # Local date coercion, formatting & deadline status helpers
 │   ├── fontUtils.ts                    # Curated Thai/English font registry (incl. IBM Plex Sans Thai) & Weight/Spacing controls
-│   ├── gradientUtils.ts                # Gradient vs. Solid color mode switcher
+│   ├── gradientUtils.ts                # 2-axis Light/Dark × Solid/Gradient theme engine & PWA theme-color sync
 │   ├── habitSchedule.ts                # Pure habit time-slot, schedule formatting & sorting helpers
 │   ├── habitStats.ts                   # Pure streak, best streak, consistency, 14d momentum & weekday rhythm math
 │   ├── taskStats.ts                    # Pure task completion, deadline health, category & 7-day workload analytics
@@ -176,7 +177,7 @@ src/
 │   └── AnalyticsPage.tsx               # Dual-Mode (Habits & Tasks) Bento Analytics orchestrator
 ├── App.tsx
 ├── main.tsx
-└── index.css                           # Global theme tokens, animations & Solid Color Mode overrides
+└── index.css                           # 4-theme color tokens, Inverted Hierarchy, Glassmorphism & strict Solid overrides
 ```
 
 ---

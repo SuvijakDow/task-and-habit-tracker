@@ -6,6 +6,7 @@ import {
 } from 'firebase/firestore';
 import { User as FirebaseUser } from 'firebase/auth';
 import { db } from '@/config/firebase';
+import { normalizeThemeMode } from '@/utils/gradientUtils';
 import { UserProfile } from '@/types';
 import { ensureDefaultCategories } from '@/services/categoryService';
 
@@ -90,7 +91,7 @@ export const getUserProfile = async (uid: string): Promise<UserProfile | null> =
       selectedFont: data.selectedFont || undefined,
       fontWeightMode: data.fontWeightMode || undefined,
       letterSpacingMode: data.letterSpacingMode || undefined,
-      gradientMode: data.gradientMode || undefined,
+      gradientMode: data.gradientMode ? normalizeThemeMode(data.gradientMode) : undefined,
       soundTheme: data.soundTheme || undefined,
       soundVolume: typeof data.soundVolume === 'number' ? data.soundVolume : undefined,
       language: data.language === 'th' || data.language === 'en' ? data.language : undefined,
@@ -108,7 +109,13 @@ export const getUserProfile = async (uid: string): Promise<UserProfile | null> =
  */
 export const createUserProfile = async (
   uid: string,
-  data: { email: string; displayName: string; photoURL: string; selectedFont?: string; gradientMode?: 'gradient' | 'solid' }
+  data: {
+    email: string;
+    displayName: string;
+    photoURL: string;
+    selectedFont?: string;
+    gradientMode?: 'light-solid' | 'light-gradient' | 'dark-solid' | 'dark-gradient';
+  }
 ): Promise<UserProfile> => {
   try {
     const docRef = doc(db, USERS_COLLECTION, uid);
@@ -119,7 +126,7 @@ export const createUserProfile = async (
       displayName: data.displayName,
       photoURL: data.photoURL,
       selectedFont: data.selectedFont || 'bai_jamjuree',
-      gradientMode: data.gradientMode || 'gradient',
+      gradientMode: normalizeThemeMode(data.gradientMode),
       createdAt: now,
       updatedAt: now,
     });
@@ -130,7 +137,7 @@ export const createUserProfile = async (
       displayName: data.displayName,
       photoURL: data.photoURL,
       selectedFont: data.selectedFont || 'bai_jamjuree',
-      gradientMode: data.gradientMode || 'gradient',
+      gradientMode: normalizeThemeMode(data.gradientMode),
       createdAt: now.toDate(),
       updatedAt: now.toDate(),
     };

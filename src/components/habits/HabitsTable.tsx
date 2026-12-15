@@ -361,9 +361,9 @@ const HabitsTable = memo(function HabitsTable({
                                   key={idx}
                                   className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs font-bold border whitespace-nowrap"
                                   style={{
-                                    backgroundColor: hexToRgba(colorHex, 0.16),
+                                    backgroundColor: hexToRgba(colorHex, 0.18),
                                     borderColor: hexToRgba(colorHex, 0.45),
-                                    color: '#1e1b4b',
+                                    color: 'var(--text-primary, #1e1b4b)',
                                   }}
                                 >
                                   <Clock className="w-3 h-3" style={{ color: colorHex }} />
@@ -377,9 +377,9 @@ const HabitsTable = memo(function HabitsTable({
                             <span
                               className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs font-bold border whitespace-nowrap"
                               style={{
-                                backgroundColor: hexToRgba(colorHex, 0.14),
+                                backgroundColor: hexToRgba(colorHex, 0.16),
                                 borderColor: hexToRgba(colorHex, 0.4),
-                                color: '#1e1b4b',
+                                color: 'var(--text-primary, #1e1b4b)',
                               }}
                             >
                               <Clock className="w-3 h-3" style={{ color: colorHex }} />

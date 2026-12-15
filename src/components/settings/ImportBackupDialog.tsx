@@ -48,7 +48,10 @@ export const ImportBackupDialog: React.FC<ImportBackupDialogProps> = ({
     if (file && (file.type === 'application/json' || file.name.toLowerCase().endsWith('.json'))) {
       await onImportFile(file);
     } else {
-      showToast('Please drop a valid JSON backup file', 'error');
+      showToast(
+        pick('Please drop a valid JSON backup file', 'กรุณาวางไฟล์สำรองข้อมูลนามสกุล .json'),
+        'error'
+      );
     }
   };
 

@@ -4,24 +4,24 @@ import {
   Check,
   Eye,
   Globe,
+  Moon,
   Palette,
   RotateCcw,
   SlidersHorizontal,
   Sparkles,
+  Sun,
   Type,
   Volume2,
   VolumeX,
 } from 'lucide-react';
 import {
   APP_FONTS,
-  DEFAULT_FONT_WEIGHT_MODE,
-  DEFAULT_LETTER_SPACING_MODE,
   FONT_WEIGHT_OPTIONS,
   FontWeightMode,
   LETTER_SPACING_OPTIONS,
   LetterSpacingMode,
 } from '@/utils/fontUtils';
-import { GradientMode } from '@/utils/gradientUtils';
+import { GradientMode, composeThemeMode, parseThemeMode } from '@/utils/gradientUtils';
 import { SOUND_THEMES, SoundTheme } from '@/utils/audio';
 import { AppLanguage } from '@/i18n';
 import { useLanguage } from '@/context/LanguageContext';
@@ -41,6 +41,8 @@ interface AppearanceSoundSectionProps {
   onSelectSoundTheme: (theme: SoundTheme) => void;
   selectedSoundVolume: number;
   onSelectSoundVolume: (volume: number, preview?: boolean) => void;
+  onResetDefaults: () => void;
+  isAtDefaults: boolean;
   disabled: boolean;
 }
 
@@ -59,13 +61,16 @@ export const AppearanceSoundSection: React.FC<AppearanceSoundSectionProps> = ({
   onSelectSoundTheme,
   selectedSoundVolume,
   onSelectSoundVolume,
+  onResetDefaults,
+  isAtDefaults,
   disabled,
 }) => {
   const { t, isThai, pick } = useLanguage();
   const activeFont = APP_FONTS.find((f) => f.id === selectedFont) || APP_FONTS[0];
-  const isCustomTypography =
-    selectedFontWeight !== DEFAULT_FONT_WEIGHT_MODE ||
-    selectedLetterSpacing !== DEFAULT_LETTER_SPACING_MODE;
+  const { colorScheme, gradientEnabled } = parseThemeMode(selectedGradientMode);
+  const activeThemeBadge = isThai
+    ? `${colorScheme === 'dark' ? 'มืด' : 'สว่าง'} · ${gradientEnabled ? 'ไล่สี' : 'สีเรียบ'}`
+    : `${colorScheme === 'dark' ? 'Dark' : 'Light'} · ${gradientEnabled ? 'Gradient' : 'Solid'}`;
 
   const weightLabels: Record<FontWeightMode, { label: string; hint: string }> = {
     light: { label: t.settings.weightLight, hint: t.settings.weightLightHint },
@@ -89,8 +94,8 @@ export const AppearanceSoundSection: React.FC<AppearanceSoundSectionProps> = ({
 
   return (
     <div className="space-y-4">
-      {/* Live Preview Specimen Stage (Non-interactive, top of Appearance & Sound) */}
-      <div className="p-3.5 sm:p-4 rounded-2xl bg-purple-50/70 border-2 border-dashed border-purple-300/80 space-y-2.5">
+      {/* Live Preview Specimen Stage (Non-interactive, reflects all 4 themes + typography) */}
+      <div className="p-3 sm:p-3.5 rounded-2xl bg-purple-50/70 border-2 border-dashed border-purple-300/80 space-y-2.5">
         <div className="flex items-center justify-between gap-2 min-w-0">
           <div className="text-[11px] font-bold text-purple-800 uppercase tracking-wider flex items-center gap-1.5 min-w-0">
             <Eye className="w-3.5 h-3.5 text-purple-600 shrink-0" />
@@ -98,52 +103,168 @@ export const AppearanceSoundSection: React.FC<AppearanceSoundSectionProps> = ({
               {t.settings.livePreview} · {activeFont.name}
             </span>
           </div>
-          <div className="flex items-center gap-1.5 shrink-0">
-            <span className="px-2 py-0.5 rounded-full bg-white/90 border border-purple-200/90 text-[10px] font-semibold text-slate-500 whitespace-nowrap select-none">
-              {pick('Preview only', 'ตัวอย่างเท่านั้น')}
-            </span>
-            {isCustomTypography && (
-              <button
-                type="button"
-                data-sound="switch"
-                disabled={disabled}
-                onClick={() => {
-                  onSelectFontWeight(DEFAULT_FONT_WEIGHT_MODE);
-                  onSelectLetterSpacing(DEFAULT_LETTER_SPACING_MODE);
-                }}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white hover:bg-purple-100 text-purple-700 border border-purple-200/90 text-[10px] font-bold transition whitespace-nowrap"
-              >
-                <RotateCcw className="w-2.5 h-2.5 shrink-0" />
-                <span>{t.settings.resetTuning}</span>
-              </button>
+          <button
+            type="button"
+            data-sound="switch"
+            disabled={disabled || isAtDefaults}
+            onClick={onResetDefaults}
+            title={pick(
+              'Reset to default settings (Thai · IBM Plex · Light/Tight · Light Solid · Soft Bubble 75%)',
+              'รีเซ็ตเป็นค่าเริ่มต้น (ไทย · IBM Plex · บางสุด/ชิดสุด · สว่างสีเรียบ · Soft Bubble กลาง)'
             )}
-          </div>
+            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white hover:bg-purple-100 text-purple-700 border border-purple-200/90 text-[10px] font-bold transition whitespace-nowrap shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            <RotateCcw className="w-2.5 h-2.5 shrink-0" />
+            <span>{t.settings.resetTuning}</span>
+          </button>
         </div>
 
-        {/* Non-interactive specimen card */}
+        {/* Non-interactive Mini-App Preview Stage (shows Canvas + Inverted Header + Card + Gradient/Solid) */}
         <div
           aria-hidden="true"
-          className="pointer-events-none select-none cursor-default relative overflow-hidden p-3 rounded-xl bg-white/95 border border-purple-200/75 shadow-sm flex items-start gap-2.5"
+          className="theme-preview-locked pointer-events-none select-none cursor-default rounded-xl overflow-hidden border transition-all"
+          style={
+            colorScheme === 'dark'
+              ? gradientEnabled
+                ? {
+                    backgroundImage:
+                      'radial-gradient(110% 95% at 8% 0%, rgba(139, 92, 246, 0.28), transparent 58%), radial-gradient(95% 95% at 95% 100%, rgba(217, 70, 239, 0.18), transparent 56%), linear-gradient(145deg, #1d192d 0%, #26203c 100%)',
+                    borderColor: 'rgba(196, 181, 253, 0.28)',
+                  }
+                : {
+                    backgroundColor: '#1c192b',
+                    borderColor: 'rgba(196, 181, 253, 0.24)',
+                  }
+              : gradientEnabled
+              ? {
+                  backgroundImage:
+                    'linear-gradient(135deg, #f2d5ec 0%, #e6d7f5 50%, #d8e5fb 100%)',
+                  borderColor: 'rgba(139, 92, 246, 0.28)',
+                }
+              : {
+                  backgroundColor: '#e6d7f5',
+                  borderColor: 'rgba(124, 58, 237, 0.24)',
+                }
+          }
         >
-          <div className="absolute left-0 top-0 bottom-0 w-1 bg-purple-400/80" />
-          <span className="mt-0.5 ml-1 w-[18px] h-[18px] rounded-md bg-purple-50 border border-purple-300/80 shrink-0 flex items-center justify-center">
-            <Check className="w-3 h-3 text-purple-400/70" />
-          </span>
-          <div className="min-w-0 flex-1 space-y-1">
-            <p className="text-sm sm:text-base font-extrabold text-slate-900 leading-snug truncate">
-              Dig Lo | ฝึกออกแบบวงจรโดยใช้ ASM Chart
-            </p>
-            <p className="text-xs text-slate-500 leading-snug truncate">
-              ทบทวนสไลด์และทำแบบฝึกหัดท้ายบท
-            </p>
-            <div className="flex items-center gap-1.5 pt-0.5 flex-wrap">
-              <span className="px-2 py-0.5 rounded-md text-[10.5px] font-bold bg-purple-100/80 text-purple-800 border border-purple-200/80">
-                Education
+          {/* Mini Inverted Header Strip (Light -> #1E1B3A dark header | Dark -> #D4CAF6 muted lavender header) */}
+          <div
+            className="theme-preview-locked px-2.5 py-1.5 flex items-center justify-between gap-2 border-b"
+            style={
+              colorScheme === 'dark'
+                ? gradientEnabled
+                  ? {
+                      backgroundImage: 'linear-gradient(90deg, #d4caf6, #e2d6fc, #cec2f4)',
+                      borderBottomColor: 'rgba(167, 139, 250, 0.48)',
+                    }
+                  : {
+                      backgroundColor: '#d4caf6',
+                      borderBottomColor: 'rgba(167, 139, 250, 0.45)',
+                    }
+                : gradientEnabled
+                ? {
+                    backgroundImage: 'linear-gradient(90deg, #1e1b3a, #2e2156, #1e1b3a)',
+                    borderBottomColor: 'rgba(167, 139, 250, 0.28)',
+                  }
+                : {
+                    backgroundColor: '#1e1b3a',
+                    borderBottomColor: 'rgba(167, 139, 250, 0.22)',
+                  }
+            }
+          >
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span
+                className="theme-preview-locked px-2 py-0.5 rounded-md text-[9.5px] font-bold text-white shadow-sm"
+                style={
+                  gradientEnabled
+                    ? { backgroundImage: 'linear-gradient(90deg, #9333ea, #ec4899)' }
+                    : { backgroundColor: '#7c3aed' }
+                }
+              >
+                {t.nav.tasks}
               </span>
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                <CalendarDays className="w-3 h-3" />
-                <span>{isThai ? '31 ธ.ค. · อีก 17 วัน' : '31 Dec · 17d left'}</span>
+              <span
+                className="text-[9.5px] font-bold px-1.5 py-0.5 rounded-md"
+                style={{
+                  color: colorScheme === 'dark' ? '#1e1b4b' : 'rgba(221, 214, 254, 0.9)',
+                }}
+              >
+                {t.nav.habitsShort}
               </span>
+            </div>
+
+            <span
+              className="theme-preview-locked px-2 py-0.5 rounded-md text-[9.5px] font-extrabold text-white shrink-0"
+              style={
+                gradientEnabled
+                  ? { backgroundImage: 'linear-gradient(90deg, #ec4899, #f43f5e)' }
+                  : { backgroundColor: '#db2777' }
+              }
+            >
+              + {t.common.add}
+            </span>
+          </div>
+
+          {/* Inner Specimen Task Card over Canvas */}
+          <div className="p-2.5">
+            <div className="glass-card relative overflow-hidden p-2.5 sm:p-3 rounded-xl border border-purple-200/75 space-y-2">
+              <div
+                className="theme-preview-locked absolute left-0 top-0 bottom-0 w-1"
+                style={
+                  gradientEnabled
+                    ? { backgroundImage: 'linear-gradient(to bottom, #9333ea, #ec4899)' }
+                    : { backgroundColor: '#7c3aed' }
+                }
+              />
+              <div className="flex items-start gap-2 pl-1">
+                <span className="mt-0.5 w-[18px] h-[18px] rounded-md bg-purple-50 border border-purple-300/80 shrink-0 flex items-center justify-center">
+                  <Check className="w-3 h-3 text-purple-400/80" />
+                </span>
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  <p className="text-sm sm:text-base font-extrabold text-slate-900 leading-snug truncate">
+                    Dig Lo | ฝึกออกแบบวงจรโดยใช้ ASM Chart
+                  </p>
+                  <p className="text-xs text-slate-500 leading-snug truncate">
+                    ทบทวนสไลด์และทำแบบฝึกหัดท้ายบท
+                  </p>
+                </div>
+              </div>
+
+              <div className="pl-1 sm:pl-7 space-y-1.5">
+                <div className="flex items-center gap-1 sm:gap-1.5 flex-nowrap overflow-hidden">
+                  <span className="px-1.5 sm:px-2 py-0.5 rounded-md text-[9.5px] sm:text-[10px] font-bold bg-purple-100/80 text-purple-800 border border-purple-200/80 whitespace-nowrap shrink-0">
+                    Education
+                  </span>
+                  <span className="inline-flex items-center gap-0.5 sm:gap-1 px-1.5 sm:px-2 py-0.5 rounded-md text-[9.5px] sm:text-[10px] font-bold bg-amber-100/80 text-amber-800 border border-amber-300/80 whitespace-nowrap shrink-0">
+                    <CalendarDays className="w-2.5 h-2.5 shrink-0" />
+                    <span>{isThai ? 'ครบกำหนดวันนี้' : 'Due Today'}</span>
+                  </span>
+                  <span className="inline-flex items-center gap-0.5 sm:gap-1 px-1.5 sm:px-2 py-0.5 rounded-md text-[9.5px] sm:text-[10px] font-bold bg-emerald-100/80 text-emerald-800 border border-emerald-200/80 whitespace-nowrap shrink-0">
+                    <Check className="w-2.5 h-2.5 shrink-0" />
+                    <span>{isThai ? 'เสร็จแล้ว' : 'Done'}</span>
+                  </span>
+                </div>
+
+                {/* Mini Progress Bar (demonstrates Gradient vs Solid fill clearly) */}
+                <div className="flex items-center gap-2 pt-0.5">
+                  <div className="flex-1 h-1.5 rounded-full bg-purple-100 overflow-hidden">
+                    <div
+                      className="theme-preview-locked h-full rounded-full w-[68%]"
+                      style={
+                        gradientEnabled
+                          ? {
+                              backgroundImage:
+                                'linear-gradient(90deg, #7c3aed, #d946ef, #ec4899)',
+                            }
+                          : { backgroundColor: '#7c3aed' }
+                      }
+                    />
+                  </div>
+                  <span className="text-[10px] font-extrabold text-purple-700 tabular-nums leading-none">
+                    68%
+                  </span>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -345,81 +466,215 @@ export const AppearanceSoundSection: React.FC<AppearanceSoundSectionProps> = ({
         </div>
       </div>
 
-      {/* Color Style */}
+      {/* Color Theme Selector (2x2 Matrix: Light / Dark + Gradient On / Off) */}
       <div className="p-4 rounded-2xl bg-white border border-purple-200/80 shadow-xs space-y-3">
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
             <Palette className="w-3.5 h-3.5 text-purple-600" />
             <span>{t.settings.colorStyle}</span>
           </span>
-          <span className="text-[11px] text-slate-400 font-medium">{t.settings.themeMode}</span>
+          <span className="text-[11px] font-semibold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-md border border-purple-100 whitespace-nowrap">
+            {activeThemeBadge}
+          </span>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        {/* Light / Dark Mode Cards (Mini previews dynamically reflect Gradient ON/OFF) */}
+        <div className="grid grid-cols-2 gap-2.5">
+          {/* Light Mode */}
           <button
             type="button"
             data-sound="switch"
-            onClick={() => onSelectGradientMode('solid')}
+            onClick={() => onSelectGradientMode(composeThemeMode('light', gradientEnabled))}
             disabled={disabled}
-            className={`flex flex-col text-left p-3 rounded-xl border transition-all cursor-pointer ${
-              selectedGradientMode === 'solid'
-                ? 'bg-purple-50/80 border-purple-500 ring-2 ring-purple-500/20 shadow-2xs'
+            className={`flex flex-col text-left p-2.5 rounded-xl border transition-all cursor-pointer gap-2 ${
+              colorScheme === 'light'
+                ? 'bg-purple-50/80 border-purple-500 ring-2 ring-purple-500/20 shadow-sm'
                 : 'bg-slate-50/50 border-purple-100/90 hover:border-purple-300 hover:bg-white'
             }`}
           >
-            <div className="flex items-center justify-between gap-1.5 w-full mb-0.5">
-              <div className="flex items-center gap-2">
-                <div className="w-4 h-4 rounded-full bg-purple-600 border border-purple-400 shrink-0" />
-                <span className="text-xs sm:text-sm font-bold text-slate-900">
-                  {t.settings.solidColor}
-                </span>
-              </div>
-              {selectedGradientMode === 'solid' && (
-                <span className="h-4 w-4 bg-purple-600 rounded-full flex items-center justify-center shrink-0">
-                  <Check className="w-2.5 h-2.5 text-white" />
-                </span>
-              )}
-            </div>
-            <p className="text-[11px] text-slate-500 leading-tight truncate w-full">
-              {t.settings.solidColorDesc}
-            </p>
-          </button>
-
-          <button
-            type="button"
-            data-sound="switch"
-            onClick={() => onSelectGradientMode('gradient')}
-            disabled={disabled}
-            className={`flex flex-col text-left p-3 rounded-xl border transition-all cursor-pointer ${
-              selectedGradientMode === 'gradient'
-                ? 'bg-purple-50/80 border-purple-500 ring-2 ring-purple-500/20 shadow-2xs'
-                : 'bg-slate-50/50 border-purple-100/90 hover:border-purple-300 hover:bg-white'
-            }`}
-          >
-            <div className="flex items-center justify-between gap-1.5 w-full mb-0.5">
-              <div className="flex items-center gap-2">
+            <div
+              aria-hidden="true"
+              className="theme-preview-locked w-full h-12 rounded-lg p-1.5 flex items-center gap-1.5 border"
+              style={
+                gradientEnabled
+                  ? {
+                      backgroundImage:
+                        'linear-gradient(135deg, #f2d5ec 0%, #e6d7f5 50%, #d8e5fb 100%)',
+                      borderColor: 'rgba(139, 92, 246, 0.28)',
+                    }
+                  : {
+                      backgroundColor: '#e6d7f5',
+                      borderColor: 'rgba(124, 58, 237, 0.24)',
+                    }
+              }
+            >
+              <div
+                className="theme-preview-locked flex-1 h-full rounded-md px-2 py-1 flex flex-col justify-between border relative overflow-hidden"
+                style={{
+                  backgroundColor: gradientEnabled ? 'rgba(255, 255, 255, 0.84)' : '#ffffff',
+                  borderColor: gradientEnabled
+                    ? 'rgba(255, 255, 255, 0.92)'
+                    : 'rgba(124, 58, 237, 0.18)',
+                }}
+              >
                 <div
-                  className="w-4 h-4 rounded-full shrink-0"
-                  style={{
-                    backgroundImage: 'linear-gradient(to right, #9333ea, #ec4899, #fbbf24)',
-                  }}
+                  className="theme-preview-locked absolute left-0 top-0 bottom-0 w-1"
+                  style={
+                    gradientEnabled
+                      ? { backgroundImage: 'linear-gradient(to bottom, #9333ea, #ec4899)' }
+                      : { backgroundColor: '#7c3aed' }
+                  }
                 />
-                <span className="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-1">
-                  <Sparkles className="w-3.5 h-3.5 text-pink-500" />
-                  {t.settings.gradientTheme}
-                </span>
+                <div
+                  className="pl-1 h-1.5 w-3/4 rounded-full"
+                  style={{ backgroundColor: '#1e1b4b' }}
+                />
+                <div className="pl-1 flex items-center gap-1">
+                  <span className="h-1.5 w-4 rounded-full" style={{ backgroundColor: '#10b981' }} />
+                  <span className="h-1.5 w-4 rounded-full" style={{ backgroundColor: '#f59e0b' }} />
+                </div>
               </div>
-              {selectedGradientMode === 'gradient' && (
-                <span className="h-4 w-4 bg-purple-600 rounded-full flex items-center justify-center shrink-0">
-                  <Check className="w-2.5 h-2.5 text-white" />
-                </span>
-              )}
             </div>
-            <p className="text-[11px] text-slate-500 leading-tight truncate w-full">
-              {t.settings.gradientThemeDesc}
-            </p>
+
+            <div className="w-full min-w-0">
+              <div className="flex items-center justify-between gap-1.5 w-full mb-0.5">
+                <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5 truncate">
+                  <Sun className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                  <span className="truncate">{t.settings.lightTheme}</span>
+                </span>
+                {colorScheme === 'light' && (
+                  <span className="h-4 w-4 bg-purple-600 rounded-full flex items-center justify-center shrink-0">
+                    <Check className="w-2.5 h-2.5 text-white" />
+                  </span>
+                )}
+              </div>
+              <p className="text-[10.5px] text-slate-500 leading-tight truncate w-full">
+                {t.settings.lightThemeDesc}
+              </p>
+            </div>
+          </button>
+
+          {/* Dark Mode */}
+          <button
+            type="button"
+            data-sound="switch"
+            onClick={() => onSelectGradientMode(composeThemeMode('dark', gradientEnabled))}
+            disabled={disabled}
+            className={`flex flex-col text-left p-2.5 rounded-xl border transition-all cursor-pointer gap-2 ${
+              colorScheme === 'dark'
+                ? 'bg-purple-50/80 border-purple-500 ring-2 ring-purple-500/20 shadow-sm'
+                : 'bg-slate-50/50 border-purple-100/90 hover:border-purple-300 hover:bg-white'
+            }`}
+          >
+            <div
+              aria-hidden="true"
+              className="theme-preview-locked w-full h-12 rounded-lg p-1.5 flex items-center gap-1.5 border"
+              style={
+                gradientEnabled
+                  ? {
+                      backgroundImage:
+                        'radial-gradient(circle at 12% 10%, rgba(139,92,246,0.36), transparent 55%), radial-gradient(circle at 90% 90%, rgba(217,70,239,0.22), transparent 55%), linear-gradient(135deg, #1d192d 0%, #26203c 100%)',
+                      borderColor: 'rgba(196, 181, 253, 0.3)',
+                    }
+                  : {
+                      backgroundColor: '#1c192b',
+                      borderColor: 'rgba(196, 181, 253, 0.26)',
+                    }
+              }
+            >
+              <div
+                className="theme-preview-locked flex-1 h-full rounded-md px-2 py-1 flex flex-col justify-between border relative overflow-hidden"
+                style={{
+                  backgroundColor: gradientEnabled ? 'rgba(40, 35, 60, 0.9)' : '#262238',
+                  borderColor: 'rgba(196, 181, 253, 0.28)',
+                }}
+              >
+                <div
+                  className="theme-preview-locked absolute left-0 top-0 bottom-0 w-1"
+                  style={
+                    gradientEnabled
+                      ? { backgroundImage: 'linear-gradient(to bottom, #a78bfa, #f472b6)' }
+                      : { backgroundColor: '#8b5cf6' }
+                  }
+                />
+                <div
+                  className="pl-1 h-1.5 w-3/4 rounded-full"
+                  style={{ backgroundColor: '#ede9fe' }}
+                />
+                <div className="pl-1 flex items-center gap-1">
+                  <span className="h-1.5 w-4 rounded-full" style={{ backgroundColor: '#34d399' }} />
+                  <span className="h-1.5 w-4 rounded-full" style={{ backgroundColor: '#fbbf24' }} />
+                </div>
+              </div>
+            </div>
+
+            <div className="w-full min-w-0">
+              <div className="flex items-center justify-between gap-1.5 w-full mb-0.5">
+                <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5 truncate">
+                  <Moon className="w-3.5 h-3.5 text-purple-400 shrink-0" />
+                  <span className="truncate">{t.settings.darkTheme}</span>
+                </span>
+                {colorScheme === 'dark' && (
+                  <span className="h-4 w-4 bg-purple-600 rounded-full flex items-center justify-center shrink-0">
+                    <Check className="w-2.5 h-2.5 text-white" />
+                  </span>
+                )}
+              </div>
+              <p className="text-[10.5px] text-slate-500 leading-tight truncate w-full">
+                {t.settings.darkThemeDesc}
+              </p>
+            </div>
           </button>
         </div>
+
+        {/* Independent Gradient On / Off Switch */}
+        <button
+          type="button"
+          role="switch"
+          aria-checked={gradientEnabled}
+          data-sound="switch"
+          disabled={disabled}
+          onClick={() => onSelectGradientMode(composeThemeMode(colorScheme, !gradientEnabled))}
+          className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl border transition-all text-left cursor-pointer ${
+            gradientEnabled
+              ? 'bg-purple-50/80 border-purple-400/80'
+              : 'bg-slate-50/70 border-purple-100/90 hover:border-purple-300'
+          }`}
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span
+              className="theme-preview-locked w-7 h-7 rounded-lg flex items-center justify-center shrink-0 text-white shadow-sm"
+              style={
+                gradientEnabled
+                  ? { backgroundImage: 'linear-gradient(135deg, #9333ea, #ec4899)' }
+                  : { backgroundColor: '#7c3aed' }
+              }
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+            </span>
+            <div className="min-w-0">
+              <div className="text-xs font-bold text-slate-900 truncate">
+                {t.settings.gradientEffect}
+              </div>
+              <div className="text-[10.5px] text-slate-500 truncate">
+                {gradientEnabled ? t.settings.gradientOnDesc : t.settings.gradientOffDesc}
+              </div>
+            </div>
+          </div>
+
+          <span
+            aria-hidden="true"
+            className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
+              gradientEnabled ? 'bg-purple-600' : 'bg-slate-300'
+            }`}
+          >
+            <span
+              className={`theme-preview-locked inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow-sm transition-transform ${
+                gradientEnabled ? 'translate-x-[18px]' : 'translate-x-[3px]'
+              }`}
+            />
+          </span>
+        </button>
       </div>
 
       {/* Sound Effects */}

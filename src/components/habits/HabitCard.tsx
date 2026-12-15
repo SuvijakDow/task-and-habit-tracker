@@ -235,9 +235,9 @@ export const HabitCard = React.memo(function HabitCard({
           <span
             className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10.5px] sm:text-xs font-bold border whitespace-nowrap shrink-0"
             style={{
-              backgroundColor: hexToRgba(colorHex, 0.16),
+              backgroundColor: hexToRgba(colorHex, 0.18),
               borderColor: hexToRgba(colorHex, 0.45),
-              color: '#1e1b4b',
+              color: 'var(--text-primary, #1e1b4b)',
             }}
             title={timeDisplay.tooltip}
           >

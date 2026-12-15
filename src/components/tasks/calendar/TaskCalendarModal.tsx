@@ -452,11 +452,11 @@ export const TaskCalendarModal: React.FC<TaskCalendarModalProps> = ({
       }}
     >
       <div
-        className="modal-enter w-full sm:max-w-6xl h-dvh sm:h-[94dvh] max-h-dvh sm:max-h-[calc(100dvh-1rem)] flex flex-col bg-[#3b0764] border-0 sm:ring-1 sm:ring-purple-950/30 rounded-none sm:rounded-3xl shadow-[0_24px_60px_rgba(59,7,100,0.38)] overflow-hidden"
+        className="modal-hero-shell modal-enter w-full sm:max-w-6xl h-dvh sm:h-[94dvh] max-h-dvh sm:max-h-[calc(100dvh-1rem)] flex flex-col bg-[#3b0764] border-0 sm:ring-1 sm:ring-purple-950/30 rounded-none sm:rounded-3xl shadow-[0_24px_60px_rgba(59,7,100,0.38)] overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Compact Single-Row Desktop / Tight Mobile Header */}
-        <div className="relative overflow-hidden px-3 sm:px-4 pt-[max(0.35rem,env(safe-area-inset-top))] pb-2 sm:pt-1.5 sm:pb-2 border-b border-pink-400/25 bg-gradient-to-br from-[#3b0764] via-[#581c87] to-[#701a75] text-white shrink-0">
+        <div className="modal-hero-header relative overflow-hidden px-3 sm:px-4 pt-[max(0.35rem,env(safe-area-inset-top))] pb-2 sm:pt-1.5 sm:pb-2 border-b border-pink-400/25 bg-gradient-to-br from-[#3b0764] via-[#581c87] to-[#701a75] text-white shrink-0">
           <div className="pointer-events-none absolute -right-12 -top-12 w-40 h-40 rounded-full bg-pink-500/20 blur-3xl" />
           <div className="pointer-events-none absolute -left-12 -bottom-12 w-40 h-40 rounded-full bg-amber-400/15 blur-3xl" />
 
