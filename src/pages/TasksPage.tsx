@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo, useRef, useDeferredValue } from 'react';
+import { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef, useDeferredValue } from 'react';
 import {
   AlertTriangle,
   CalendarDays,
@@ -41,6 +41,7 @@ import {
 } from '@/services/taskPresetService';
 import TasksTable from '@/components/tasks/TasksTable';
 import { TaskItem } from '@/components/tasks/TaskItem';
+import { SmoothCollapse } from '@/components/ui/SmoothCollapse';
 import {
   CategoryFilterDropdown,
   QuickFilterCounts,
@@ -74,6 +75,7 @@ import {
   filterTask,
   matchesQuickFilter,
 } from '@/utils/taskUtils';
+import { FlipSnapshot, captureFlipSnapshot, playFlipSnapshot } from '@/utils/flipAnimation';
 
 const PENDING_LIST_BATCH_SIZE = 30;
 const COMPLETED_LIST_BATCH_SIZE = 20;
@@ -120,6 +122,18 @@ export function TasksPage() {
   // Delete confirmation & toggling state
   const [deletingTaskId, setDeletingTaskId] = useState<string | null>(null);
   const [togglingTaskId, setTogglingTaskId] = useState<string | null>(null);
+
+  // FLIP list-glide refs for Pending Tasks reordering & completions
+  const pendingTasksListRef = useRef<HTMLDivElement>(null);
+  const pendingTaskFlipRef = useRef<FlipSnapshot | null>(null);
+
+  const capturePendingTasksFlip = useCallback(() => {
+    pendingTaskFlipRef.current = captureFlipSnapshot(
+      pendingTasksListRef.current,
+      '[data-task-card-id]',
+      'data-task-card-id'
+    );
+  }, []);
 
   // Update tasksRef whenever tasks changes
   useEffect(() => {
@@ -310,6 +324,7 @@ export function TasksPage() {
     }
 
     // Instant optimistic UI update (zero blocking spinner, zero memo invalidation)
+    capturePendingTasksFlip();
     setTasks((prev) =>
       prev.map((t) =>
         t.id === taskId
@@ -351,6 +366,7 @@ export function TasksPage() {
     }
 
     // Optimistic state update
+    capturePendingTasksFlip();
     setTasks((prevTasks) =>
       prevTasks.map((t) => (t.id === taskId ? { ...t, isStarred: newStarred } : t))
     );
@@ -391,6 +407,7 @@ export function TasksPage() {
     }
 
     // Optimistic update
+    capturePendingTasksFlip();
     setTasks((prevTasks) =>
       prevTasks.map((t) => {
         if (t.id === taskId) {
@@ -832,6 +849,7 @@ export function TasksPage() {
     const targetTask = tasksRef.current.find((t) => t.id === taskId);
     try {
       await deleteTask(taskId);
+      capturePendingTasksFlip();
       setTasks((prev) => prev.filter((t) => t.id !== taskId));
       playDeleteSound();
       showToast(
@@ -887,6 +905,7 @@ export function TasksPage() {
 
     try {
       await deleteTask(deletingTaskId);
+      capturePendingTasksFlip();
       setTasks((prev) => prev.filter((t) => t.id !== deletingTaskId));
       setDeletingTaskId(null);
       playDeleteSound();
@@ -1090,6 +1109,18 @@ export function TasksPage() {
     () => incompleteTasks.slice(0, visiblePendingCount),
     [incompleteTasks, visiblePendingCount]
   );
+
+  // Play smooth FLIP list glide whenever pending tasks reorder, star, complete, or delete
+  useLayoutEffect(() => {
+    const snapshot = pendingTaskFlipRef.current;
+    if (!snapshot) return;
+    pendingTaskFlipRef.current = null;
+    playFlipSnapshot(pendingTasksListRef.current, snapshot, {
+      selector: '[data-task-card-id]',
+      idAttr: 'data-task-card-id',
+      duration: 300,
+    });
+  }, [visibleIncompleteTasks]);
   const visibleCompletedTasks = useMemo(
     () => completedTasks.slice(0, visibleCompletedCount),
     [completedTasks, visibleCompletedCount]
@@ -1603,7 +1634,7 @@ export function TasksPage() {
                           )
                         ) : (
                           <>
-                            <div className="space-y-2.5 sm:space-y-3 list-stagger">
+                            <div ref={pendingTasksListRef} className="space-y-2.5 sm:space-y-3 list-stagger">
                               {visibleIncompleteTasks.map((task) => (
                                 <TaskItem
                                   key={task.id}
@@ -1697,74 +1728,72 @@ export function TasksPage() {
                             )}
                           </div>
 
-                          {isCompletedExpanded && (
-                            <>
-                              <div className="space-y-2.5 sm:space-y-3 list-stagger">
-                                {visibleCompletedTasks.map((task) => (
-                                  <TaskItem
-                                    key={task.id}
-                                    task={task}
-                                    matchedCategory={categoryMap.get(task.category)}
-                                    onToggleCompletion={handleToggleCompletion}
-                                    onToggleStar={handleToggleStar}
-                                    onToggleSubtask={handleToggleTaskSubtask}
-                                    onUpdateSubtaskDueDate={handleUpdateTaskSubtaskDueDate}
-                                    onEdit={handleEditTask}
-                                    onDuplicate={handleDuplicateTask}
-                                    onDelete={handleDeleteTask}
-                                    isToggling={togglingTaskId === task.id}
-                                  />
-                                ))}
-                              </div>
+                          <SmoothCollapse isOpen={isCompletedExpanded} unmountOnExit durationMs={260}>
+                            <div className="space-y-2.5 sm:space-y-3">
+                              {visibleCompletedTasks.map((task) => (
+                                <TaskItem
+                                  key={task.id}
+                                  task={task}
+                                  matchedCategory={categoryMap.get(task.category)}
+                                  onToggleCompletion={handleToggleCompletion}
+                                  onToggleStar={handleToggleStar}
+                                  onToggleSubtask={handleToggleTaskSubtask}
+                                  onUpdateSubtaskDueDate={handleUpdateTaskSubtaskDueDate}
+                                  onEdit={handleEditTask}
+                                  onDuplicate={handleDuplicateTask}
+                                  onDelete={handleDeleteTask}
+                                  isToggling={togglingTaskId === task.id}
+                                />
+                              ))}
+                            </div>
 
-                              {completedTasks.length > COMPLETED_LIST_BATCH_SIZE && (
-                                <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-                                  {visibleCompletedCount < completedTasks.length ? (
-                                    <>
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          setVisibleCompletedCount(
-                                            (prev) => prev + COMPLETED_LIST_BATCH_SIZE
-                                          )
-                                        }
-                                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white hover:bg-purple-50 text-purple-800 border border-purple-200/90 text-xs sm:text-sm font-bold shadow-2xs transition"
-                                      >
-                                        <span>
-                                          {pick(
-                                            `Show ${Math.min(COMPLETED_LIST_BATCH_SIZE, completedTasks.length - visibleCompletedCount)} more`,
-                                            `แสดงเพิ่มอีก ${Math.min(COMPLETED_LIST_BATCH_SIZE, completedTasks.length - visibleCompletedCount)} งาน`
-                                          )}
-                                        </span>
-                                        <span className="text-purple-500 font-semibold">
-                                          ({completedTasks.length - visibleCompletedCount} {t.common.left})
-                                        </span>
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          setVisibleCompletedCount(completedTasks.length)
-                                        }
-                                        className="inline-flex items-center px-3.5 py-2 rounded-xl bg-purple-50/90 hover:bg-purple-100 text-purple-700 border border-purple-200/80 text-xs sm:text-sm font-semibold transition"
-                                      >
-                                        {pick(`Show all (${completedTasks.length})`, `แสดงทั้งหมด (${completedTasks.length})`)}
-                                      </button>
-                                    </>
-                                  ) : (
+                            {completedTasks.length > COMPLETED_LIST_BATCH_SIZE && (
+                              <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                                {visibleCompletedCount < completedTasks.length ? (
+                                  <>
                                     <button
                                       type="button"
                                       onClick={() =>
-                                        setVisibleCompletedCount(COMPLETED_LIST_BATCH_SIZE)
+                                        setVisibleCompletedCount(
+                                          (prev) => prev + COMPLETED_LIST_BATCH_SIZE
+                                        )
                                       }
-                                      className="inline-flex items-center px-3.5 py-1.5 rounded-xl bg-white/90 hover:bg-purple-50 text-purple-700 border border-purple-200/80 text-xs font-semibold shadow-2xs transition"
+                                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white hover:bg-purple-50 text-purple-800 border border-purple-200/90 text-xs sm:text-sm font-bold shadow-2xs transition"
                                     >
-                                      {pick('Show less', 'ย่อรายการ')}
+                                      <span>
+                                        {pick(
+                                          `Show ${Math.min(COMPLETED_LIST_BATCH_SIZE, completedTasks.length - visibleCompletedCount)} more`,
+                                          `แสดงเพิ่มอีก ${Math.min(COMPLETED_LIST_BATCH_SIZE, completedTasks.length - visibleCompletedCount)} งาน`
+                                        )}
+                                      </span>
+                                      <span className="text-purple-500 font-semibold">
+                                        ({completedTasks.length - visibleCompletedCount} {t.common.left})
+                                      </span>
                                     </button>
-                                  )}
-                                </div>
-                              )}
-                            </>
-                          )}
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setVisibleCompletedCount(completedTasks.length)
+                                      }
+                                      className="inline-flex items-center px-3.5 py-2 rounded-xl bg-purple-50/90 hover:bg-purple-100 text-purple-700 border border-purple-200/80 text-xs sm:text-sm font-semibold transition"
+                                    >
+                                      {pick(`Show all (${completedTasks.length})`, `แสดงทั้งหมด (${completedTasks.length})`)}
+                                    </button>
+                                  </>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setVisibleCompletedCount(COMPLETED_LIST_BATCH_SIZE)
+                                    }
+                                    className="inline-flex items-center px-3.5 py-1.5 rounded-xl bg-white/90 hover:bg-purple-50 text-purple-700 border border-purple-200/80 text-xs font-semibold shadow-2xs transition"
+                                  >
+                                    {pick('Show less', 'ย่อรายการ')}
+                                  </button>
+                                )}
+                              </div>
+                            )}
+                          </SmoothCollapse>
                         </div>
                       )}
                     </>

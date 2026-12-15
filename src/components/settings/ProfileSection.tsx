@@ -212,8 +212,19 @@ export const ProfileSection: React.FC<ProfileSectionProps> = ({
             <span>{pick('Cute Minimal Avatars', 'อวตารมินิมอล')}</span>
           </span>
 
-          {/* Style Pack Selector Pills */}
-          <div className="w-full sm:w-auto grid grid-cols-3 sm:inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100/90 border border-purple-100/80">
+          {/* Style Pack Selector Pills with Sliding Indicator */}
+          <div className="relative w-full sm:w-auto grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100/90 border border-purple-100/80">
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1 bottom-1 left-1 rounded-lg bg-purple-600 shadow-2xs transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+              style={{
+                width: 'calc((100% - 16px) / 3)',
+                transform: `translate3d(calc(${Math.max(
+                  0,
+                  AVATAR_PACKS.findIndex((p) => p.id === activePack.id)
+                )} * (100% + 4px)), 0, 0)`,
+              }}
+            />
             {AVATAR_PACKS.map((pack) => {
               const isActive = pack.id === activePack.id;
               return (
@@ -222,9 +233,9 @@ export const ProfileSection: React.FC<ProfileSectionProps> = ({
                   type="button"
                   data-sound="switch"
                   onClick={() => setActivePackId(pack.id)}
-                  className={`px-2.5 py-1.5 sm:py-1 rounded-lg text-[11px] font-bold transition-colors whitespace-nowrap text-center ${
+                  className={`relative z-10 px-2.5 py-1.5 sm:py-1 rounded-lg text-[11px] font-bold transition-colors whitespace-nowrap text-center ${
                     isActive
-                      ? 'bg-purple-600 text-white shadow-2xs'
+                      ? 'text-white'
                       : 'text-slate-600 hover:text-purple-700'
                   }`}
                 >

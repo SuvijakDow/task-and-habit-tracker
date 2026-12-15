@@ -6,6 +6,7 @@ import { DailyHabit } from '@/types';
 import { WEEKDAY_STYLES } from '@/constants/calendar';
 import { timeToMinutes, getHabitColorHex, hexToRgba, getHabitTimeSlotsForDay } from '@/services/habitService';
 import { useLanguage } from '@/context/LanguageContext';
+import { useModalTransition } from '@/hooks/useModalTransition';
 import { WEEKDAY_SHORT_BY_LANG } from '@/i18n';
 
 interface WeeklyScheduleModalProps {
@@ -110,16 +111,17 @@ export const WeeklyScheduleModal: React.FC<WeeklyScheduleModalProps> = React.mem
   const startGridMinutes = startHour * 60;
   const todayDayId = new Date().getDay();
 
-  if (!isOpen) return null;
+  const { shouldRender, backdropClass, panelClass } = useModalTransition(isOpen);
+  if (!shouldRender) return null;
 
   return createPortal(
     <div
-      className="fixed inset-0 bg-gradient-to-b from-slate-950/40 via-purple-950/25 to-slate-900/40 backdrop-blur-sm flex items-center justify-center z-[9999] p-2 sm:p-4"
+      className={`${backdropClass} fixed inset-0 bg-gradient-to-b from-slate-950/40 via-purple-950/25 to-slate-900/40 backdrop-blur-sm flex items-center justify-center z-[9999] p-2 sm:p-4`}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="modal-enter w-full max-w-[96vw] 2xl:max-w-[1500px] max-h-[92dvh] flex flex-col bg-white rounded-2xl shadow-2xl border border-purple-100 overflow-hidden">
+      <div className={`${panelClass} w-full max-w-[96vw] 2xl:max-w-[1500px] max-h-[92dvh] flex flex-col bg-white rounded-2xl shadow-2xl border border-purple-100 overflow-hidden`}>
         {/* Header */}
         <div className="flex flex-row items-center justify-between px-3 sm:px-6 py-2.5 sm:py-3.5 border-b border-gray-100 bg-gradient-to-r from-purple-50 via-pink-50/50 to-white gap-2">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">

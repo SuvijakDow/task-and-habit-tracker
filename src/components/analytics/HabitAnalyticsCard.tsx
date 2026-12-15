@@ -142,7 +142,7 @@ export const HabitAnalyticsCard: React.FC<HabitAnalyticsCardProps> = React.memo(
     return (
       <div
         data-habit-card-id={habit.id}
-        className={`glass-card perf-list-item scroll-mt-20 p-4 sm:p-5 border border-purple-200/80 rounded-2xl transition-all duration-300 relative overflow-hidden bg-white/95 backdrop-blur-xl flex flex-col justify-between gap-3.5 shadow-sm hover:shadow-md ${
+        className={`glass-card scroll-mt-20 p-4 sm:p-5 border border-purple-200/80 rounded-2xl transition-shadow duration-200 relative overflow-hidden bg-white/95 backdrop-blur-xl flex flex-col justify-between gap-3.5 shadow-sm hover:shadow-md ${
           forceFullSpan ? 'lg:col-span-2' : ''
         }`}
       >
@@ -365,18 +365,20 @@ export const HabitAnalyticsCard: React.FC<HabitAnalyticsCardProps> = React.memo(
           </div>
 
           {showFullHistory ? (
-            <ContributionHeatmap
-              startDate={startDateObj}
-              completedDates={completedDatesList}
-              scheduledDays={displayScheduledDays}
-              targetValue={habit.targetValue}
-              targetUnit={habit.targetUnit}
-              dailyProgress={habit.dailyProgress}
-              dailyTargets={habit.dailyTargets}
-              notScheduledDates={habit.notScheduledDates}
-              highlightToday={isPresetActive && metrics.isDueToday}
-              onCellClick={(dateStr) => onEditHistoryDate(habit, dateStr)}
-            />
+            <div className="heatmap-reveal">
+              <ContributionHeatmap
+                startDate={startDateObj}
+                completedDates={completedDatesList}
+                scheduledDays={displayScheduledDays}
+                targetValue={habit.targetValue}
+                targetUnit={habit.targetUnit}
+                dailyProgress={habit.dailyProgress}
+                dailyTargets={habit.dailyTargets}
+                notScheduledDates={habit.notScheduledDates}
+                highlightToday={isPresetActive && metrics.isDueToday}
+                onCellClick={(dateStr) => onEditHistoryDate(habit, dateStr)}
+              />
+            </div>
           ) : (
             <div className="grid grid-cols-7 gap-1 pt-0.5">
               {past7Days.map((dayStatus) => {

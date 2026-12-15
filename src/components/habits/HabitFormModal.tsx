@@ -32,8 +32,10 @@ import { getHabitColorHex } from '@/utils/colorUtils';
 import { getHabitConfigForRoutine, sanitizeRoutineConfig } from '@/utils/habitSchedule';
 import { calculateStreak } from '@/utils/habitStats';
 import { TimePickerInput } from '@/components/ui/TimePickerInput';
+import { SmoothCollapse } from '@/components/ui/SmoothCollapse';
 import { CHIP_ICON_OPTIONS, TaskSmartChip, autoDetectLinkChip } from '@/components/tasks/TaskSmartChip';
 import { useLanguage } from '@/context/LanguageContext';
+import { useModalTransition } from '@/hooks/useModalTransition';
 import { WEEKDAY_FULL_BY_LANG, WEEKDAY_SHORT_BY_LANG, formatScheduledDaysLocalized } from '@/i18n';
 
 export interface HabitFormSubmitData {
@@ -238,7 +240,8 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, isSubmitting, onClose]);
 
-  if (!isOpen) return null;
+  const { shouldRender, backdropClass, panelClass } = useModalTransition(isOpen);
+  if (!shouldRender) return null;
 
   const isEdit = mode === 'edit';
   const showLibraryToggle = !isEdit && Boolean(onAddExisting) && availableLibraryHabits.length > 0;
@@ -430,7 +433,7 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
 
   return createPortal(
     <div
-      className={`fixed inset-0 bg-gradient-to-b from-slate-950/45 via-purple-950/30 to-slate-950/45 backdrop-blur-sm flex items-center justify-center ${
+      className={`${backdropClass} fixed inset-0 bg-gradient-to-b from-slate-950/45 via-purple-950/30 to-slate-950/45 backdrop-blur-sm flex items-center justify-center ${
         isEdit ? 'z-[10000]' : 'z-[9999]'
       } p-2.5 sm:p-4 overflow-hidden`}
       onClick={(e) => {
@@ -441,7 +444,7 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-label={isEdit ? pick('Edit Habit', 'แก้ไขกิจวัตร') : t.habits.addHabit}
-        className="modal-enter w-full max-w-lg max-h-[92dvh] sm:max-h-[86dvh] flex flex-col bg-[#f1e9fa] border border-purple-300/80 rounded-3xl shadow-[0_24px_60px_rgba(59,7,100,0.34)] overflow-hidden"
+        className={`${panelClass} w-full max-w-lg max-h-[92dvh] sm:max-h-[86dvh] flex flex-col bg-[#f1e9fa] border border-purple-300/80 rounded-3xl shadow-[0_24px_60px_rgba(59,7,100,0.34)] overflow-hidden`}
       >
         <form onSubmit={handleFormSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
           {/* Unified Modal Hero Header + Integrated Create/Library Toggle */}
@@ -480,6 +483,14 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
 
             {showLibraryToggle && (
               <div className="relative z-10 mt-3 grid grid-cols-2 gap-1 p-1 rounded-2xl bg-black/25 border border-white/15">
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-1 bottom-1 left-1 rounded-xl bg-gradient-to-r from-purple-500 to-pink-500 shadow-sm transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+                  style={{
+                    width: 'calc((100% - 12px) / 2)',
+                    transform: `translate3d(calc(${addTab === 'existing' ? 1 : 0} * (100% + 4px)), 0, 0)`,
+                  }}
+                />
                 <button
                   type="button"
                   data-sound="switch"
@@ -487,9 +498,9 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
                     setAddTab('new');
                     setError(null);
                   }}
-                  className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold transition-all ${
+                  className={`relative z-10 flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold transition-colors ${
                     addTab === 'new'
-                      ? 'bg-gradient-to-r from-purple-500 to-pink-500 text-white shadow-sm'
+                      ? 'text-white'
                       : 'text-purple-200 hover:text-white hover:bg-white/10'
                   }`}
                 >
@@ -503,9 +514,9 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
                     setAddTab('existing');
                     setError(null);
                   }}
-                  className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold transition-all ${
+                  className={`relative z-10 flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold transition-colors ${
                     addTab === 'existing'
-                      ? 'bg-gradient-to-r from-purple-500 to-pink-500 text-white shadow-sm'
+                      ? 'text-white'
                       : 'text-purple-200 hover:text-white hover:bg-white/10'
                   }`}
                 >
@@ -674,7 +685,7 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
                       </span>
                     </button>
 
-                    {customizeExisting && (
+                    <SmoothCollapse isOpen={customizeExisting}>
                       <div className="space-y-3 p-3.5 rounded-2xl bg-white border border-purple-200/80">
                         <div>
                           <div className="flex items-center justify-between mb-1.5">
@@ -779,7 +790,7 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
                           </div>
                         </div>
                       </div>
-                    )}
+                    </SmoothCollapse>
                   </div>
                 )}
               </div>
@@ -1218,7 +1229,7 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
                     </div>
                   </button>
 
-                  {isGoalExpanded && (
+                  <SmoothCollapse isOpen={isGoalExpanded}>
                     <div className="px-3.5 sm:px-4 pb-3.5 sm:pb-4 pt-2 border-t border-purple-100/80 space-y-2.5">
                       <div className="grid grid-cols-2 gap-3">
                         <div>
@@ -1254,7 +1265,7 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
                         </div>
                       </div>
                     </div>
-                  )}
+                  </SmoothCollapse>
                 </div>
 
                 {/* 4. Collapsible Link Smart Chip Card */}
@@ -1288,7 +1299,7 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
                     </div>
                   </button>
 
-                  {isLinkExpanded && (
+                  <SmoothCollapse isOpen={isLinkExpanded}>
                     <div className="px-3.5 sm:px-4 pb-3.5 sm:pb-4 pt-2 border-t border-purple-100/80 space-y-3">
                       <div className="flex items-center gap-2">
                         <input
@@ -1317,7 +1328,7 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
                         )}
                       </div>
 
-                      {linkUrl.trim() !== '' && (
+                      <SmoothCollapse isOpen={linkUrl.trim() !== ''}>
                         <div className="space-y-2.5 pt-2 border-t border-purple-100/70">
                           <div>
                             <label className="block text-[11px] font-semibold text-slate-500 mb-1">
@@ -1377,9 +1388,9 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
                             />
                           </div>
                         </div>
-                      )}
+                      </SmoothCollapse>
                     </div>
-                  )}
+                  </SmoothCollapse>
                 </div>
               </>
             )}

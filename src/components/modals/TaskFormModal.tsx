@@ -17,7 +17,9 @@ import { findCategoryByTaskValue, getDefaultCategoryValue } from '@/utils/catego
 import { playCheckSound, playUncheckSound } from '@/utils/audio';
 import { CHIP_ICON_OPTIONS, TaskSmartChip, autoDetectLinkChip } from '@/components/tasks/TaskSmartChip';
 import { SubtaskDateControl } from '@/components/tasks/SubtaskDateControl';
+import { SmoothCollapse } from '@/components/ui/SmoothCollapse';
 import { useLanguage } from '@/context/LanguageContext';
+import { useModalTransition } from '@/hooks/useModalTransition';
 
 export interface TaskFormSubmitData {
   title: string;
@@ -145,7 +147,8 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, isSubmitting, onClose]);
 
-  if (!isOpen) return null;
+  const { shouldRender, backdropClass, panelClass } = useModalTransition(isOpen);
+  if (!shouldRender) return null;
 
   const isEdit = mode === 'edit';
   const idPrefix = isEdit ? 'edit-' : '';
@@ -299,7 +302,7 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
   return createPortal(
     <div
       data-task-form-modal="true"
-      className="fixed inset-0 bg-gradient-to-b from-slate-950/45 via-purple-950/30 to-slate-950/45 backdrop-blur-sm flex items-center justify-center z-[9999] p-2.5 sm:p-4 overflow-hidden"
+      className={`${backdropClass} fixed inset-0 bg-gradient-to-b from-slate-950/45 via-purple-950/30 to-slate-950/45 backdrop-blur-sm flex items-center justify-center z-[9999] p-2.5 sm:p-4 overflow-hidden`}
       onClick={(e) => {
         if (e.target === e.currentTarget && !isSubmitting) onClose();
       }}
@@ -308,7 +311,7 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-label={isEdit ? t.tasks.editTask : pick('Add New Task', 'เพิ่มงานใหม่')}
-        className="modal-enter w-full max-w-lg max-h-[92dvh] sm:max-h-[86dvh] flex flex-col bg-[#f1e9fa] border border-purple-300/80 rounded-3xl shadow-[0_24px_60px_rgba(59,7,100,0.34)] overflow-hidden"
+        className={`${panelClass} w-full max-w-lg max-h-[92dvh] sm:max-h-[86dvh] flex flex-col bg-[#f1e9fa] border border-purple-300/80 rounded-3xl shadow-[0_24px_60px_rgba(59,7,100,0.34)] overflow-hidden`}
       >
         <form onSubmit={handleFormSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
           {/* Unified Modal Hero Header */}
@@ -692,7 +695,7 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
                 </div>
               </button>
 
-              {isLinkExpanded && (
+              <SmoothCollapse isOpen={isLinkExpanded}>
                 <div className="px-3.5 sm:px-4 pb-3.5 sm:pb-4 pt-1 border-t border-purple-100/80 space-y-3">
                   <div className="flex items-center gap-2 pt-2">
                     <input
@@ -724,7 +727,7 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
                     )}
                   </div>
 
-                  {formData.linkUrl.trim() !== '' && (
+                  <SmoothCollapse isOpen={formData.linkUrl.trim() !== ''}>
                     <div className="space-y-2.5 pt-2 border-t border-purple-100/70">
                       <div>
                         <label className="block text-[11px] font-semibold text-slate-500 mb-1">
@@ -788,9 +791,9 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
                         />
                       </div>
                     </div>
-                  )}
+                  </SmoothCollapse>
                 </div>
-              )}
+              </SmoothCollapse>
             </div>
           </div>
 

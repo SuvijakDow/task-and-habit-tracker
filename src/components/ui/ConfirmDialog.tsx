@@ -2,6 +2,7 @@ import React from 'react';
 import { createPortal } from 'react-dom';
 import { AlertTriangle } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
+import { useModalTransition } from '@/hooks/useModalTransition';
 
 interface ConfirmDialogProps {
   isOpen: boolean;
@@ -54,7 +55,8 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   onCancel,
 }) => {
   const { pick } = useLanguage();
-  if (!isOpen) return null;
+  const { shouldRender, backdropClass, panelClass } = useModalTransition(isOpen);
+  if (!shouldRender) return null;
 
   const resolvedConfirmLabel = confirmLabel ?? pick('Confirm', 'ยืนยัน');
   const resolvedCancelLabel = cancelLabel ?? pick('Cancel', 'ยกเลิก');
@@ -64,13 +66,13 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
 
   return createPortal(
     <div
-      className={`fixed inset-0 bg-gradient-to-b from-slate-950/35 via-purple-900/20 to-fuchsia-900/30 backdrop-blur-0 sm:backdrop-blur-[2px] flex items-center justify-center ${zIndexClass} p-4`}
+      className={`${backdropClass} fixed inset-0 bg-gradient-to-b from-slate-950/35 via-purple-900/20 to-fuchsia-900/30 backdrop-blur-0 sm:backdrop-blur-[2px] flex items-center justify-center ${zIndexClass} p-4`}
       onClick={() => {
         if (!isLoading) onCancel();
       }}
     >
       <div
-        className={`modal-enter max-w-sm w-full max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl border bg-white/95 backdrop-blur-none sm:backdrop-blur-xl p-5 sm:p-6 ${styles.cardBorder}`}
+        className={`${panelClass} max-w-sm w-full max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl border bg-white/95 backdrop-blur-none sm:backdrop-blur-xl p-5 sm:p-6 ${styles.cardBorder}`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-4">

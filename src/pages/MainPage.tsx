@@ -149,6 +149,11 @@ export function MainPage({
     },
   ];
 
+  const activeNavIndex = Math.max(
+    0,
+    navItems.findIndex((item) => item.key === currentPage)
+  );
+
   return (
     <div className="min-h-screen">
       {/* Sticky Unified Top Navbar (aligned pixel-for-pixel with max-w-7xl page content) */}
@@ -185,11 +190,19 @@ export function MainPage({
             </div>
           </button>
 
-          {/* Center (Desktop md+): Integrated Segmented Navigation Tabs */}
+          {/* Center (Desktop md+): Integrated Segmented Navigation Tabs with Sliding Pill */}
           <nav
             aria-label="Primary navigation"
-            className="app-nav-tabs hidden md:grid grid-cols-3 items-center gap-1 p-1 rounded-2xl bg-white/[0.07] border border-white/10 shadow-inner w-full max-w-[420px] lg:max-w-[460px]"
+            className="app-nav-tabs relative hidden md:grid grid-cols-3 items-center gap-1 p-1 rounded-2xl bg-white/[0.07] border border-white/10 shadow-inner w-full max-w-[420px] lg:max-w-[460px]"
           >
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1 bottom-1 left-1 rounded-xl bg-gradient-to-r from-purple-600 via-fuchsia-600 to-pink-500 shadow-md shadow-purple-500/35 border border-white/20 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+              style={{
+                width: 'calc((100% - 16px) / 3)',
+                transform: `translate3d(calc(${activeNavIndex} * (100% + 4px)), 0, 0)`,
+              }}
+            />
             {navItems.map((item) => {
               const isActive = currentPage === item.key;
               return (
@@ -201,9 +214,9 @@ export function MainPage({
                   onMouseEnter={() => prefetchPage(item.key)}
                   onFocus={() => prefetchPage(item.key)}
                   title={`${item.label} (Shortcut: ${item.shortcut})`}
-                  className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs lg:text-sm font-bold transition-all duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 whitespace-nowrap ${
+                  className={`relative z-10 inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs lg:text-sm font-bold transition-colors duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 whitespace-nowrap ${
                     isActive
-                      ? 'app-nav-tab-active bg-gradient-to-r from-purple-600 via-fuchsia-600 to-pink-500 text-white shadow-md shadow-purple-500/35 border border-white/20'
+                      ? 'app-nav-tab-active text-white border border-transparent'
                       : 'app-nav-tab text-purple-200/85 hover:text-white hover:bg-white/10 border border-transparent'
                   }`}
                 >
@@ -243,12 +256,20 @@ export function MainPage({
         </div>
       </header>
 
-      {/* Mobile Floating Glass Pill Dock (< md) */}
+      {/* Mobile Floating Glass Pill Dock (< md) with Sliding Indicator */}
       <nav
         aria-label="Mobile navigation"
         className="mobile-bottom-nav md:hidden fixed inset-x-3 bottom-[max(0.65rem,env(safe-area-inset-bottom))] z-40 max-w-md mx-auto rounded-2xl bg-[#14082e]/95 backdrop-blur-xl border border-purple-400/35 shadow-[0_12px_36px_rgba(15,23,42,0.5)] p-1.5"
       >
-        <div className="grid grid-cols-3 gap-1">
+        <div className="relative grid grid-cols-3 gap-1">
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-0 bottom-0 left-0 rounded-xl bg-gradient-to-r from-purple-600 via-fuchsia-600 to-pink-500 shadow-md shadow-purple-600/35 border border-white/20 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+            style={{
+              width: 'calc((100% - 8px) / 3)',
+              transform: `translate3d(calc(${activeNavIndex} * (100% + 4px)), 0, 0)`,
+            }}
+          />
           {navItems.map((item) => {
             const isActive = currentPage === item.key;
             return (
@@ -258,9 +279,9 @@ export function MainPage({
                 data-sound="switch"
                 onClick={() => handlePageChange(item.key)}
                 onTouchStart={() => prefetchPage(item.key)}
-                className={`min-h-[44px] rounded-xl px-2 py-1.5 text-[11px] font-bold transition-all duration-150 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 ${
+                className={`relative z-10 min-h-[44px] rounded-xl px-2 py-1.5 text-[11px] font-bold transition-colors duration-150 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 ${
                   isActive
-                    ? 'app-nav-tab-active bg-gradient-to-r from-purple-600 via-fuchsia-600 to-pink-500 text-white shadow-md shadow-purple-600/35 border border-white/20'
+                    ? 'app-nav-tab-active text-white border border-transparent'
                     : 'app-nav-tab bg-transparent text-purple-100/90 hover:text-white hover:bg-white/10 border border-transparent'
                 }`}
                 aria-label={item.label}

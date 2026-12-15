@@ -3,6 +3,7 @@ import { ShieldAlert, Upload } from 'lucide-react';
 import { BackupImportMode } from '@/services/backupService';
 import { showToast } from '@/components/ui/Toast';
 import { useLanguage } from '@/context/LanguageContext';
+import { useModalTransition } from '@/hooks/useModalTransition';
 
 interface ImportBackupDialogProps {
   isOpen: boolean;
@@ -24,8 +25,9 @@ export const ImportBackupDialog: React.FC<ImportBackupDialogProps> = ({
   const { t, pick } = useLanguage();
   const [isDraggingOver, setIsDraggingOver] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const { shouldRender, backdropClass, panelClass } = useModalTransition(isOpen);
 
-  if (!isOpen) return null;
+  if (!shouldRender) return null;
 
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();
@@ -66,8 +68,13 @@ export const ImportBackupDialog: React.FC<ImportBackupDialogProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm">
-      <div className="modal-enter w-full max-w-lg rounded-2xl border border-blue-200 bg-white p-5 shadow-2xl space-y-4">
+    <div
+      className={`${backdropClass} fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm`}
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !isImporting) onClose();
+      }}
+    >
+      <div className={`${panelClass} w-full max-w-lg rounded-2xl border border-blue-200 bg-white p-5 shadow-2xl space-y-4`}>
         <div className="flex items-center gap-3 text-blue-700 font-bold">
           <Upload size={20} />
           <span>{pick('Import Data Backup', 'นำเข้าไฟล์ Backup')}</span>

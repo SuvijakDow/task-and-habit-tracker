@@ -1,6 +1,7 @@
 import React from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
+import { useModalTransition } from '@/hooks/useModalTransition';
 
 interface DeleteAccountDialogProps {
   isOpen: boolean;
@@ -30,7 +31,8 @@ export const DeleteAccountDialog: React.FC<DeleteAccountDialogProps> = ({
   onConfirm,
 }) => {
   const { t, pick } = useLanguage();
-  if (!isOpen) return null;
+  const { shouldRender, backdropClass, panelClass } = useModalTransition(isOpen);
+  if (!shouldRender) return null;
 
   const canDelete =
     !isDeleting &&
@@ -38,8 +40,13 @@ export const DeleteAccountDialog: React.FC<DeleteAccountDialogProps> = ({
     (!usesPasswordProvider || deletePassword.trim().length > 0);
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm">
-      <div className="modal-enter w-full max-w-md rounded-2xl border border-rose-100 bg-white p-5 shadow-2xl sm:p-6">
+    <div
+      className={`${backdropClass} fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm`}
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !isDeleting) onCancel();
+      }}
+    >
+      <div className={`${panelClass} w-full max-w-md rounded-2xl border border-rose-100 bg-white p-5 shadow-2xl sm:p-6`}>
         <div className="flex items-start gap-3">
           <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-rose-100 text-rose-600">
             <AlertTriangle size={20} />

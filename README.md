@@ -35,7 +35,7 @@ A fast, modular productivity web application for managing period-based tasks, da
 
 ### 📊 Dual-Mode Analytics (Bento Dashboard)
 - 🔀 **Habits & Tasks in One View** — Switch seamlessly between **Habits Analytics** (14-day momentum, 90-day weekday rhythm, Today's Pace, Top Performer / Needs Focus) and **Tasks Analytics** (completion mastery, deadline health, 7-day workload, priority radar).
-- 🧩 **Independent 2-Column Masonry & Full Heatmaps** — Cards stack cleanly with zero gaps; **Full Heatmap** expands full-width in place, with a floating **`Collapse Heatmaps`** pill when 2+ are open.
+- 🧩 **Independent 2-Column Masonry & FLIP Full Heatmaps** — Cards stack cleanly with zero gaps; **Full Heatmap** expands full-width in place via zero-distortion Web Animations **FLIP**, with a floating **`Collapse Heatmaps`** pill when 2+ are open.
 - ✏️ **Editable History** — GitHub-style contribution heatmap with clickable past cells (`Completed`, `Partial`, `Not Scheduled`, `Missed`) and instant optimistic updates.
 
 ### 🎨 Customization, Audio & PWA
@@ -44,6 +44,7 @@ A fast, modular productivity web application for managing period-based tasks, da
 - 🌐 **Thai / English Localization (`EN / ไทย`)** — Instant live-preview language switching in Settings (plus quick toggle on the login screen), natural Thai + loanword phrasing, AD-year dates, and cloud sync across devices.
 - 🧭 **Unified Sticky Navbar & Floating Mobile Dock** — Single-bar Desktop header with `1`/`2`/`3` tab shortcuts, mobile profile + email header, and a theme-matched floating dock on Mobile/iPad.
 - 🔤 **Thai-Optimized Typography & Live Preview** — 11 curated Thai/English fonts (incl. *IBM Plex Sans Thai*, *Bai Jamjuree*, *Prompt*, *Kanit*) with **Font Weight** & **Letter Spacing** tuning, non-interactive live mini-app preview, and one-click Reset to defaults.
+- ✨ **Fluid Motion & Mobile-First Polish** — Zero-distortion **FLIP** animations (Full Heatmap expansion & optimistic task/habit list glide), **CSS Grid `<SmoothCollapse>`** accordions, GPU **sliding pill** indicators across tabs, tactile spring-pop checks/stars, smooth modal enter/exit (`useModalTransition`), and ultra-clean 2-line mobile cards with tap-to-expand notes/links & icon-only Smart Chips.
 - 🔊 **Tactile Sound Engine** — 4 Web Audio themes (*Soft Bubble*, *Crisp Minimal*, *Playful Chime*, *Muted*) with volume slider and GPU click-spark effects.
 - 📱 **Installable PWA & JSON Backup v2.5** — Fullscreen standalone PWA for iPadOS/iOS & Android, plus mobile-safe JSON **Export / Replace / Merge** backups covering all tasks, routines, habits, and Settings (profile, language, typography, 4-theme state & audio).
 
@@ -136,6 +137,8 @@ src/
 │   ├── AuthContext.tsx                 # Firebase Auth state & user profile synchronization
 │   ├── DataRefreshContext.tsx          # Cross-page refresh coordination
 │   └── LanguageContext.tsx             # Reactive Thai/English language provider & useLanguage() hook
+├── hooks/
+│   └── useModalTransition.ts           # Zero-flicker modal mount/unmount & smooth enter/exit lifecycle hook
 ├── i18n/
 │   ├── types.ts                        # Strongly-typed translation dictionary schema
 │   ├── en.ts / th.ts                   # English & natural Thai UI dictionaries
@@ -147,6 +150,7 @@ src/
 │   ├── categoryUtils.ts                # O(1) category map builder, display resolver & error mapping
 │   ├── colorUtils.ts                   # Shared hex validation, rgba conversion & contrast helpers
 │   ├── dateUtils.ts                    # Local date coercion, formatting & deadline status helpers
+│   ├── flipAnimation.ts                # Zero-distortion Web Animations FLIP layout & list-glide engine
 │   ├── fontUtils.ts                    # Curated Thai/English font registry (incl. IBM Plex Sans Thai) & Weight/Spacing controls
 │   ├── gradientUtils.ts                # 2-axis Light/Dark × Solid/Gradient theme engine, View Transitions & PWA theme-color sync
 │   ├── habitSchedule.ts                # Pure habit time-slot, schedule formatting & sorting helpers
@@ -164,7 +168,7 @@ src/
 │   ├── taskService.ts                  # Task CRUD, subtask normalization & date-aware duplication
 │   └── userService.ts                  # User profile CRUD & avatar upload/normalization
 ├── components/
-│   ├── ui/                             # Shared primitives (ConfirmDialog, Toast, ClickSparkEffect, GlobalSoundEffects, TimePickerInput)
+│   ├── ui/                             # Shared primitives (SmoothCollapse, ConfirmDialog, Toast, ClickSparkEffect, GlobalSoundEffects, TimePickerInput)
 │   ├── tasks/                          # TaskItem, TasksTable, TasksFilterBar, TaskDeadlineFocusSidebar, TaskSmartChip, SubtaskDateControl
 │   │   └── calendar/                   # TaskCalendarModal, CalendarMonthView, CalendarDayInspector, CalendarWeekView, CalendarMonthYearPicker, CalendarDragOverlay, useCalendarDrag, useCalendarSwipe
 │   ├── habits/                         # HabitCard, HabitFormModal, HabitsTable, HabitTimeline, ContributionHeatmap, RoutineSelectorDropdown

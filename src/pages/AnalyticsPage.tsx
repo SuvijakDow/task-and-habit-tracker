@@ -1,4 +1,4 @@
-import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Activity,
@@ -33,6 +33,7 @@ import { getUserCategories } from '@/services/categoryService';
 import { getUserTaskPresets } from '@/services/taskPresetService';
 import { Category, DailyHabit, getHabitSetIds, HabitSet, Task, TaskPreset } from '@/types';
 import { getHabitColorHex } from '@/utils/colorUtils';
+import { FlipSnapshot, captureFlipSnapshot, playFlipSnapshot } from '@/utils/flipAnimation';
 import { resolveHabitForRoutine } from '@/utils/habitSchedule';
 import {
   computeHabitMetrics,
@@ -109,6 +110,8 @@ export function AnalyticsPage() {
   const [isCleanupConfirmOpen, setIsCleanupConfirmOpen] = useState(false);
   const [isCleaningOrphans, setIsCleaningOrphans] = useState(false);
   const [expandedHeatmapIds, setExpandedHeatmapIds] = useState<Set<string>>(() => new Set());
+  const habitCardsContainerRef = useRef<HTMLDivElement>(null);
+  const pendingFlipRef = useRef<{ snapshot: FlipSnapshot; priorityId: string | null } | null>(null);
   const [isDesktopTwoCol, setIsDesktopTwoCol] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.matchMedia('(min-width: 1024px)').matches : false
   );
@@ -122,27 +125,51 @@ export function AnalyticsPage() {
     return () => mq.removeEventListener('change', handleChange);
   }, []);
 
+  useLayoutEffect(() => {
+    const pending = pendingFlipRef.current;
+    if (!pending) return;
+    pendingFlipRef.current = null;
+
+    let scrollTarget: HTMLElement | null = null;
+    if (pending.priorityId && expandedHeatmapIds.has(pending.priorityId)) {
+      const el = habitCardsContainerRef.current?.querySelector<HTMLElement>(
+        `[data-habit-card-id="${pending.priorityId}"]`
+      );
+      if (el) {
+        const finalRect = el.getBoundingClientRect();
+        if (finalRect.top < 76 || finalRect.bottom > window.innerHeight - 24) {
+          scrollTarget = el;
+        }
+      }
+    }
+
+    playFlipSnapshot(habitCardsContainerRef.current, pending.snapshot, {
+      duration: 380,
+      easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+      borderRadiusPx: 16,
+      priorityId: pending.priorityId,
+    });
+
+    if (scrollTarget) {
+      scrollTarget.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  }, [expandedHeatmapIds]);
+
   const handleToggleFullHeatmap = useCallback((habitId: string) => {
-    let willExpand = false;
+    const snapshot = captureFlipSnapshot(habitCardsContainerRef.current);
+    if (snapshot) {
+      pendingFlipRef.current = { snapshot, priorityId: habitId };
+    }
+
     setExpandedHeatmapIds((prev) => {
       const next = new Set(prev);
       if (next.has(habitId)) {
         next.delete(habitId);
       } else {
         next.add(habitId);
-        willExpand = true;
       }
       return next;
     });
-
-    if (willExpand) {
-      window.requestAnimationFrame(() => {
-        window.requestAnimationFrame(() => {
-          const el = document.querySelector(`[data-habit-card-id="${habitId}"]`);
-          el?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        });
-      });
-    }
   }, []);
 
   const loadAnalytics = useCallback(
@@ -618,6 +645,10 @@ export function AnalyticsPage() {
   );
 
   const handleCollapseAllHeatmaps = useCallback(() => {
+    const snapshot = captureFlipSnapshot(habitCardsContainerRef.current);
+    if (snapshot) {
+      pendingFlipRef.current = { snapshot, priorityId: null };
+    }
     setExpandedHeatmapIds(new Set());
     playActionSound();
   }, []);
@@ -712,20 +743,28 @@ export function AnalyticsPage() {
               </button>
             </div>
 
-            {/* Dual-Mode Segmented Capsule */}
+            {/* Dual-Mode Segmented Capsule with Sliding Pill */}
             <div
               role="tablist"
               aria-label="Analytics Mode"
-              className="grid grid-cols-2 p-1 rounded-2xl bg-black/25 border border-white/15 backdrop-blur-md w-full sm:w-auto sm:min-w-[260px]"
+              className="relative grid grid-cols-2 p-1 rounded-2xl bg-black/25 border border-white/15 backdrop-blur-md w-full sm:w-auto sm:min-w-[260px]"
             >
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1 bottom-1 left-1 rounded-xl bg-gradient-to-r from-purple-500 via-fuchsia-500 to-pink-500 shadow-md shadow-pink-500/30 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+                style={{
+                  width: 'calc((100% - 8px) / 2)',
+                  transform: `translate3d(${activeMode === 'tasks' ? '100%' : '0%'}, 0, 0)`,
+                }}
+              />
               <button
                 type="button"
                 role="tab"
                 data-sound="switch"
                 aria-selected={activeMode === 'habits'}
                 onClick={() => setActiveMode('habits')}
-                className={`flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all ${activeMode === 'habits'
-                  ? 'bg-gradient-to-r from-purple-500 via-fuchsia-500 to-pink-500 text-white shadow-md shadow-pink-500/30'
+                className={`relative z-10 flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-colors ${activeMode === 'habits'
+                  ? 'text-white'
                   : 'text-purple-200 hover:text-white hover:bg-white/10'
                   }`}
               >
@@ -742,8 +781,8 @@ export function AnalyticsPage() {
                 data-sound="switch"
                 aria-selected={activeMode === 'tasks'}
                 onClick={() => setActiveMode('tasks')}
-                className={`flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all ${activeMode === 'tasks'
-                  ? 'bg-gradient-to-r from-purple-500 via-fuchsia-500 to-pink-500 text-white shadow-md shadow-pink-500/30'
+                className={`relative z-10 flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-colors ${activeMode === 'tasks'
+                  ? 'text-white'
                   : 'text-purple-200 hover:text-white hover:bg-white/10'
                   }`}
               >
@@ -1341,7 +1380,7 @@ export function AnalyticsPage() {
                   );
 
                   return (
-                    <div className="flex flex-col gap-4">
+                    <div ref={habitCardsContainerRef} className="flex flex-col gap-4">
                       {sections.map((section) =>
                         section.type === 'full' ? (
                           <div key={`full-${section.habit.id}`} className="w-full">
@@ -1366,7 +1405,7 @@ export function AnalyticsPage() {
                   );
                 })()
               ) : (
-                <div className="flex flex-col gap-3.5 sm:gap-4 list-stagger">
+                <div ref={habitCardsContainerRef} className="flex flex-col gap-3.5 sm:gap-4 list-stagger">
                   {habitsToDisplay.map((habit) => (
                     <HabitAnalyticsCard
                       key={habit.id}
@@ -1427,7 +1466,7 @@ export function AnalyticsPage() {
             type="button"
             data-sound="switch"
             onClick={handleCollapseAllHeatmaps}
-            className="fixed right-4 bottom-24 lg:bottom-6 lg:right-6 z-[9980] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#1e0b45]/95 hover:bg-purple-800 text-white text-xs font-bold shadow-[0_10px_28px_rgba(30,11,69,0.45)] border border-purple-400/35 backdrop-blur-md transition-all hover:-translate-y-0.5 active:scale-95"
+            className="modal-enter fixed right-4 bottom-24 lg:bottom-6 lg:right-6 z-[9980] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#1e0b45]/95 hover:bg-purple-800 text-white text-xs font-bold shadow-[0_10px_28px_rgba(30,11,69,0.45)] border border-purple-400/35 backdrop-blur-md transition-all hover:-translate-y-0.5 active:scale-95"
             title="Collapse all expanded heatmaps"
           >
             <Minimize2 className="w-3.5 h-3.5 text-pink-300 shrink-0" />

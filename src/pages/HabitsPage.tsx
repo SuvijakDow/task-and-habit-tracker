@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo, useRef, useDeferredValue } from 'react';
+import { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef, useDeferredValue } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Activity,
@@ -24,6 +24,7 @@ import { DailyHabit, HabitSet, RoutineHabitConfig, getHabitSetIds } from '@/type
 import { useAuth } from '@/context/AuthContext';
 import { useDataRefresh } from '@/context/DataRefreshContext';
 import { useLanguage } from '@/context/LanguageContext';
+import { SmoothCollapse } from '@/components/ui/SmoothCollapse';
 import {
   addHabitToRoutine,
   copyHabitsToRoutine,
@@ -46,6 +47,8 @@ import {
 } from '@/services/habitSetService';
 import { getTodayDateString } from '@/utils/dateUtils';
 import { getHabitColorHex } from '@/utils/colorUtils';
+import { FlipSnapshot, captureFlipSnapshot, playFlipSnapshot } from '@/utils/flipAnimation';
+import { useModalTransition } from '@/hooks/useModalTransition';
 import {
   buildUpdatedRoutineConfigs,
   getHabitTimeSlotsForDay,
@@ -122,6 +125,18 @@ export function HabitsPage() {
   const [isWeeklyModalOpen, setIsWeeklyModalOpen] = useState(false);
   const [deletingHabitId, setDeletingHabitId] = useState<string | null>(null);
   const [isDeleteActionBusy, setIsDeleteActionBusy] = useState(false);
+
+  // FLIP list-glide refs for Today's Habits smooth reorder / filter-out transitions
+  const todayHabitsListRef = useRef<HTMLDivElement>(null);
+  const pendingHabitFlipRef = useRef<FlipSnapshot | null>(null);
+
+  const captureTodayHabitsFlip = useCallback(() => {
+    pendingHabitFlipRef.current = captureFlipSnapshot(
+      todayHabitsListRef.current,
+      '[data-habit-row-id]',
+      'data-habit-row-id'
+    );
+  }, []);
 
   // Live clock snapshot (updates every 30s for NOW line & midnight rollover)
   const [timeSnap, setTimeSnap] = useState(getCurrentTimeSnapshot);
@@ -275,6 +290,18 @@ export function HabitsPage() {
     );
     return { habitsDueToday: dueToday, habitsOtherDays: otherDays };
   }, [filteredRoutineHabits, todayDate, todayDayIndex]);
+
+  // Play smooth FLIP list glide when today's habits filter out, complete, or delete
+  useLayoutEffect(() => {
+    const snapshot = pendingHabitFlipRef.current;
+    if (!snapshot) return;
+    pendingHabitFlipRef.current = null;
+    playFlipSnapshot(todayHabitsListRef.current, snapshot, {
+      selector: '[data-habit-row-id]',
+      idAttr: 'data-habit-row-id',
+      duration: 300,
+    });
+  }, [habitsDueToday]);
 
   // Identify the very next upcoming uncompleted habit today for the "Up Next" badge
   const upNextHabitId = useMemo(() => {
@@ -583,6 +610,7 @@ export function HabitsPage() {
         ? [...new Set([...rawHabit.completedDates, todayDate])]
         : rawHabit.completedDates.filter((d) => d !== todayDate);
 
+      captureTodayHabitsFlip();
       setHabits((prev) =>
         prev.map((h) =>
           h.id === habitId
@@ -630,6 +658,7 @@ export function HabitsPage() {
         ? rawHabit.completedDates.filter((date) => date !== todayDate)
         : [...rawHabit.completedDates, todayDate];
 
+      captureTodayHabitsFlip();
       setHabits((prev) =>
         prev.map((h) => (h.id === habitId ? { ...h, completedDates: optimisticDates } : h))
       );
@@ -662,12 +691,24 @@ export function HabitsPage() {
     [deletingHabitId, habits]
   );
   const deletingHabitRoutineCount = deletingHabit ? getHabitSetIds(deletingHabit).length : 0;
+  const isSharedDeleteOpen = Boolean(deletingHabit && deletingHabitRoutineCount > 1 && activeSet);
+  const lastSharedDeleteRef = useRef<{ habit: DailyHabit; count: number; routineName: string } | null>(null);
+  if (isSharedDeleteOpen && deletingHabit && activeSet) {
+    lastSharedDeleteRef.current = {
+      habit: deletingHabit,
+      count: deletingHabitRoutineCount,
+      routineName: activeSet.name,
+    };
+  }
+  const sharedDeleteTransition = useModalTransition(isSharedDeleteOpen);
+  const sharedDeleteDisplay = lastSharedDeleteRef.current;
 
   const handleRemoveHabitFromActiveRoutine = async () => {
     if (!user || !deletingHabit || !activeSet) return;
     try {
       setIsDeleteActionBusy(true);
       const updated = await removeHabitFromRoutine(deletingHabit, activeSet.id);
+      captureTodayHabitsFlip();
       setHabits((prev) => prev.map((h) => (h.id === updated.id ? updated : h)));
       setDeletingHabitId(null);
       playDeleteSound();
@@ -689,6 +730,7 @@ export function HabitsPage() {
     try {
       setIsDeleteActionBusy(true);
       await deleteDailyHabit(deletingHabitId);
+      captureTodayHabitsFlip();
       setHabits((prev) => prev.filter((h) => h.id !== deletingHabitId));
       setDeletingHabitId(null);
       playDeleteSound();
@@ -1207,7 +1249,7 @@ export function HabitsPage() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 xl:gap-5 items-start">
             {/* LEFT COLUMN: Habits Checklist (Hidden only on mobile when Timeline tab is active) */}
             <div
-              className={`lg:col-span-7 space-y-5 ${
+              className={`lg:col-span-7 min-w-0 space-y-5 ${
                 viewMode === 'timeline' ? 'hidden lg:block' : 'block'
               }`}
             >
@@ -1267,7 +1309,7 @@ export function HabitsPage() {
                     </div>
                   )
                 ) : (
-                  <div className="space-y-2.5 list-stagger">
+                  <div ref={todayHabitsListRef} className="space-y-2.5 list-stagger">
                     {habitsDueToday.map((habit) => (
                       <HabitCard
                         key={habit.id}
@@ -1311,8 +1353,8 @@ export function HabitsPage() {
                     />
                   </button>
 
-                  {isOtherDaysExpanded && (
-                    <div className="space-y-2.5 list-stagger">
+                  <SmoothCollapse isOpen={isOtherDaysExpanded} unmountOnExit durationMs={260}>
+                    <div className="space-y-2.5 pt-0.5">
                       {habitsOtherDays.map((habit) => (
                         <HabitCard
                           key={habit.id}
@@ -1328,7 +1370,7 @@ export function HabitsPage() {
                         />
                       ))}
                     </div>
-                  )}
+                  </SmoothCollapse>
                 </div>
               )}
             </div>
@@ -1376,15 +1418,15 @@ export function HabitsPage() {
         />
 
         {/* Delete / Remove from Routine Modal */}
-        {deletingHabit && deletingHabitRoutineCount > 1 && activeSet ? (
+        {sharedDeleteTransition.shouldRender && sharedDeleteDisplay && (
           createPortal(
             <div
-              className="fixed inset-0 bg-slate-950/60 backdrop-blur-[2px] flex items-center justify-center z-[10000] p-4"
+              className={`${sharedDeleteTransition.backdropClass} fixed inset-0 bg-slate-950/60 backdrop-blur-[2px] flex items-center justify-center z-[10000] p-4`}
               onClick={(e) => {
                 if (e.target === e.currentTarget && !isDeleteActionBusy) setDeletingHabitId(null);
               }}
             >
-              <div className="modal-enter w-full max-w-sm bg-white rounded-2xl shadow-2xl border border-purple-100 overflow-hidden p-5 space-y-4">
+              <div className={`${sharedDeleteTransition.panelClass} w-full max-w-sm bg-white rounded-2xl shadow-2xl border border-purple-100 overflow-hidden p-5 space-y-4`}>
                 <div className="flex items-start gap-3">
                   <div className="w-10 h-10 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center shrink-0">
                     <Unlink className="w-5 h-5" />
@@ -1392,8 +1434,8 @@ export function HabitsPage() {
                   <div className="min-w-0">
                     <h3 className="text-base font-bold text-slate-900">{t.habits.removeOrDeleteTitle}</h3>
                     <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                      <span className="font-bold text-slate-800">&ldquo;{deletingHabit.title}&rdquo;</span>{' '}
-                      {pick(`is shared across ${deletingHabitRoutineCount} routines.`, `ถูกใช้งานร่วมกันใน ${deletingHabitRoutineCount} Routine`)}
+                      <span className="font-bold text-slate-800">&ldquo;{sharedDeleteDisplay.habit.title}&rdquo;</span>{' '}
+                      {pick(`is shared across ${sharedDeleteDisplay.count} routines.`, `ถูกใช้งานร่วมกันใน ${sharedDeleteDisplay.count} Routine`)}
                     </p>
                   </div>
                 </div>
@@ -1407,7 +1449,7 @@ export function HabitsPage() {
                   >
                     <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-purple-900">
                       <Unlink className="w-4 h-4 text-purple-600 shrink-0" />
-                      <span className="truncate">{t.habits.removeFromRoutine} &ldquo;{activeSet.name}&rdquo;</span>
+                      <span className="truncate">{t.habits.removeFromRoutine} &ldquo;{sharedDeleteDisplay.routineName}&rdquo;</span>
                     </div>
                     <p className="text-[11px] text-purple-700/85 mt-0.5 pl-6">
                       {t.habits.removeFromRoutineDesc}
@@ -1442,17 +1484,17 @@ export function HabitsPage() {
             </div>,
             document.body
           )
-        ) : (
-          <ConfirmDialog
-            isOpen={Boolean(deletingHabitId)}
-            title={t.habits.deleteHabitTitle}
-            description={t.habits.deleteHabitDesc}
-            confirmLabel={t.common.delete}
-            tone="danger"
-            onCancel={() => setDeletingHabitId(null)}
-            onConfirm={handleDeleteHabit}
-          />
         )}
+
+        <ConfirmDialog
+          isOpen={Boolean(deletingHabitId) && !isSharedDeleteOpen}
+          title={t.habits.deleteHabitTitle}
+          description={t.habits.deleteHabitDesc}
+          confirmLabel={t.common.delete}
+          tone="danger"
+          onCancel={() => setDeletingHabitId(null)}
+          onConfirm={handleDeleteHabit}
+        />
 
         {/* Weekly Schedule Modal */}
         <WeeklyScheduleModal

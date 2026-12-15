@@ -15,6 +15,7 @@ import {
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
 import { normalizeProfilePhotoURL } from '@/services/userService';
+import { useModalTransition } from '@/hooks/useModalTransition';
 const MainPage = lazy(() => import('./MainPage').then((m) => ({ default: m.MainPage })));
 const SettingsModal = lazy(() =>
   import('@/components/settings/SettingsModal').then((m) => ({ default: m.SettingsModal }))
@@ -31,6 +32,7 @@ export function AuthPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isSignOutConfirmOpen, setIsSignOutConfirmOpen] = useState(false);
+  const signOutModal = useModalTransition(isSignOutConfirmOpen);
   const [showPassword, setShowPassword] = useState(false);
 
   // Login form state
@@ -98,9 +100,14 @@ export function AuthPage() {
         </Suspense>
 
         {/* Sign Out Confirmation Modal */}
-        {isSignOutConfirmOpen && (
-          <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
-            <div className="modal-enter w-full max-w-sm rounded-2xl border border-purple-100/90 bg-white/95 backdrop-blur-2xl p-5 sm:p-6 shadow-[0_24px_56px_rgba(120,87,255,0.25)] space-y-4">
+        {signOutModal.shouldRender && (
+          <div
+            className={`${signOutModal.backdropClass} fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm`}
+            onClick={(e) => {
+              if (e.target === e.currentTarget && !isSubmitting) setIsSignOutConfirmOpen(false);
+            }}
+          >
+            <div className={`${signOutModal.panelClass} w-full max-w-sm rounded-2xl border border-purple-100/90 bg-white/95 backdrop-blur-2xl p-5 sm:p-6 shadow-[0_24px_56px_rgba(120,87,255,0.25)] space-y-4`}>
               <div className="flex items-center gap-3">
                 <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-purple-600 via-fuchsia-600 to-pink-500 text-white shadow-md shadow-purple-500/30">
                   <LogOut size={20} />
@@ -275,14 +282,22 @@ export function AuthPage() {
         <div className="absolute -bottom-24 -right-24 w-72 h-72 sm:w-96 sm:h-96 rounded-full bg-pink-400/20 blur-3xl" />
       </div>
 
-      {/* Subtle quick language toggle on Auth screen */}
-      <div className="fixed top-3.5 right-3.5 sm:top-5 sm:right-5 z-20 inline-flex items-center p-1 rounded-xl bg-white/85 backdrop-blur-md border border-purple-200/80 shadow-sm">
+      {/* Subtle quick language toggle on Auth screen with Sliding Pill */}
+      <div className="fixed top-3.5 right-3.5 sm:top-5 sm:right-5 z-20 grid grid-cols-2 p-1 rounded-xl bg-white/85 backdrop-blur-md border border-purple-200/80 shadow-sm min-w-[84px]">
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute top-1 bottom-1 left-1 rounded-lg bg-purple-600 shadow-2xs transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+          style={{
+            width: 'calc((100% - 8px) / 2)',
+            transform: `translate3d(${lang === 'th' ? '100%' : '0%'}, 0, 0)`,
+          }}
+        />
         <button
           type="button"
           data-sound="switch"
           onClick={() => setLanguage('en')}
-          className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${
-            lang === 'en' ? 'bg-purple-600 text-white shadow-2xs' : 'text-slate-600 hover:text-purple-700'
+          className={`relative z-10 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors text-center ${
+            lang === 'en' ? 'text-white' : 'text-slate-600 hover:text-purple-700'
           }`}
         >
           EN
@@ -291,8 +306,8 @@ export function AuthPage() {
           type="button"
           data-sound="switch"
           onClick={() => setLanguage('th')}
-          className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${
-            lang === 'th' ? 'bg-purple-600 text-white shadow-2xs' : 'text-slate-600 hover:text-purple-700'
+          className={`relative z-10 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors text-center ${
+            lang === 'th' ? 'text-white' : 'text-slate-600 hover:text-purple-700'
           }`}
         >
           ไทย
@@ -499,14 +514,22 @@ export function AuthPage() {
               </h2>
             </div>
 
-            <div className="inline-flex p-1 bg-purple-50/90 rounded-xl shrink-0">
+            <div className="relative grid grid-cols-2 p-1 bg-purple-50/90 rounded-xl shrink-0">
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1 bottom-1 left-1 rounded-lg bg-white shadow-xs transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+                style={{
+                  width: 'calc((100% - 8px) / 2)',
+                  transform: `translate3d(${mode === 'signup' ? '100%' : '0%'}, 0, 0)`,
+                }}
+              />
               <button
                 type="button"
                 data-sound="switch"
                 onClick={switchToLogin}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold text-center transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 ${
+                className={`relative z-10 px-3 py-1.5 rounded-lg text-xs font-bold text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 whitespace-nowrap ${
                   mode === 'login'
-                    ? 'bg-white text-purple-800 shadow-xs'
+                    ? 'text-purple-800'
                     : 'text-slate-500 hover:text-purple-800'
                 }`}
               >
@@ -516,9 +539,9 @@ export function AuthPage() {
                 type="button"
                 data-sound="switch"
                 onClick={switchToSignup}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold text-center transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 ${
+                className={`relative z-10 px-3 py-1.5 rounded-lg text-xs font-bold text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 whitespace-nowrap ${
                   mode === 'signup'
-                    ? 'bg-white text-purple-800 shadow-xs'
+                    ? 'text-purple-800'
                     : 'text-slate-500 hover:text-purple-800'
                 }`}
               >

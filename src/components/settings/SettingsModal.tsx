@@ -63,6 +63,7 @@ import {
 } from '@/utils/audio';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { showToast } from '@/components/ui/Toast';
+import { useModalTransition } from '@/hooks/useModalTransition';
 import { ProfileSection } from './ProfileSection';
 import { AppearanceSoundSection } from './AppearanceSoundSection';
 import { DataDangerZoneTab } from './DataDangerZoneTab';
@@ -226,7 +227,8 @@ export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: Se
     setDeletePassword('');
   }, [isOpen, userProfile, user]);
 
-  if (!isOpen) return null;
+  const { shouldRender, backdropClass, panelClass } = useModalTransition(isOpen);
+  if (!shouldRender) return null;
 
   const googlePhotoURL = user?.photoURL || null;
   const normalizedGooglePhotoURL = normalizeProfilePhotoURL(googlePhotoURL);
@@ -682,12 +684,12 @@ export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: Se
 
   return (
     <div
-      className="fixed inset-0 bg-gradient-to-b from-slate-950/45 via-purple-950/30 to-slate-950/45 backdrop-blur-sm flex items-center justify-center z-50 p-2.5 sm:p-4"
+      className={`${backdropClass} fixed inset-0 bg-gradient-to-b from-slate-950/45 via-purple-950/30 to-slate-950/45 backdrop-blur-sm flex items-center justify-center z-50 p-2.5 sm:p-4`}
       onClick={(e) => {
         if (e.target === e.currentTarget && !busy) handleClose();
       }}
     >
-      <div className="modal-enter w-full max-w-3xl max-h-[92dvh] sm:max-h-[86dvh] flex flex-col bg-[#f1e9fa] border border-purple-300/80 rounded-3xl shadow-[0_24px_60px_rgba(59,7,100,0.34)] overflow-hidden">
+      <div className={`${panelClass} w-full max-w-3xl max-h-[92dvh] sm:max-h-[86dvh] flex flex-col bg-[#f1e9fa] border border-purple-300/80 rounded-3xl shadow-[0_24px_60px_rgba(59,7,100,0.34)] overflow-hidden`}>
         {/* Hero Header (matches all 3 pages & Deadline Calendar — Inverted Hierarchy in Dark Mode) */}
         <div className="modal-hero-header bg-gradient-to-br from-[#3b0764] via-[#581c87] to-[#701a75] text-white px-4 py-3.5 sm:px-6 sm:py-4 shrink-0 relative overflow-hidden">
           <div className="absolute -right-10 -bottom-10 w-40 h-40 bg-pink-500/20 rounded-full blur-2xl pointer-events-none" />
@@ -724,8 +726,23 @@ export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: Se
             </button>
           </div>
 
-          {/* Mobile Segmented Tabs (< md) */}
+          {/* Mobile Segmented Tabs (< md) with Sliding Pill */}
           <div className="relative z-10 mt-3 grid grid-cols-3 gap-1 p-1 rounded-2xl bg-black/25 border border-white/15 md:hidden">
+            <span
+              aria-hidden="true"
+              className={`pointer-events-none absolute top-1 bottom-1 left-1 rounded-xl shadow-sm transition-[transform,background-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                activeTab === 'data'
+                  ? 'bg-rose-500'
+                  : 'bg-gradient-to-r from-purple-500 to-pink-500'
+              }`}
+              style={{
+                width: 'calc((100% - 16px) / 3)',
+                transform: `translate3d(calc(${Math.max(
+                  0,
+                  navItems.findIndex((i) => i.id === activeTab)
+                )} * (100% + 4px)), 0, 0)`,
+              }}
+            />
             {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
@@ -735,11 +752,9 @@ export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: Se
                   type="button"
                   data-sound="switch"
                   onClick={() => setActiveTab(item.id)}
-                  className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-xl text-xs font-bold transition-all ${
+                  className={`relative z-10 flex items-center justify-center gap-1.5 py-2 px-2 rounded-xl text-xs font-bold transition-colors ${
                     isActive
-                      ? item.danger
-                        ? 'bg-rose-500 text-white shadow-sm'
-                        : 'bg-gradient-to-r from-purple-500 to-pink-500 text-white shadow-sm'
+                      ? 'text-white'
                       : 'text-purple-200 hover:text-white hover:bg-white/10'
                   }`}
                 >

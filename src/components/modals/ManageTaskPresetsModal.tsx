@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Edit2, Layers, Plus, Trash2, X } from 'lucide-react';
 import { TaskPreset } from '@/types';
 import { useLanguage } from '@/context/LanguageContext';
+import { useModalTransition } from '@/hooks/useModalTransition';
 
 interface ManageTaskPresetsModalProps {
   isOpen: boolean;
@@ -35,7 +36,8 @@ export const ManageTaskPresetsModal = memo(function ManageTaskPresetsModal({
     );
   }, [presets]);
 
-  if (!isOpen) return null;
+  const { shouldRender, backdropClass, panelClass } = useModalTransition(isOpen);
+  if (!shouldRender) return null;
 
   const createPreset = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -63,8 +65,13 @@ export const ManageTaskPresetsModal = memo(function ManageTaskPresetsModal({
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-slate-950/40 p-3 sm:p-4 backdrop-blur-sm">
-      <div className="modal-enter w-full max-w-md bg-white rounded-2xl shadow-2xl border border-purple-100 overflow-hidden flex flex-col max-h-[85vh]">
+    <div
+      className={`${backdropClass} fixed inset-0 z-[10000] flex items-center justify-center bg-slate-950/40 p-3 sm:p-4 backdrop-blur-sm`}
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !isSubmitting && !deletingPreset) onClose();
+      }}
+    >
+      <div className={`${panelClass} w-full max-w-md bg-white rounded-2xl shadow-2xl border border-purple-100 overflow-hidden flex flex-col max-h-[85vh]`}>
         {/* Pinned Header */}
         <div className="flex items-center justify-between border-b border-gray-100 bg-gradient-to-r from-purple-50 to-white px-5 py-4 shrink-0">
           <div className="flex items-center gap-3">

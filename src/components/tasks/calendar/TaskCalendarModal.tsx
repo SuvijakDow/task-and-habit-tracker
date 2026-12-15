@@ -41,6 +41,7 @@ import { CalendarMonthYearPicker } from './CalendarMonthYearPicker';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { playSwitchSound } from '@/utils/audio';
 import { useLanguage } from '@/context/LanguageContext';
+import { useModalTransition } from '@/hooks/useModalTransition';
 import { formatDayMonth, formatDayMonthYear, formatMonthYear } from '@/i18n';
 
 interface TaskCalendarModalProps {
@@ -441,18 +442,19 @@ export const TaskCalendarModal: React.FC<TaskCalendarModalProps> = ({
     return `${formatDayMonthYear(first, lang)} – ${formatDayMonthYear(last, lang)}`;
   }, [viewMode, anchorDate, weekDays, lang]);
 
-  if (!isOpen) return null;
+  const { shouldRender, backdropClass, panelClass } = useModalTransition(isOpen);
+  if (!shouldRender) return null;
 
   return createPortal(
     <div
-      className="fixed inset-0 bg-slate-950/45 sm:backdrop-blur-xs flex items-end sm:items-center justify-center z-[9990] p-0 sm:p-2 md:p-3 overflow-hidden"
+      className={`${backdropClass} fixed inset-0 bg-slate-950/45 sm:backdrop-blur-xs flex items-end sm:items-center justify-center z-[9990] p-0 sm:p-2 md:p-3 overflow-hidden`}
       onClick={() => {
         if (activeDrag || pendingDrop || deletingItem || shouldSuppressCalendarClick()) return;
         onClose();
       }}
     >
       <div
-        className="modal-hero-shell modal-enter w-full sm:max-w-6xl h-dvh sm:h-[94dvh] max-h-dvh sm:max-h-[calc(100dvh-1rem)] flex flex-col bg-[#3b0764] border-0 sm:ring-1 sm:ring-purple-950/30 rounded-none sm:rounded-3xl shadow-[0_24px_60px_rgba(59,7,100,0.38)] overflow-hidden"
+        className={`modal-hero-shell ${panelClass} w-full sm:max-w-6xl h-dvh sm:h-[94dvh] max-h-dvh sm:max-h-[calc(100dvh-1rem)] flex flex-col bg-[#3b0764] border-0 sm:ring-1 sm:ring-purple-950/30 rounded-none sm:rounded-3xl shadow-[0_24px_60px_rgba(59,7,100,0.38)] overflow-hidden`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Compact Single-Row Desktop / Tight Mobile Header */}

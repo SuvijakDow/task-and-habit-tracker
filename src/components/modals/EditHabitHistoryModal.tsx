@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X, CheckCircle2, CalendarOff, XCircle, Sparkles, Calendar, Loader2 } from 'lucide-react';
 import { DailyHabit } from '@/types';
@@ -7,6 +7,7 @@ import { ALL_WEEKDAYS } from '@/constants/defaults';
 import { getEffectiveHabitStartDate } from '@/utils/habitStats';
 import { useLanguage } from '@/context/LanguageContext';
 import { formatFullWeekdayDate } from '@/i18n';
+import { useModalTransition } from '@/hooks/useModalTransition';
 
 interface EditHabitHistoryModalProps {
   isOpen: boolean;
@@ -84,9 +85,19 @@ export const EditHabitHistoryModal: React.FC<EditHabitHistoryModalProps> = ({
     );
   }, [habit, dateString, isOpen]);
 
-  if (!isOpen || !habit || !dateString) return null;
+  const lastPayloadRef = useRef<{ habit: DailyHabit; dateString: string } | null>(null);
+  if (isOpen && habit && dateString) {
+    lastPayloadRef.current = { habit, dateString };
+  }
+  const effectiveHabit = habit ?? lastPayloadRef.current?.habit ?? null;
+  const effectiveDateString = dateString ?? lastPayloadRef.current?.dateString ?? null;
+  const { shouldRender, backdropClass, panelClass } = useModalTransition(
+    Boolean(isOpen && habit && dateString)
+  );
 
-  const [yearStr, monthStr, dayStr] = dateString.split('-');
+  if (!shouldRender || !effectiveHabit || !effectiveDateString) return null;
+
+  const [yearStr, monthStr, dayStr] = effectiveDateString.split('-');
   const dateObj = new Date(parseInt(yearStr, 10), parseInt(monthStr, 10) - 1, parseInt(dayStr, 10));
   const formattedDateTitle = formatFullWeekdayDate(dateObj, lang);
 
@@ -94,8 +105,8 @@ export const EditHabitHistoryModal: React.FC<EditHabitHistoryModalProps> = ({
     try {
       setIsSaving(true);
       await onSave(
-        habit.id,
-        dateString,
+        effectiveHabit.id,
+        effectiveDateString,
         selectedStatus,
         selectedStatus === 'partial' ? progressVal : undefined
       );
@@ -107,16 +118,16 @@ export const EditHabitHistoryModal: React.FC<EditHabitHistoryModalProps> = ({
     }
   };
 
-  const target = habit.dailyTargets?.[dateString] ?? habit.targetValue;
+  const target = effectiveHabit.dailyTargets?.[effectiveDateString] ?? effectiveHabit.targetValue;
 
   return createPortal(
     <div
-      className="fixed inset-0 bg-gradient-to-b from-slate-950/40 via-purple-950/25 to-slate-900/40 backdrop-blur-sm flex items-center justify-center z-[9999] p-2 sm:p-4 overflow-y-auto"
+      className={`${backdropClass} fixed inset-0 bg-gradient-to-b from-slate-950/40 via-purple-950/25 to-slate-900/40 backdrop-blur-sm flex items-center justify-center z-[9999] p-2 sm:p-4 overflow-y-auto`}
       onClick={(e) => {
         if (e.target === e.currentTarget && !isSaving) onClose();
       }}
     >
-      <div className="modal-enter w-full max-w-md max-h-[calc(100dvh-1rem)] sm:max-h-[88dvh] bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-purple-100 overflow-hidden flex flex-col my-auto">
+      <div className={`${panelClass} w-full max-w-md max-h-[calc(100dvh-1rem)] sm:max-h-[88dvh] bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-purple-100 overflow-hidden flex flex-col my-auto`}>
         {/* Header */}
         <div className="px-4 py-3 sm:px-5 sm:py-4 border-b border-purple-100 bg-gradient-to-r from-purple-50 via-pink-50/40 to-white flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
@@ -125,7 +136,7 @@ export const EditHabitHistoryModal: React.FC<EditHabitHistoryModalProps> = ({
             </div>
             <div className="min-w-0">
               <h3 className="text-sm sm:text-base font-bold text-gray-900 truncate">
-                {habit.title}
+                {effectiveHabit.title}
               </h3>
               <p className="text-[11px] sm:text-xs text-purple-700 font-semibold truncate">
                 {formattedDateTitle}
@@ -354,7 +365,7 @@ export const EditHabitHistoryModal: React.FC<EditHabitHistoryModalProps> = ({
                       style={{ width: `${Math.max(2.5, String(progressVal).length + 1.5)}ch` }}
                     />
                     <span className="text-xs font-bold text-amber-900 whitespace-nowrap px-0.5">
-                      / {target} {habit.targetUnit || ''}
+                      / {target} {effectiveHabit.targetUnit || ''}
                     </span>
                     <button
                       type="button"

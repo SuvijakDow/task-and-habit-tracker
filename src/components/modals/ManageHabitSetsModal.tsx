@@ -5,6 +5,7 @@ import { DailyHabit, HabitSet, getHabitSetIds } from '@/types';
 import { PASTEL_HABIT_COLORS } from '@/services/habitService';
 import { getHabitConfigForRoutine } from '@/utils/habitSchedule';
 import { useLanguage } from '@/context/LanguageContext';
+import { useModalTransition } from '@/hooks/useModalTransition';
 
 interface ManageHabitSetsModalProps {
   isOpen: boolean;
@@ -98,7 +99,8 @@ export const ManageHabitSetsModal: React.FC<ManageHabitSetsModalProps> = React.m
       .sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true, sensitivity: 'base' }));
   }, [habits, activeSetId]);
 
-  if (!isOpen) return null;
+  const { shouldRender, backdropClass, panelClass } = useModalTransition(isOpen);
+  if (!shouldRender) return null;
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -157,8 +159,16 @@ export const ManageHabitSetsModal: React.FC<ManageHabitSetsModalProps> = React.m
   };
 
   return createPortal(
-    <div className="fixed inset-0 bg-slate-950/60 flex items-center justify-center z-[10000] p-3 sm:p-4">
-      <div className="modal-enter w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-purple-100 overflow-hidden flex flex-col max-h-[85vh]">
+    <div
+      className={`${backdropClass} fixed inset-0 bg-slate-950/60 flex items-center justify-center z-[10000] p-3 sm:p-4`}
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !isSubmitting && !deletingSet) {
+          setIsMergeView(false);
+          onClose();
+        }
+      }}
+    >
+      <div className={`${panelClass} w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-purple-100 overflow-hidden flex flex-col max-h-[85vh]`}>
         {/* Header */}
         <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 sm:py-4 border-b border-gray-100 bg-gradient-to-r from-purple-50 via-pink-50/50 to-white shrink-0">
           <div className="flex items-center gap-3 min-w-0">

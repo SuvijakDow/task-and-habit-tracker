@@ -14,6 +14,8 @@ import {
 export interface TaskSmartChipProps {
   chip?: TaskLinkChip;
   className?: string;
+  /** On mobile (< sm), render as a sleek icon-only chip to keep card meta rows ultra-clean. */
+  compactOnMobile?: boolean;
 }
 
 const GithubIcon: React.FC<{ className?: string }> = ({ className = 'w-3.5 h-3.5' }) => (
@@ -104,7 +106,11 @@ export const autoDetectLinkChip = (rawUrl: string): { icon: string; suggestedLab
   }
 };
 
-export const TaskSmartChip: React.FC<TaskSmartChipProps> = ({ chip, className = '' }) => {
+export const TaskSmartChip: React.FC<TaskSmartChipProps> = ({
+  chip,
+  className = '',
+  compactOnMobile = false,
+}) => {
   if (!chip || !chip.url || !chip.url.trim()) return null;
 
   let formattedUrl = chip.url.trim();
@@ -123,16 +129,27 @@ export const TaskSmartChip: React.FC<TaskSmartChipProps> = ({ chip, className = 
       target="_blank"
       rel="noopener noreferrer"
       onClick={(e) => e.stopPropagation()}
-      className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[9px] sm:text-xs font-semibold bg-purple-100/90 text-purple-900 border border-purple-200/90 hover:bg-purple-200 hover:text-purple-950 hover:border-purple-300 hover:shadow-2xs transition-all duration-150 group max-w-full shrink-0 ${className}`}
-      title={formattedUrl}
+      aria-label={displayLabel}
+      className={`inline-flex items-center justify-center gap-1 sm:gap-1.5 ${
+        compactOnMobile ? 'px-1.5 sm:px-2 shrink-0 sm:shrink' : 'px-2 shrink'
+      } py-0.5 rounded-md text-[10px] sm:text-xs font-semibold bg-purple-100/90 text-purple-900 border border-purple-200/90 hover:bg-purple-200 hover:text-purple-950 hover:border-purple-300 hover:shadow-2xs transition-colors duration-150 group max-w-full min-w-0 overflow-hidden ${className}`}
+      title={`${displayLabel} — ${formattedUrl}`}
     >
       <span className="shrink-0 text-purple-600 group-hover:scale-110 transition-transform">
-        {renderChipIcon(chip.icon, 'w-3.5 h-3.5')}
+        {renderChipIcon(chip.icon, 'w-3 h-3 sm:w-3.5 sm:h-3.5')}
       </span>
-      <span className="truncate max-w-[140px] sm:max-w-[220px] font-medium">
+      <span
+        className={`${
+          compactOnMobile ? 'hidden sm:inline' : ''
+        } truncate min-w-0 font-medium`}
+      >
         {displayLabel}
       </span>
-      <ExternalLink className="w-3 h-3 text-purple-400 group-hover:text-purple-600 shrink-0 opacity-70 group-hover:opacity-100 transition-opacity" />
+      <ExternalLink
+        className={`${
+          compactOnMobile ? 'hidden sm:inline-block' : ''
+        } w-2.5 h-2.5 sm:w-3 sm:h-3 text-purple-400 group-hover:text-purple-600 shrink-0 opacity-70 group-hover:opacity-100 transition-opacity`}
+      />
     </a>
   );
 };

@@ -1,5 +1,5 @@
-import React, { useMemo } from 'react';
-import { Check, Clock, Flame, Pencil, Radio, Sparkles, Trash2 } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { Check, Clock, Flame, Link2, Pencil, Radio, Sparkles, Trash2 } from 'lucide-react';
 import { DailyHabit } from '@/types';
 import { hexToRgba } from '@/utils/colorUtils';
 import {
@@ -8,6 +8,7 @@ import {
 } from '@/utils/habitSchedule';
 import { calculateStreak } from '@/utils/habitStats';
 import { TaskSmartChip } from '@/components/tasks/TaskSmartChip';
+import { SmoothCollapse } from '@/components/ui/SmoothCollapse';
 import { useLanguage } from '@/context/LanguageContext';
 import { formatScheduledDaysLocalized } from '@/i18n';
 
@@ -37,6 +38,7 @@ export const HabitCard = React.memo(function HabitCard({
   onDelete,
 }: HabitCardProps) {
   const { lang, t, pick } = useLanguage();
+  const [isDetailExpanded, setIsDetailExpanded] = useState(false);
   const isCompletedToday =
     habit.completedDates.includes(todayDate) ||
     Boolean(
@@ -126,18 +128,28 @@ export const HabitCard = React.memo(function HabitCard({
 
   return (
     <div
-      className={`glass-card perf-list-item relative overflow-hidden rounded-2xl border transition-all duration-200 group ${cardStyleClass} hover:shadow-md`}
+      data-habit-row-id={habit.id}
+      className={`glass-card relative w-full max-w-full min-w-0 overflow-hidden rounded-2xl border transition-[box-shadow,opacity,border-color,background-color] duration-200 group ${cardStyleClass} hover:shadow-md`}
     >
       {/* Left Color Accent Bar */}
       <div
-        className="absolute left-0 top-0 bottom-0 w-1.5"
+        className="absolute left-0 top-0 bottom-0 w-1.5 transition-colors duration-200"
         style={{ backgroundColor: isCompletedToday ? '#10b981' : colorHex }}
       />
 
-      <div className="pl-3.5 pr-2.5 sm:pl-5 sm:pr-4 py-2.5 sm:py-3 flex flex-col gap-2">
-        {/* Row 1: Checkbox + Single-Line Title/Status + Right Streak & Actions */}
-        <div className="flex items-center justify-between gap-2 min-w-0">
-          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+      <div className="pl-3.5 pr-2.5 sm:pl-5 sm:pr-4 py-2.5 sm:py-3 min-w-0 w-full">
+        <div className="flex flex-col gap-1.5 sm:gap-2 min-w-0 w-full">
+        {/* Row 1: Checkbox + Single-Line Title (tap on mobile to expand full title & full Smart Chip) + Right Streak & Actions */}
+        <div
+          className={`flex justify-between gap-2 min-w-0 ${
+            isDetailExpanded ? 'items-start sm:items-center' : 'items-center'
+          }`}
+        >
+          <div
+            className={`flex gap-2.5 min-w-0 flex-1 ${
+              isDetailExpanded ? 'items-start sm:items-center' : 'items-center'
+            }`}
+          >
             <button
               type="button"
               role="checkbox"
@@ -146,9 +158,9 @@ export const HabitCard = React.memo(function HabitCard({
                 isCompletedToday ? 'incomplete' : 'completed'
               }`}
               onClick={() => onToggleCompletion(habit.id, isCompletedToday)}
-              className={`w-6 h-6 sm:w-6.5 sm:h-6.5 rounded-xl border-2 transition-all duration-200 flex items-center justify-center shrink-0 active:scale-90 ${
+              className={`w-6 h-6 sm:w-6.5 sm:h-6.5 rounded-xl border-2 transition-[background-color,border-color,box-shadow,transform] duration-200 flex items-center justify-center shrink-0 active:scale-90 ${
                 isCompletedToday
-                  ? 'bg-gradient-to-br from-emerald-500 to-teal-500 border-transparent text-white shadow-sm shadow-emerald-500/30'
+                  ? 'check-spring-pop bg-gradient-to-br from-emerald-500 to-teal-500 border-transparent text-white shadow-sm shadow-emerald-500/30'
                   : isHappeningNow
                   ? 'bg-pink-50 border-pink-400 text-transparent hover:bg-pink-100 hover:border-pink-500'
                   : 'bg-purple-50/90 border-purple-300 text-transparent hover:border-purple-500 hover:bg-purple-100'
@@ -158,9 +170,10 @@ export const HabitCard = React.memo(function HabitCard({
             </button>
 
             <h4
-              className={`text-sm sm:text-base font-extrabold tracking-tight leading-snug truncate transition-all ${
-                isCompletedToday ? 'text-slate-500 line-through' : 'text-slate-900'
-              }`}
+              onClick={() => setIsDetailExpanded((prev) => !prev)}
+              className={`text-sm sm:text-base font-extrabold tracking-tight leading-snug cursor-pointer sm:cursor-default transition-all ${
+                isDetailExpanded ? 'whitespace-normal break-words sm:truncate' : 'truncate'
+              } ${isCompletedToday ? 'text-slate-500 line-through' : 'text-slate-900'}`}
               title={habit.title}
             >
               {habit.title}
@@ -230,8 +243,8 @@ export const HabitCard = React.memo(function HabitCard({
           </div>
         </div>
 
-        {/* Row 2: Full-Width Meta Pills (uses 100% card width so Time + Days + Link fit on ONE clean line) */}
-        <div className="flex items-center gap-1.5 flex-wrap sm:pl-9">
+        {/* Row 2: Optically aligned with Title text (pl-[28px] mobile / sm:pl-[30px] desktop) + Icon-Only Smart Chip on Mobile */}
+        <div className="flex flex-wrap items-center gap-1.5 pl-[28px] sm:pl-[30px] min-w-0 w-full">
           <span
             className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10.5px] sm:text-xs font-bold border whitespace-nowrap shrink-0"
             style={{
@@ -258,20 +271,44 @@ export const HabitCard = React.memo(function HabitCard({
           {habit.linkChip?.url && (
             <TaskSmartChip
               chip={habit.linkChip}
-              className="!text-[10.5px] sm:!text-xs !py-0.5 !rounded-lg max-w-[155px] sm:max-w-[240px]"
+              compactOnMobile
+              className={`!text-[10.5px] sm:!text-xs !py-0.5 !rounded-lg sm:max-w-[240px] ${
+                isDetailExpanded ? 'hidden sm:inline-flex' : ''
+              }`}
             />
           )}
         </div>
+        </div>
+
+        {/* Mobile Tap-to-Expand Full Smart Chip Preview (zero ghost padding when closed) */}
+        {habit.linkChip?.url && (
+          <div className="sm:hidden pl-[28px] min-w-0">
+            <SmoothCollapse isOpen={isDetailExpanded} unmountOnExit durationMs={220}>
+              <div className="mt-2 rounded-2xl bg-purple-50/75 border border-purple-200/80 px-3 py-2 space-y-1.5">
+                <div className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-purple-700/85">
+                  <Link2 className="w-3 h-3 shrink-0" />
+                  <span>{pick('Attached Link', 'ลิงก์ที่แนบ')}</span>
+                </div>
+                <div className="flex items-center min-w-0">
+                  <TaskSmartChip
+                    chip={habit.linkChip}
+                    className="!text-xs !py-1 !px-2.5 !rounded-xl max-w-full"
+                  />
+                </div>
+              </div>
+            </SmoothCollapse>
+          </div>
+        )}
 
         {/* Row 3 (Optional): Compact Full-Width Quantitative Target Progress */}
         {target > 0 && (
-          <div className="sm:pl-9">
+          <div className="mt-2 sm:pl-[30px]">
             <div className="flex items-center gap-2 py-1 px-2 rounded-xl bg-purple-50/65 border border-purple-100/90">
               <div className="inline-flex items-center gap-1 bg-white border border-purple-200/90 rounded-lg p-0.5 shadow-2xs shrink-0">
                 <button
                   type="button"
                   onClick={() => onProgressChange(habit.id, currentProgress - 1)}
-                  className="w-5 h-5 sm:w-6 sm:h-6 rounded-md bg-purple-100/80 text-purple-800 font-bold hover:bg-purple-200 flex items-center justify-center text-xs sm:text-sm transition disabled:opacity-35"
+                  className="w-5 h-5 sm:w-6 sm:h-6 rounded-md bg-purple-100/80 text-purple-800 font-bold hover:bg-purple-200 active:scale-90 flex items-center justify-center text-xs sm:text-sm transition disabled:opacity-35"
                   disabled={currentProgress <= 0}
                   aria-label="Decrease progress"
                 >
@@ -305,7 +342,7 @@ export const HabitCard = React.memo(function HabitCard({
                 <button
                   type="button"
                   onClick={() => onProgressChange(habit.id, currentProgress + 1)}
-                  className="w-5 h-5 sm:w-6 sm:h-6 rounded-md bg-gradient-to-r from-purple-600 to-pink-500 text-white font-bold hover:opacity-90 flex items-center justify-center text-xs sm:text-sm transition disabled:opacity-35"
+                  className="w-5 h-5 sm:w-6 sm:h-6 rounded-md bg-gradient-to-r from-purple-600 to-pink-500 text-white font-bold hover:opacity-90 active:scale-90 flex items-center justify-center text-xs sm:text-sm transition disabled:opacity-35"
                   disabled={currentProgress >= target}
                   aria-label="Increase progress"
                 >

@@ -16,6 +16,7 @@ import { useLanguage } from '@/context/LanguageContext';
 import { hexToRgba } from '@/utils/colorUtils';
 import { buildCategoryMap, resolveCategoryDisplay } from '@/utils/categoryUtils';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { SmoothCollapse } from '@/components/ui/SmoothCollapse';
 import { TaskSmartChip } from './TaskSmartChip';
 import { SubtaskDateControl, NextSubtaskBadge } from './SubtaskDateControl';
 
@@ -63,6 +64,7 @@ const TasksTable = memo(function TasksTable({
   const [completedPageSize, setCompletedPageSize] = useState(20);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [expandedTaskIds, setExpandedTaskIds] = useState<Set<string>>(new Set());
+  const [isCompletedTableOpen, setIsCompletedTableOpen] = useState(true);
   const [isBulkRunning, setIsBulkRunning] = useState(false);
 
   const toggleExpandTask = (id: string) => {
@@ -258,17 +260,6 @@ const TasksTable = memo(function TasksTable({
                   return (
                     <tr key={t.id} className={`border-t last:border-b transition-colors ${rowBgClass} ${togglingTaskId === t.id ? 'pointer-events-none' : ''}`}>
                       <td className={`px-3.5 ${tdPaddingClass} whitespace-nowrap text-center border-r-2 border-purple-200`}>
-                        {togglingTaskId === t.id && (
-                          <div className="absolute inset-0 bg-gradient-to-br from-white/80 via-purple-50/70 to-pink-50/70 backdrop-blur-[3px] rounded-lg flex items-center justify-center z-10 pointer-events-auto">
-                            <div className="flex flex-col items-center gap-2">
-                              <div className="relative">
-                                <div className="w-6 h-6 border-4 border-purple-200 rounded-full" />
-                                <div className="absolute top-0 left-0 w-6 h-6 border-4 border-transparent border-t-purple-500 border-r-pink-500 rounded-full animate-spin" />
-                              </div>
-                              <span className="text-xs font-semibold bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent">{pick('Updating...', 'กำลังอัปเดต...')}</span>
-                            </div>
-                          </div>
-                        )}
                         <div className="relative inline-flex items-center justify-center">
                           {deadlineType === 'overdue' && (
                             <span className="absolute -left-3.5 top-1/2 -translate-y-1/2 w-1.5 h-5 rounded-r-full bg-rose-500 shadow-2xs" />
@@ -283,8 +274,8 @@ const TasksTable = memo(function TasksTable({
                             aria-label={`Mark ${t.title} as ${t.isCompleted ? 'incomplete' : 'completed'}`}
                             onClick={() => onToggleCompletion(t.id, t.isCompleted)}
                             disabled={togglingTaskId === t.id}
-                            className={`mx-auto h-5 w-5 rounded-md border-2 transition-all duration-200 flex items-center justify-center shadow-2xs ${t.isCompleted
-                              ? 'bg-gradient-to-br from-pink-400 to-purple-500 border-transparent text-white shadow-[0_4px_12px_rgba(184,109,214,0.35)]'
+                            className={`mx-auto h-5 w-5 rounded-md border-2 transition-all duration-200 active:scale-90 flex items-center justify-center shadow-2xs ${t.isCompleted
+                              ? 'bg-gradient-to-br from-pink-400 to-purple-500 border-transparent text-white shadow-[0_4px_12px_rgba(184,109,214,0.35)] check-spring-pop'
                               : 'bg-purple-50/90 border-purple-400/90 text-transparent hover:border-purple-600 hover:bg-purple-100/90'
                             } ${togglingTaskId === t.id ? 'opacity-50 cursor-not-allowed' : ''}`}
                           >
@@ -304,7 +295,7 @@ const TasksTable = memo(function TasksTable({
                             <button
                               type="button"
                               onClick={() => onToggleStar(t.id, Boolean(t.isStarred))}
-                              className={`p-1 -ml-1 rounded-lg transition-all shrink-0 shadow-2xs ${
+                              className={`p-1 -ml-1 rounded-lg transition-all active:scale-90 shrink-0 shadow-2xs ${
                                 t.isStarred
                                   ? 'bg-amber-100/90 border border-amber-300'
                                   : 'bg-amber-50/80 hover:bg-amber-100 border border-amber-200/90'
@@ -315,7 +306,7 @@ const TasksTable = memo(function TasksTable({
                               <Star
                                 className={`w-4 h-4 transition-transform duration-150 ${
                                   t.isStarred
-                                    ? 'fill-amber-400 text-amber-500 drop-shadow-[0_2px_6px_rgba(245,158,11,0.45)] scale-105'
+                                    ? 'fill-amber-400 text-amber-500 drop-shadow-[0_2px_6px_rgba(245,158,11,0.45)] scale-105 star-spring-pop'
                                     : 'text-amber-500/80 hover:text-amber-600'
                                 }`}
                               />
@@ -390,9 +381,9 @@ const TasksTable = memo(function TasksTable({
                                               type="button"
                                               role="checkbox"
                                               aria-checked={st.isCompleted}
-                                              className={`h-3.5 w-3.5 rounded border transition duration-150 flex items-center justify-center shrink-0 ${
+                                              className={`h-3.5 w-3.5 rounded border transition duration-150 active:scale-90 flex items-center justify-center shrink-0 ${
                                                 st.isCompleted
-                                                  ? 'bg-gradient-to-br from-pink-400 to-purple-500 border-transparent text-white'
+                                                  ? 'bg-gradient-to-br from-pink-400 to-purple-500 border-transparent text-white check-spring-pop'
                                                   : 'bg-white border-purple-300 text-transparent group-hover/st:border-purple-400'
                                               }`}
                                             >
@@ -650,24 +641,37 @@ const TasksTable = memo(function TasksTable({
 
       <div>
         <div className="flex items-center justify-between mb-2.5 px-1">
-          <h2 className="text-sm sm:text-base font-bold text-purple-950 flex items-center gap-2">
+          <button
+            type="button"
+            data-sound="switch"
+            onClick={() => setIsCompletedTableOpen((prev) => !prev)}
+            aria-expanded={isCompletedTableOpen}
+            className="text-sm sm:text-base font-bold text-purple-950 flex items-center gap-2 hover:opacity-85 transition cursor-pointer"
+          >
             <CheckCircle2 className="w-4.5 h-4.5 text-purple-600" />
             <span>{tr.tasks.completedTasks}</span>
             <span className="px-2.5 py-0.5 text-xs font-bold rounded-full bg-purple-100/90 text-purple-800 border border-purple-200/90 shadow-2xs">
               {filteredCompletedTasks.length}
             </span>
-          </h2>
+            <ChevronDown
+              className={`w-4 h-4 text-purple-600 transition-transform duration-200 ${
+                isCompletedTableOpen ? 'rotate-180' : ''
+              }`}
+            />
+          </button>
         </div>
-        {renderTable(completedPaged, pick('No completed tasks yet.', 'ยังไม่มีงานที่เสร็จแล้ว'), 'purple', {
-          page: completedPage,
-          totalPages: completedTotalPages,
-          pageSize: completedPageSize,
-          onPageChange: setCompletedPage,
-          onPageSizeChange: (s) => {
-            setCompletedPageSize(s);
-            setCompletedPage(1);
-          },
-        })}
+        <SmoothCollapse isOpen={isCompletedTableOpen}>
+          {renderTable(completedPaged, pick('No completed tasks yet.', 'ยังไม่มีงานที่เสร็จแล้ว'), 'purple', {
+            page: completedPage,
+            totalPages: completedTotalPages,
+            pageSize: completedPageSize,
+            onPageChange: setCompletedPage,
+            onPageSizeChange: (s) => {
+              setCompletedPageSize(s);
+              setCompletedPage(1);
+            },
+          })}
+        </SmoothCollapse>
       </div>
 
       <ConfirmDialog

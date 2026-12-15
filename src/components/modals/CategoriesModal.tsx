@@ -16,7 +16,9 @@ import { getCategoryErrorMessage } from '@/utils/categoryUtils';
 import { getReadableCategoryTextColor, hexToRgba } from '@/utils/colorUtils';
 import { playActionSound, playDeleteSound } from '@/utils/audio';
 import { showToast } from '@/components/ui/Toast';
+import { SmoothCollapse } from '@/components/ui/SmoothCollapse';
 import { useLanguage } from '@/context/LanguageContext';
+import { useModalTransition } from '@/hooks/useModalTransition';
 
 interface CategoriesModalProps {
   isOpen: boolean;
@@ -340,7 +342,8 @@ export const CategoriesModal = memo(function CategoriesModal({
     }
   };
 
-  if (!isOpen) return null;
+  const { shouldRender, backdropClass, panelClass } = useModalTransition(isOpen);
+  if (!shouldRender) return null;
 
   const isCustomNewColor = !CATEGORY_SWATCH_COLORS.some(
     (c) => c.toUpperCase() === formData.color.toUpperCase()
@@ -355,7 +358,7 @@ export const CategoriesModal = memo(function CategoriesModal({
 
   return createPortal(
     <div
-      className="fixed inset-0 bg-gradient-to-b from-slate-950/45 via-purple-950/30 to-slate-950/45 backdrop-blur-sm flex items-center justify-center z-[9999] p-2.5 sm:p-4"
+      className={`${backdropClass} fixed inset-0 bg-gradient-to-b from-slate-950/45 via-purple-950/30 to-slate-950/45 backdrop-blur-sm flex items-center justify-center z-[9999] p-2.5 sm:p-4`}
       onClick={(e) => {
         if (e.target === e.currentTarget && !busy && !deleteTarget) onClose();
       }}
@@ -364,7 +367,7 @@ export const CategoriesModal = memo(function CategoriesModal({
         role="dialog"
         aria-modal="true"
         aria-label={pick('Manage Categories', 'จัดการหมวดหมู่')}
-        className="modal-enter w-full max-w-xl max-h-[90dvh] sm:max-h-[85dvh] flex flex-col bg-[#f1e9fa] border border-purple-300/80 rounded-3xl shadow-[0_24px_60px_rgba(59,7,100,0.34)] overflow-hidden"
+        className={`${panelClass} w-full max-w-xl max-h-[90dvh] sm:max-h-[85dvh] flex flex-col bg-[#f1e9fa] border border-purple-300/80 rounded-3xl shadow-[0_24px_60px_rgba(59,7,100,0.34)] overflow-hidden`}
       >
         {/* Unified Modal Hero Header (matches Settings & Deadline Calendar across all 4 themes) */}
         <div className="modal-hero-header bg-gradient-to-br from-[#3b0764] via-[#581c87] to-[#701a75] text-white px-4 py-3.5 sm:px-5 sm:py-4 shrink-0 relative overflow-hidden">
@@ -664,7 +667,7 @@ export const CategoriesModal = memo(function CategoriesModal({
                       </div>
 
                       {/* Inline Edit Panel */}
-                      {isEditing && (
+                      <SmoothCollapse isOpen={isEditing} unmountOnExit durationMs={220}>
                         <div className="mt-3 pt-3 border-t border-purple-100 space-y-2.5">
                           <div className="flex items-center gap-2">
                             <input
@@ -791,7 +794,7 @@ export const CategoriesModal = memo(function CategoriesModal({
                             </div>
                           </div>
                         </div>
-                      )}
+                      </SmoothCollapse>
                     </div>
                   );
                 })}
