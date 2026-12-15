@@ -21,7 +21,6 @@ import {
   HabitComputedMetrics,
 } from '@/utils/habitStats';
 import { ContributionHeatmap } from '@/components/habits/ContributionHeatmap';
-import { TaskSmartChip } from '@/components/tasks/TaskSmartChip';
 import { useLanguage } from '@/context/LanguageContext';
 import { WEEKDAY_SHORT_BY_LANG, formatDayMonthYear, formatScheduledDaysLocalized } from '@/i18n';
 
@@ -204,10 +203,8 @@ export const HabitAnalyticsCard: React.FC<HabitAnalyticsCardProps> = React.memo(
             </span>
           </div>
 
-          {/* Optional Compact Chip Row (Only Routine badge(s) in All Routines, Inactive flag, or Link Chip) */}
-          {((showRoutineBadge && matchedHabitSets.length > 0) ||
-            !isPresetActive ||
-            habit.linkChip?.url) && (
+          {/* Optional Compact Chip Row (Only Routine badge(s) in All Routines or Inactive flag) */}
+          {((showRoutineBadge && matchedHabitSets.length > 0) || !isPresetActive) && (
             <div className="flex items-center gap-1.5 flex-wrap text-[10.5px] sm:text-[11px] font-semibold">
               {showRoutineBadge && matchedHabitSets.length > 0 && (
                 <>
@@ -247,8 +244,6 @@ export const HabitAnalyticsCard: React.FC<HabitAnalyticsCardProps> = React.memo(
                   {t.common.inactive}
                 </span>
               )}
-
-              {habit.linkChip?.url && <TaskSmartChip chip={habit.linkChip} />}
             </div>
           )}
         </div>

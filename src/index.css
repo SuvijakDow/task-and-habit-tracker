@@ -814,19 +814,35 @@ body::before {
   box-shadow: var(--shadow-card);
 }
 
-[data-theme="light"][data-gradient="on"] .border-rose-500\/90 {
-  box-shadow: 0 0 0 1px rgba(244, 63, 94, 0.16), 0 6px 22px rgba(244, 63, 94, 0.15);
-}
-
-[data-theme="light"][data-gradient="on"] .border-amber-400\/95 {
-  box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.18), 0 6px 22px rgba(245, 158, 11, 0.15);
-}
-
 @media (max-width: 768px), (max-height: 550px), (pointer: coarse) {
   [data-theme="light"][data-gradient="on"] .glass-card {
     background-color: rgba(255, 255, 255, 0.95);
     border-color: rgba(139, 92, 246, 0.18);
   }
+}
+
+/* Status Cards & Highlight Borders in Light + Gradient (stay crisp & clear over frosted glass) */
+[data-theme="light"][data-gradient="on"] .glass-card.border-rose-500\/90,
+[data-theme="light"][data-gradient="on"] .border-rose-500\/90 {
+  border-color: #f43f5e !important;
+  border-width: 2px !important;
+  box-shadow: 0 0 0 1px rgba(244, 63, 94, 0.18), 0 6px 22px rgba(244, 63, 94, 0.18) !important;
+}
+
+[data-theme="light"][data-gradient="on"] .glass-card.border-amber-400\/95,
+[data-theme="light"][data-gradient="on"] .border-amber-400\/95 {
+  border-color: #f59e0b !important;
+  border-width: 2px !important;
+  box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.2), 0 6px 22px rgba(245, 158, 11, 0.18) !important;
+}
+
+[data-theme="light"][data-gradient="on"] .glass-card.border-pink-400\/90 {
+  border-color: #f472b6 !important;
+}
+
+[data-theme="light"][data-gradient="on"] .glass-card.border-emerald-200\/80,
+[data-theme="light"][data-gradient="on"] .glass-card.border-emerald-200\/85 {
+  border-color: rgba(167, 243, 208, 0.9) !important;
 }
 
 /* Dark + Gradient: Muted Slate Violet Aurora + Dark Frosted Glassmorphism */

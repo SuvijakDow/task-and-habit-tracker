@@ -17,7 +17,6 @@ import { WEEKDAY_STYLES } from '@/constants/calendar';
 import { hexToRgba } from '@/utils/colorUtils';
 import { getDeadlineStatus } from '@/utils/dateUtils';
 import { computeTaskAnalytics } from '@/utils/taskStats';
-import { TaskSmartChip } from '@/components/tasks/TaskSmartChip';
 import { useLanguage } from '@/context/LanguageContext';
 import { WEEKDAY_SHORT_BY_LANG, formatDayMonth, formatShortDueDateLocalized } from '@/i18n';
 
@@ -680,8 +679,6 @@ export const TasksAnalyticsView: React.FC<TasksAnalyticsViewProps> = React.memo(
                                 {item.completedSubtasks}/{item.totalSubtasks} {pick('steps', 'ขั้น')}
                               </span>
                             )}
-
-                            {item.task.linkChip?.url && <TaskSmartChip chip={item.task.linkChip} />}
                           </div>
                         </div>
                       );
