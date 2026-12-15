@@ -307,6 +307,10 @@ export function AnalyticsPage() {
     }
   };
 
+  const handleEditHistoryDate = useCallback((habit: DailyHabit, dateString: string) => {
+    setEditingHistory({ habit, dateString });
+  }, []);
+
   // Optimistic history status edit handler
   const handleSaveHistoryStatus = async (
     habitId: string,
@@ -1373,9 +1377,7 @@ export function AnalyticsPage() {
                       onToggleFullHeatmap={handleToggleFullHeatmap}
                       onRequestReset={setResetTargetHabit}
                       isResetting={isResetting}
-                      onEditHistoryDate={(h, dateStr) =>
-                        setEditingHistory({ habit: h, dateString: dateStr })
-                      }
+                      onEditHistoryDate={handleEditHistoryDate}
                     />
                   );
 
@@ -1419,9 +1421,7 @@ export function AnalyticsPage() {
                       onToggleFullHeatmap={handleToggleFullHeatmap}
                       onRequestReset={setResetTargetHabit}
                       isResetting={isResetting}
-                      onEditHistoryDate={(h, dateStr) =>
-                        setEditingHistory({ habit: h, dateString: dateStr })
-                      }
+                      onEditHistoryDate={handleEditHistoryDate}
                     />
                   ))}
                 </div>

@@ -41,6 +41,10 @@ export function ClickSparkEffect() {
       burst.className = 'click-spark-burst';
       burst.style.transform = `translate3d(${e.clientX}px, ${e.clientY}px, 0)`;
 
+      const isTouch = e.pointerType === 'touch';
+      const rayCount = isTouch ? 4 : RAY_COUNT;
+      const dotCount = isTouch ? 2 : DOT_COUNT;
+
       // Crisp glowing expanding ring
       const ring = document.createElement('span');
       ring.className = 'click-spark-ring';
@@ -48,26 +52,28 @@ export function ClickSparkEffect() {
 
       const baseAngleDeg = Math.random() * 60;
 
-      // 6 crisp radiating spark rays
-      for (let i = 0; i < RAY_COUNT; i++) {
+      // Crisp radiating spark rays
+      for (let i = 0; i < rayCount; i++) {
         const ray = document.createElement('span');
         ray.className = 'click-spark-ray';
-        const deg = baseAngleDeg + (i * 360) / RAY_COUNT + (Math.random() - 0.5) * 14;
+        const deg = baseAngleDeg + (i * 360) / rayCount + (Math.random() - 0.5) * 14;
         const color = SPARK_COLORS[i % SPARK_COLORS.length];
 
         ray.style.setProperty('--rot', `${deg.toFixed(1)}deg`);
         ray.style.backgroundColor = color;
-        ray.style.boxShadow = `0 0 8px ${color}`;
+        if (!isTouch) {
+          ray.style.boxShadow = `0 0 8px ${color}`;
+        }
         burst.appendChild(ray);
       }
 
-      // 4 sparkling jewel dots / diamonds between the rays
-      for (let i = 0; i < DOT_COUNT; i++) {
+      // Sparkling jewel dots / diamonds between the rays
+      for (let i = 0; i < dotCount; i++) {
         const dot = document.createElement('span');
         dot.className = i % 2 === 0 ? 'click-spark-dot click-spark-diamond' : 'click-spark-dot';
 
         const angleRad =
-          ((baseAngleDeg + 30 + (i * 360) / DOT_COUNT + (Math.random() - 0.5) * 18) * Math.PI) / 180;
+          ((baseAngleDeg + 30 + (i * 360) / dotCount + (Math.random() - 0.5) * 18) * Math.PI) / 180;
         const distance = 26 + Math.random() * 14;
         const tx = Math.cos(angleRad) * distance;
         const ty = Math.sin(angleRad) * distance;
@@ -80,7 +86,9 @@ export function ClickSparkEffect() {
         dot.style.width = `${size}px`;
         dot.style.height = `${size}px`;
         dot.style.backgroundColor = color;
-        dot.style.boxShadow = `0 0 9px ${color}`;
+        if (!isTouch) {
+          dot.style.boxShadow = `0 0 9px ${color}`;
+        }
 
         burst.appendChild(dot);
       }

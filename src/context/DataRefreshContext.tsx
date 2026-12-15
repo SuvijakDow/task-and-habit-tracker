@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useCallback, ReactNode } from 'react';
+import React, { createContext, useContext, useCallback, useMemo, useRef, ReactNode } from 'react';
 
 interface DataRefreshContextType {
   refreshTasks: () => void;
@@ -7,6 +7,7 @@ interface DataRefreshContextType {
   refreshHabitSets: () => void;
   refreshCategories: () => void;
   refreshAnalytics: () => void;
+  setAnalyticsVisible: (visible: boolean) => void;
   registerRefreshTasks: (fn: () => void) => void;
   registerRefreshHabits: (fn: () => void) => void;
   registerRefreshTaskPresets: (fn: () => void) => void;
@@ -18,13 +19,15 @@ interface DataRefreshContextType {
 const DataRefreshContext = createContext<DataRefreshContextType | undefined>(undefined);
 
 export const DataRefreshProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const refreshTasksRef = React.useRef<(() => void) | null>(null);
-  const refreshHabitsRef = React.useRef<(() => void) | null>(null);
-  const refreshTaskPresetsRef = React.useRef<(() => void) | null>(null);
-  const refreshHabitSetsRef = React.useRef<(() => void) | null>(null);
-  const refreshCategoriesRef = React.useRef<(() => void) | null>(null);
-  const refreshAnalyticsRef = React.useRef<(() => void) | null>(null);
-  const analyticsTimerRef = React.useRef<number | null>(null);
+  const refreshTasksRef = useRef<(() => void) | null>(null);
+  const refreshHabitsRef = useRef<(() => void) | null>(null);
+  const refreshTaskPresetsRef = useRef<(() => void) | null>(null);
+  const refreshHabitSetsRef = useRef<(() => void) | null>(null);
+  const refreshCategoriesRef = useRef<(() => void) | null>(null);
+  const refreshAnalyticsRef = useRef<(() => void) | null>(null);
+  const analyticsTimerRef = useRef<number | null>(null);
+  const analyticsVisibleRef = useRef<boolean>(false);
+  const analyticsDirtyRef = useRef<boolean>(false);
 
   const registerRefreshTasks = useCallback((fn: () => void) => {
     refreshTasksRef.current = fn;
@@ -51,48 +54,93 @@ export const DataRefreshProvider: React.FC<{ children: ReactNode }> = ({ childre
   }, []);
 
   const refreshTasks = useCallback(() => {
-    if (refreshTasksRef.current) {
-      refreshTasksRef.current();
-    }
+    refreshTasksRef.current?.();
   }, []);
 
   const refreshHabits = useCallback(() => {
-    if (refreshHabitsRef.current) {
-      refreshHabitsRef.current();
-    }
+    refreshHabitsRef.current?.();
   }, []);
 
   const refreshTaskPresets = useCallback(() => {
-    if (refreshTaskPresetsRef.current) {
-      refreshTaskPresetsRef.current();
-    }
+    refreshTaskPresetsRef.current?.();
   }, []);
 
   const refreshHabitSets = useCallback(() => {
-    if (refreshHabitSetsRef.current) {
-      refreshHabitSetsRef.current();
-    }
+    refreshHabitSetsRef.current?.();
   }, []);
 
   const refreshCategories = useCallback(() => {
-    if (refreshCategoriesRef.current) {
-      refreshCategoriesRef.current();
-    }
+    refreshCategoriesRef.current?.();
   }, []);
 
+  /**
+   * Smart Dirty-Flag Analytics Refresh:
+   * - While the user is on Tasks or Habits, never fire 5 background Firestore queries on every checkbox tap;
+   *   simply mark Analytics dirty (0 network, 0 CPU).
+   * - When Analytics is currently visible (e.g. Settings backup import), debounce & refresh normally.
+   */
   const refreshAnalytics = useCallback(() => {
-    if (!refreshAnalyticsRef.current) return;
+    if (!analyticsVisibleRef.current || !refreshAnalyticsRef.current) {
+      analyticsDirtyRef.current = true;
+      return;
+    }
     if (analyticsTimerRef.current !== null) {
       window.clearTimeout(analyticsTimerRef.current);
     }
     analyticsTimerRef.current = window.setTimeout(() => {
       analyticsTimerRef.current = null;
+      analyticsDirtyRef.current = false;
       refreshAnalyticsRef.current?.();
     }, 450);
   }, []);
 
+  const setAnalyticsVisible = useCallback((visible: boolean) => {
+    analyticsVisibleRef.current = visible;
+    if (visible && analyticsDirtyRef.current && refreshAnalyticsRef.current) {
+      analyticsDirtyRef.current = false;
+      if (analyticsTimerRef.current !== null) {
+        window.clearTimeout(analyticsTimerRef.current);
+        analyticsTimerRef.current = null;
+      }
+      refreshAnalyticsRef.current();
+    }
+  }, []);
+
+  const value = useMemo<DataRefreshContextType>(
+    () => ({
+      refreshTasks,
+      refreshHabits,
+      refreshTaskPresets,
+      refreshHabitSets,
+      refreshCategories,
+      refreshAnalytics,
+      setAnalyticsVisible,
+      registerRefreshTasks,
+      registerRefreshHabits,
+      registerRefreshTaskPresets,
+      registerRefreshHabitSets,
+      registerRefreshCategories,
+      registerRefreshAnalytics,
+    }),
+    [
+      refreshTasks,
+      refreshHabits,
+      refreshTaskPresets,
+      refreshHabitSets,
+      refreshCategories,
+      refreshAnalytics,
+      setAnalyticsVisible,
+      registerRefreshTasks,
+      registerRefreshHabits,
+      registerRefreshTaskPresets,
+      registerRefreshHabitSets,
+      registerRefreshCategories,
+      registerRefreshAnalytics,
+    ]
+  );
+
   return (
-    <DataRefreshContext.Provider value={{ refreshTasks, refreshHabits, refreshTaskPresets, refreshHabitSets, refreshCategories, refreshAnalytics, registerRefreshTasks, registerRefreshHabits, registerRefreshTaskPresets, registerRefreshHabitSets, registerRefreshCategories, registerRefreshAnalytics }}>
+    <DataRefreshContext.Provider value={value}>
       {children}
     </DataRefreshContext.Provider>
   );

@@ -1732,7 +1732,7 @@ export function TasksPage() {
                             )}
                           </div>
 
-                          <SmoothCollapse isOpen={isCompletedExpanded} unmountOnExit durationMs={260}>
+                          <SmoothCollapse isOpen={isCompletedExpanded} durationMs={240}>
                             <div className="space-y-2.5 sm:space-y-3">
                               {visibleCompletedTasks.map((task) => (
                                 <TaskItem
@@ -1883,6 +1883,7 @@ export function TasksPage() {
         <ManageTaskPresetsModal
           isOpen={isManagePresetsOpen}
           presets={presets}
+          tasks={tasks}
           activePresetId={activePresetId}
           onClose={() => setIsManagePresetsOpen(false)}
           onActivate={handleActivatePreset}

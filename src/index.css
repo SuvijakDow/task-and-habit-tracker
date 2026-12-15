@@ -237,8 +237,6 @@ body::before {
     background-color: var(--bg-surface);
     border: 1px solid rgba(255, 255, 255, 0.84);
     border-radius: 1rem;
-    backdrop-filter: blur(14px) saturate(140%);
-    -webkit-backdrop-filter: blur(14px) saturate(140%);
     box-shadow: var(--shadow-card);
   }
 
@@ -246,6 +244,12 @@ body::before {
     background-color: var(--bg-surface);
     @apply backdrop-blur-md border-b shadow-sm;
     border-bottom-color: var(--border-subtle);
+  }
+
+  /* Isolate per-card internal layout/style changes so expanding one card never reflows siblings */
+  [data-task-card-id],
+  [data-habit-row-id] {
+    contain: layout style;
   }
 
   /* Virtualized-like paint skipping for long lists of cards */
@@ -623,13 +627,15 @@ body::before {
   }
 
   .page-enter,
-  .modal-enter,
   .fab-breathe,
   .list-stagger>* {
     animation: none !important;
     transform: none !important;
   }
 
+  /* Avoid 60fps full-screen blur repaints on mobile/touch devices during modal open & close */
+  .modal-backdrop-enter,
+  .modal-backdrop-exit,
   .glass-card,
   .glass-header {
     backdrop-filter: none !important;

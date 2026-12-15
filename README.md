@@ -1,59 +1,56 @@
-# Task & Habit Tracker ⚡
+<div align="center">
 
-A fast, modular productivity web application for managing period-based tasks, daily routines, and long-term habit analytics—engineered with **React 18**, **TypeScript**, **Vite**, **Tailwind CSS**, and **Firebase**.
+# ⚡ Task & Habit Tracker
 
-![React](https://img.shields.io/badge/React-18.2-61DAFB?logo=react&logoColor=white)
-![TypeScript](https://img.shields.io/badge/TypeScript-5.2-3178C6?logo=typescript&logoColor=white)
-![Vite](https://img.shields.io/badge/Vite-5.4-646CFF?logo=vite&logoColor=white)
-![TailwindCSS](https://img.shields.io/badge/Tailwind_CSS-3.3-38B2AC?logo=tailwindcss&logoColor=white)
-![Firebase](https://img.shields.io/badge/Firebase-10.7-FFCA28?logo=firebase&logoColor=black)
+**Period-based tasks, shared daily routines & long-term habit analytics — built for speed.**
+
+![React](https://img.shields.io/badge/React_18-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)
+![TypeScript](https://img.shields.io/badge/TypeScript_5-007ACC?style=for-the-badge&logo=typescript&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite_5-646CFF?style=for-the-badge&logo=vite&logoColor=white)
+![TailwindCSS](https://img.shields.io/badge/Tailwind_CSS-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white)
+![Firebase](https://img.shields.io/badge/Firebase_10-FFCA28?style=for-the-badge&logo=firebase&logoColor=black)
+
+![PWA](https://img.shields.io/badge/PWA-Installable-7C3AED?style=flat-square)
+![i18n](https://img.shields.io/badge/i18n-EN%20%7C%20%E0%B9%84%E0%B8%97%E0%B8%A2-EC4899?style=flat-square)
+![Themes](https://img.shields.io/badge/Themes-Light%2FDark%20%C3%97%20Solid%2FGradient-581C87?style=flat-square)
+![Backup](https://img.shields.io/badge/Backup-JSON_v2.5-10B981?style=flat-square)
+
+[Features](#-at-a-glance) · [Shortcuts](#%EF%B8%8F-shortcuts--legend) · [Quick Start](#-quick-start) · [Architecture](#-project-architecture)
+
+</div>
 
 ---
 
-## ✨ Key Features
+## ✨ At a Glance
 
-| Module | Highlights |
+| 📋 Task Hub | 🔄 Daily Habits |
 | :--- | :--- |
-| 📋 **Task Hub** | Period-based tasks, subtask deadlines, interactive **Deadline Calendar**, sticky 7-day focus radar, **Multi-Chip Link Attachments** |
-| 🔄 **Daily Habits** | Split Checklist + live **`NOW` Timeline**, shared lifetime habits with **per-routine schedules**, weekly timetable export |
-| 📊 **Analytics** | Dual-mode (`Habits \| Tasks`) Bento dashboard, 14-day momentum, weekday rhythm, editable **Contribution Heatmaps** |
-| 🎨 **Experience** | **4-Theme System (`Light \| Dark` × `Solid \| Gradient`)**, **Thai / English (`EN \| ไทย`)**, Thai-tuned typography, 4 sound themes, **PWA**, JSON Backup v2.5 |
+| • **Period & Category** workspaces (12 colors + custom picker)<br>• **Deadline Calendar** (Month / 7-Day Week, drag to Move/Copy)<br>• **Subtask Deadlines** that auto-bubble parent priority<br>• **Multi-Chip Link Attachments** (`+N` on desktop, compact pill on mobile)<br>• **List / Table** views & sticky 7-day Focus sidebar | • **Split Checklist + Live `NOW` Timeline** with 7-day strip<br>• **Shared Lifetime Habits** with per-routine schedules & targets<br>• **Library Reuse** (`Create New \| From Library`) & 1-click **Merge Duplicates**<br>• **Quantitative Goals** (`3/5 pages`) with daily target snapshots<br>• **Weekly Timetable** export to crisp **PNG / SVG** |
+
+| 📊 Bento Analytics | 🎨 Experience & Performance |
+| :--- | :--- |
+| • **Dual-Mode (`Habits \| Tasks`)** in a single view<br>• **14-Day Momentum**, 90-day weekday rhythm & Today's Pace<br>• **60fps Editable Heatmaps** (`Completed`, `Partial`, `Off`, `Missed`)<br>• **FLIP Full Heatmap** expansion in independent 2-col masonry<br>• **Dirty-Flag Sync** — zero background queries while on other tabs | • **4-Theme Engine** (`Light \| Dark` × `Solid \| Gradient`) + View Transitions<br>• **EN / ไทย Localization** & 11 Thai-tuned fonts (Weight + Spacing)<br>• **Avatar Studio** (3 inline-SVG packs + Shuffle + Upload)<br>• **Fluid Motion** (FLIP glide, `<SmoothCollapse>`, sliding pills, modal exit)<br>• **4 Web Audio Themes**, **PWA** & **JSON Backup v2.5** (Replace / Merge) |
+
+> [!TIP]
+> **Mobile-First 2-Line Cards**: On mobile & Calendar, tasks and habits stay neatly aligned to 2 lines — tap any title to smoothly expand full text, labelled notes, and multi-link attachments.
 
 ---
 
-### 📋 Task Hub & Deadline Calendar
-- 🗓️ **Interactive Deadline Calendar** — Switch between **Month** & **7-Day Week** boards with clean 2-line tap-to-expand task cards, hold-and-drag tasks/subtasks across dates to **Move** or **Duplicate**, jump years in 2 taps, and navigate smoothly via touch swipe, 2-finger trackpad swipe, `Shift + Scroll`, or arrow keys.
-- 🎯 **Split Focus Workspace** — Desktop `8:4` split pairs your task list with a sticky **Deadline Focus** sidebar (7-day mini-radar, Up Next checklist, and category filter cloud).
-- 🪜 **Smart Subtask Deadlines** — Per-subtask due dates auto-bubble parent tasks by earliest deadline and deduplicate cleanly on the calendar.
-- 🔗 **Smart Task Creation & Multi-Link Attachments** — Streamlined Hero-header task form with **Quick Date** shortcuts (`Today`, `Tomorrow`, `+7d`), collapsible **Multi-Chip Link Attachments** (`LinkChipsEditor` with platform auto-detect; Desktop shows primary chip + `+N`, Mobile/Calendar collapses to a compact counter pill), custom-color **Category Manager** with safe task reassignment, period presets, star pinning, and **List / Table** views.
-
-### 🔄 Daily Habits & Routines
-- ⏱️ **Live Split Timeline** — Checklist beside a sticky glassmorphic timeline with a live **`NOW`** line, 7-day strip, `Now` / `Next` status badges, and direct check-off.
-- 🔁 **Shared Habits, Independent Routine Schedules** — Reuse one habit across semesters/breaks to keep **continuous streaks & heatmaps**, while customizing days, time slots, and quantitative targets per routine (`routineConfigs` + `dailyTargets`).
-- 📚 **Library Reuse & Duplicate Merge** — Pull existing habits via `Create New | From Library`, copy routines on create, safely **Remove from Routine** without losing history, or **Merge Duplicates** in one click.
-- 🖼️ **Weekly Timetable Export** — Full 7-day visual grid with crisp **PNG / SVG** export.
-
-### 📊 Dual-Mode Analytics (Bento Dashboard)
-- 🔀 **Habits & Tasks in One View** — Switch seamlessly between **Habits Analytics** (14-day momentum, 90-day weekday rhythm, Today's Pace, Top Performer / Needs Focus) and **Tasks Analytics** (completion mastery, deadline health, 7-day workload, priority radar).
-- 🧩 **Independent 2-Column Masonry & FLIP Full Heatmaps** — Cards stack cleanly with zero gaps; **Full Heatmap** expands full-width in place via zero-distortion Web Animations **FLIP**, with a floating **`Collapse Heatmaps`** pill when 2+ are open.
-- ✏️ **Editable History** — GitHub-style contribution heatmap with clickable past cells (`Completed`, `Partial`, `Not Scheduled`, `Missed`) and instant optimistic updates.
-
-### 🎨 Customization, Audio & PWA
-- 🎨 **4-Theme Color System (`Light / Dark` × `Gradient On / Off`)** — Unified brand purple identity (deep violet header/hero over soft lavender-pink `#E6D7F5` canvas in Light mode; sleek Linear-style muted slate-violet `#1C192B` / `#241F36` / `#2A2440` layers + dark mobile dock in Dark mode), strict flat **Solid Mode**, and **GPU View Transitions** for butter-smooth theme switching.
-- 🐾 **Cute Minimal Profile & Avatar Studio** — Unified profile card with 3 curated pastel avatar packs (inline-SVG *Cute Mascots*, *Characters*, *Minimal Art*), one-tap **Shuffle**, Google photo switcher, and custom image upload.
-- 🌐 **Thai / English Localization (`EN / ไทย`)** — Instant live-preview language switching in Settings (plus quick toggle on the login screen), natural Thai + loanword phrasing, AD-year dates, and cloud sync across devices.
-- 🧭 **Unified Sticky Navbar & Floating Mobile Dock** — Single-bar Desktop header with `1`/`2`/`3` tab shortcuts, mobile profile + email header, and a theme-matched floating dock on Mobile/iPad.
-- 🔤 **Thai-Optimized Typography & Live Preview** — 11 curated Thai/English fonts (incl. *IBM Plex Sans Thai*, *Bai Jamjuree*, *Prompt*, *Kanit*) with **Font Weight** & **Letter Spacing** tuning, non-interactive live mini-app preview, and one-click Reset to defaults.
-- ✨ **Fluid Motion & Mobile-First Polish** — Zero-distortion **FLIP** animations (Full Heatmap expansion & optimistic task/habit list glide), **CSS Grid `<SmoothCollapse>`** accordions, GPU **sliding pill** indicators across tabs, tactile spring-pop checks/stars, smooth modal enter/exit (`useModalTransition`), and ultra-clean 2-line mobile cards with tap-to-expand notes/links & icon-only Smart Chips.
-- 🔊 **Tactile Sound Engine** — 4 Web Audio themes (*Soft Bubble*, *Crisp Minimal*, *Playful Chime*, *Muted*) with volume slider and GPU click-spark effects.
-- 📱 **Installable PWA & JSON Backup v2.5** — Fullscreen standalone PWA for iPadOS/iOS & Android, plus mobile-safe JSON **Export / Replace / Merge** backups covering all tasks, routines, habits, and Settings (profile, language, typography, 4-theme state & audio).
+### ⌨️ Shortcuts & Legend
 
 <details>
-<summary>⌨️ <b>Keyboard Shortcuts & Calendar Color Guide</b></summary>
+<summary><b>Click to view Keyboard Shortcuts & Calendar Status Colors</b></summary>
 
-- **Global Navigation (Desktop)**: `1` Tasks · `2` Daily Habits · `3` Analytics
-- **Deadline Calendar**: `←` / `→` Previous / Next · `T` Today · `M` Month View · `W` Week View · `Shift + Scroll` Flip Month/Week
-- **Calendar Status Colors**: 🔴 Overdue · 🟡 Due Today · 🟣 Upcoming · 🟢 All Done · `↳` Dashed Subtask
+<br>
+
+| Context | Shortcut | Action |
+| :--- | :--- | :--- |
+| **Global (Desktop)** | <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> | Switch `Tasks` · `Daily Habits` · `Analytics` |
+| **Calendar** | <kbd>←</kbd> <kbd>→</kbd> or <kbd>Shift</kbd> + Scroll | Previous / Next Month or Week |
+| **Calendar** | <kbd>T</kbd> / <kbd>M</kbd> / <kbd>W</kbd> | Jump to Today · Month View · Week View |
+| **Modals** | <kbd>Esc</kbd> | Cancel edit or close active dialog |
+
+**Calendar Status**: `🔴 Overdue` · `🟡 Due Today` · `🟣 Upcoming` · `🟢 All Done` · `↳ Dashed Subtask`
 
 </details>
 
@@ -61,10 +58,7 @@ A fast, modular productivity web application for managing period-based tasks, da
 
 ## 🛠️ Tech Stack
 
-- **Frontend**: React 18, TypeScript 5, Vite 5
-- **Styling**: Tailwind CSS 3, 2-Axis Light/Dark Theme Tokens, Glassmorphism & Strict Solid Mode CSS
-- **Backend & Database**: Firebase v10 (Authentication, Cloud Firestore)
-- **Utilities**: `lucide-react`, `date-fns`, `html-to-image`
+`React 18` · `TypeScript 5` · `Vite 5` · `Tailwind CSS 3` · `Firebase Auth & Firestore` · `lucide-react` · `date-fns` · `html-to-image`
 
 ---
 

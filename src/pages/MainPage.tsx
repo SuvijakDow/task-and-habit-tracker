@@ -52,8 +52,12 @@ export function MainPage({
 }: MainPageProps) {
   const [currentPage, setCurrentPage] = useState<Page>('tasks');
   const [visitedPages, setVisitedPages] = useState<Set<Page>>(() => new Set(['tasks']));
-  const { refreshAnalytics } = useDataRefresh();
+  const { setAnalyticsVisible } = useDataRefresh();
   const { t, pick } = useLanguage();
+
+  useEffect(() => {
+    setAnalyticsVisible(currentPage === 'analytics');
+  }, [currentPage, setAnalyticsVisible]);
 
   // Prefetch sibling route chunks during browser idle time for 0ms first tab switch
   useEffect(() => {
@@ -85,9 +89,6 @@ export function MainPage({
         window.scrollTo({ top: 0, behavior: 'smooth' });
         return;
       }
-      if (page === 'analytics' && visitedPages.has('analytics')) {
-        refreshAnalytics();
-      }
       startTransition(() => {
         setVisitedPages((prev) => {
           if (prev.has(page)) return prev;
@@ -98,7 +99,7 @@ export function MainPage({
         setCurrentPage(page);
       });
     },
-    [currentPage, visitedPages, refreshAnalytics]
+    [currentPage]
   );
 
   // Desktop quick tab shortcuts: press 1 (Tasks), 2 (Habits), 3 (Analytics) when not typing or in a modal

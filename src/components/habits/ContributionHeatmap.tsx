@@ -1,4 +1,4 @@
-import React, { useMemo, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useEffect, useRef, useState } from 'react';
 import {
   startOfWeek,
   endOfWeek,
@@ -33,6 +33,114 @@ interface HoveredDayInfo {
   badgeClass: string;
   editable: boolean;
 }
+
+interface PrecomputedCell {
+  dayStr: string;
+  isFuture: boolean;
+  isPast: boolean;
+  cellClass: string;
+  ariaLabel: string;
+  info: HoveredDayInfo;
+}
+
+interface HeatmapGridProps {
+  scrollRef: React.RefObject<HTMLDivElement>;
+  weeksData: PrecomputedCell[][];
+  monthLabels: Array<string | null>;
+  weekdayShort: readonly string[];
+  onHoverDay: (info: HoveredDayInfo) => void;
+  onLeaveGrid: () => void;
+  onCellClick?: (dateStr: string) => void;
+}
+
+/**
+ * Memoized pure grid sub-component so hovering individual cells NEVER re-renders
+ * the 200-365 DOM cells or recalculates date formatting.
+ */
+const HeatmapGrid = React.memo(function HeatmapGrid({
+  scrollRef,
+  weeksData,
+  monthLabels,
+  weekdayShort,
+  onHoverDay,
+  onLeaveGrid,
+  onCellClick,
+}: HeatmapGridProps) {
+  return (
+    <div
+      ref={scrollRef}
+      onMouseLeave={onLeaveGrid}
+      className="flex w-full overflow-x-auto pb-2 scrollbar-thin scrollbar-thumb-purple-200 scrollbar-track-transparent"
+    >
+      <div className="flex flex-col min-w-max mx-auto pl-1 pr-3 pt-1 pb-1">
+        {/* Month Labels */}
+        <div className="flex h-5 mb-1">
+          <div className="w-7 sm:w-8 flex-shrink-0" />
+          <div className="inline-flex gap-1">
+            {weeksData.map((_, i) => (
+              <div key={i} className="w-3 sm:w-3.5 relative">
+                {monthLabels[i] && (
+                  <span className="absolute bottom-0 left-0 text-[10px] sm:text-[11px] text-slate-500 font-semibold whitespace-nowrap">
+                    {monthLabels[i]}
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex">
+          {/* Day of Week Labels */}
+          <div className="w-7 sm:w-8 flex-shrink-0 flex flex-col gap-1 pr-2 text-[9px] sm:text-[10px] text-slate-400 font-semibold">
+            <span className="h-3 sm:h-3.5 leading-none flex items-center">{weekdayShort[0]}</span>
+            <span className="h-3 sm:h-3.5 leading-none flex items-center opacity-0">{weekdayShort[1]}</span>
+            <span className="h-3 sm:h-3.5 leading-none flex items-center">{weekdayShort[2]}</span>
+            <span className="h-3 sm:h-3.5 leading-none flex items-center opacity-0">{weekdayShort[3]}</span>
+            <span className="h-3 sm:h-3.5 leading-none flex items-center">{weekdayShort[4]}</span>
+            <span className="h-3 sm:h-3.5 leading-none flex items-center opacity-0">{weekdayShort[5]}</span>
+            <span className="h-3 sm:h-3.5 leading-none flex items-center">{weekdayShort[6]}</span>
+          </div>
+
+          {/* Heatmap Grid */}
+          <div className="inline-flex gap-1">
+            {weeksData.map((week, weekIndex) => (
+              <div key={weekIndex} className="flex flex-col gap-1">
+                {week.map((cell, dayIndex) => {
+                  if (cell.isFuture) {
+                    return (
+                      <div
+                        key={dayIndex}
+                        className="w-3 h-3 sm:w-3.5 sm:h-3.5 rounded-[3px] opacity-0 pointer-events-none"
+                      />
+                    );
+                  }
+
+                  return cell.isPast ? (
+                    <button
+                      key={dayIndex}
+                      type="button"
+                      className={cell.cellClass}
+                      aria-label={cell.ariaLabel}
+                      onMouseEnter={() => onHoverDay(cell.info)}
+                      onFocus={() => onHoverDay(cell.info)}
+                      onClick={() => onCellClick?.(cell.dayStr)}
+                    />
+                  ) : (
+                    <div
+                      key={dayIndex}
+                      className={cell.cellClass}
+                      onMouseEnter={() => onHoverDay(cell.info)}
+                    />
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+});
 
 export const ContributionHeatmap: React.FC<ContributionHeatmapProps> = React.memo(
   ({
@@ -72,6 +180,10 @@ export const ContributionHeatmap: React.FC<ContributionHeatmapProps> = React.mem
 
     const [selectedYear, setSelectedYear] = useState<number>(currentYear);
     const [hoveredDay, setHoveredDay] = useState<HoveredDayInfo | null>(null);
+
+    const handleLeaveGrid = useCallback(() => {
+      setHoveredDay(null);
+    }, []);
 
     const completedSet = useMemo(() => new Set(completedDates), [completedDates]);
     const notScheduledSet = useMemo(() => new Set(notScheduledDates || []), [notScheduledDates]);
@@ -125,7 +237,6 @@ export const ContributionHeatmap: React.FC<ContributionHeatmapProps> = React.mem
 
       for (let i = 0; i < weeks.length; i++) {
         const week = weeks[i];
-        // For the first week, anchor on the first in-range day (e.g. 27 Jul) so the starting month is shown
         const anchorDay =
           i === 0
             ? week.find((d) => d.getTime() >= trackingStartTime) || week[3]
@@ -138,7 +249,6 @@ export const ContributionHeatmap: React.FC<ContributionHeatmapProps> = React.mem
             labels[i] = label;
             lastLabelIndex = i;
           } else if (i + 1 < weeks.length && weeks[i + 1][3].getMonth() === month) {
-            // Shift label 1 column right to prevent colliding with the starting month label
             labels[i + 1] = label;
             lastLabelIndex = i + 1;
           }
@@ -147,6 +257,118 @@ export const ContributionHeatmap: React.FC<ContributionHeatmapProps> = React.mem
       }
       return labels;
     }, [weeks, trackingStartTime, lang]);
+
+    // Precompute every cell's strings & classes once per data change (zero work on hover!)
+    const weeksData = useMemo<PrecomputedCell[][]>(() => {
+      return weeks.map((week) =>
+        week.map((day) => {
+          const dayStr = format(day, 'yyyy-MM-dd');
+          const dayTime = day.getTime();
+          const isFuture = selectedYear === currentYear && dayTime > todayTime;
+
+          if (isFuture) {
+            return {
+              dayStr,
+              isFuture: true,
+              isPast: false,
+              cellClass: '',
+              ariaLabel: '',
+              info: { dateLabel: '', statusLabel: '', badgeClass: '', editable: false },
+            };
+          }
+
+          const isCompleted = completedSet.has(dayStr);
+          const isExplicitlyNotScheduled = notScheduledSet.has(dayStr);
+          const isScheduled = !isExplicitlyNotScheduled && scheduledSet.has(day.getDay());
+          const isBeforeStart = dayTime < trackingStartTime;
+          const isPast = dayTime < todayTime;
+          const isToday = dayTime === todayTime;
+
+          const loggedVal = dailyProgress?.[dayStr];
+          const dayTarget = dailyTargets?.[dayStr] ?? targetValue;
+          const hasPartialProgress =
+            !isCompleted &&
+            dayTarget !== undefined &&
+            dayTarget > 0 &&
+            loggedVal !== undefined &&
+            loggedVal > 0 &&
+            loggedVal < dayTarget;
+          const partialPercent = hasPartialProgress
+            ? Math.round((loggedVal! / dayTarget!) * 100)
+            : 0;
+
+          let cellClass =
+            'w-3 h-3 sm:w-3.5 sm:h-3.5 rounded-[3px] transition-transform duration-150 ';
+          let statusLabel = '';
+          let badgeClass = '';
+
+          if (isCompleted) {
+            cellClass +=
+              'bg-gradient-to-tr from-purple-600 to-fuchsia-400 shadow-2xs shadow-purple-500/20 ';
+            statusLabel = t.analytics.statusCompleted;
+            badgeClass = 'bg-purple-100 text-purple-800';
+          } else if (hasPartialProgress) {
+            cellClass +=
+              'bg-gradient-to-tr from-amber-400 to-purple-400 border border-purple-300/60 ';
+            statusLabel = `${t.analytics.partial} (${loggedVal}/${dayTarget}${
+              targetUnit ? ` ${targetUnit}` : ''
+            } • ${partialPercent}%)`;
+            badgeClass = 'bg-amber-100 text-amber-800';
+          } else if (isBeforeStart || isExplicitlyNotScheduled || !isScheduled) {
+            cellClass += 'bg-transparent border border-dashed border-slate-300 ';
+            statusLabel = t.analytics.statusNotScheduled;
+            badgeClass = 'bg-slate-100 text-slate-600';
+          } else if (isPast) {
+            cellClass += 'bg-rose-50/90 border border-rose-200 ';
+            statusLabel = t.analytics.missed;
+            badgeClass = 'bg-rose-100 text-rose-700';
+          } else {
+            cellClass += 'bg-slate-100 border border-slate-300 ';
+            statusLabel = t.analytics.todayInProgress;
+            badgeClass = 'bg-amber-100 text-amber-900';
+          }
+
+          if (isToday && highlightToday) {
+            cellClass += 'ring-2 ring-amber-400 ring-offset-1 ';
+          }
+          if (isPast) {
+            cellClass +=
+              'cursor-pointer hover:ring-2 hover:ring-purple-500 hover:scale-125 hover:z-10 ';
+          }
+
+          const dateLabel = formatWeekdayDayMonthYear(day, lang);
+          return {
+            dayStr,
+            isFuture: false,
+            isPast,
+            cellClass,
+            ariaLabel: `${dateLabel}: ${statusLabel}`,
+            info: {
+              dateLabel,
+              statusLabel,
+              badgeClass,
+              editable: isPast,
+            },
+          };
+        })
+      );
+    }, [
+      weeks,
+      selectedYear,
+      currentYear,
+      todayTime,
+      trackingStartTime,
+      completedSet,
+      notScheduledSet,
+      scheduledSet,
+      dailyProgress,
+      dailyTargets,
+      targetValue,
+      targetUnit,
+      highlightToday,
+      lang,
+      t,
+    ]);
 
     useEffect(() => {
       if (scrollRef.current) {
@@ -201,150 +423,16 @@ export const ContributionHeatmap: React.FC<ContributionHeatmapProps> = React.mem
           )}
         </div>
 
-        {/* Scrollable Heatmap Grid */}
-        <div
-          ref={scrollRef}
-          onMouseLeave={() => setHoveredDay(null)}
-          className="flex w-full overflow-x-auto pb-2 scrollbar-thin scrollbar-thumb-purple-200 scrollbar-track-transparent"
-        >
-          <div className="flex flex-col min-w-max mx-auto pl-1 pr-3 pt-1 pb-1">
-            {/* Month Labels */}
-            <div className="flex h-5 mb-1">
-              <div className="w-7 sm:w-8 flex-shrink-0" />
-              <div className="inline-flex gap-1">
-                {weeks.map((_, i) => (
-                  <div key={i} className="w-3 sm:w-3.5 relative">
-                    {monthLabels[i] && (
-                      <span className="absolute bottom-0 left-0 text-[10px] sm:text-[11px] text-slate-500 font-semibold whitespace-nowrap">
-                        {monthLabels[i]}
-                      </span>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="flex">
-              {/* Day of Week Labels */}
-              <div className="w-7 sm:w-8 flex-shrink-0 flex flex-col gap-1 pr-2 text-[9px] sm:text-[10px] text-slate-400 font-semibold">
-                <span className="h-3 sm:h-3.5 leading-none flex items-center">{weekdayShort[0]}</span>
-                <span className="h-3 sm:h-3.5 leading-none flex items-center opacity-0">{weekdayShort[1]}</span>
-                <span className="h-3 sm:h-3.5 leading-none flex items-center">{weekdayShort[2]}</span>
-                <span className="h-3 sm:h-3.5 leading-none flex items-center opacity-0">{weekdayShort[3]}</span>
-                <span className="h-3 sm:h-3.5 leading-none flex items-center">{weekdayShort[4]}</span>
-                <span className="h-3 sm:h-3.5 leading-none flex items-center opacity-0">{weekdayShort[5]}</span>
-                <span className="h-3 sm:h-3.5 leading-none flex items-center">{weekdayShort[6]}</span>
-              </div>
-
-              {/* Heatmap Grid */}
-              <div className="inline-flex gap-1">
-                {weeks.map((week, weekIndex) => (
-                  <div key={weekIndex} className="flex flex-col gap-1">
-                    {week.map((day, dayIndex) => {
-                      const dayStr = format(day, 'yyyy-MM-dd');
-                      const dayTime = day.getTime();
-                      const isCompleted = completedSet.has(dayStr);
-                      const isExplicitlyNotScheduled = notScheduledSet.has(dayStr);
-                      const dayOfWeek = day.getDay();
-                      const isScheduled = !isExplicitlyNotScheduled && scheduledSet.has(dayOfWeek);
-                      const isFuture = selectedYear === currentYear && dayTime > todayTime;
-                      const isBeforeStart = dayTime < trackingStartTime;
-                      const isPast = dayTime < todayTime;
-                      const isToday = dayTime === todayTime;
-
-                      const loggedVal = dailyProgress?.[dayStr];
-                      const dayTarget = dailyTargets?.[dayStr] ?? targetValue;
-                      const hasPartialProgress =
-                        !isCompleted &&
-                        dayTarget !== undefined &&
-                        dayTarget > 0 &&
-                        loggedVal !== undefined &&
-                        loggedVal > 0 &&
-                        loggedVal < dayTarget;
-                      const partialPercent = hasPartialProgress
-                        ? Math.round((loggedVal! / dayTarget!) * 100)
-                        : 0;
-
-                      if (isFuture) {
-                        return (
-                          <div
-                            key={dayIndex}
-                            className="w-3 h-3 sm:w-3.5 sm:h-3.5 rounded-[3px] opacity-0 pointer-events-none"
-                          />
-                        );
-                      }
-
-                      let cellClass =
-                        'w-3 h-3 sm:w-3.5 sm:h-3.5 rounded-[3px] transition-transform duration-150 ';
-                      let statusLabel = '';
-                      let badgeClass = '';
-
-                      if (isCompleted) {
-                        cellClass +=
-                          'bg-gradient-to-tr from-purple-600 to-fuchsia-400 shadow-2xs shadow-purple-500/20 ';
-                        statusLabel = t.analytics.statusCompleted;
-                        badgeClass = 'bg-purple-100 text-purple-800';
-                      } else if (hasPartialProgress) {
-                        cellClass +=
-                          'bg-gradient-to-tr from-amber-400 to-purple-400 border border-purple-300/60 ';
-                        statusLabel = `${t.analytics.partial} (${loggedVal}/${dayTarget}${
-                          targetUnit ? ` ${targetUnit}` : ''
-                        } • ${partialPercent}%)`;
-                        badgeClass = 'bg-amber-100 text-amber-800';
-                      } else if (isBeforeStart || isExplicitlyNotScheduled || !isScheduled) {
-                        cellClass += 'bg-transparent border border-dashed border-slate-300 ';
-                        statusLabel = t.analytics.statusNotScheduled;
-                        badgeClass = 'bg-slate-100 text-slate-600';
-                      } else if (isPast) {
-                        cellClass += 'bg-rose-50/90 border border-rose-200 ';
-                        statusLabel = t.analytics.missed;
-                        badgeClass = 'bg-rose-100 text-rose-700';
-                      } else {
-                        cellClass += 'bg-slate-100 border border-slate-300 ';
-                        statusLabel = t.analytics.todayInProgress;
-                        badgeClass = 'bg-amber-100 text-amber-900';
-                      }
-
-                      if (isToday && highlightToday) {
-                        cellClass += 'ring-2 ring-amber-400 ring-offset-1 ';
-                      }
-                      if (isPast) {
-                        cellClass +=
-                          'cursor-pointer hover:ring-2 hover:ring-purple-500 hover:scale-125 hover:z-10 ';
-                      }
-
-                      const dateLabel = formatWeekdayDayMonthYear(day, lang);
-                      const info: HoveredDayInfo = {
-                        dateLabel,
-                        statusLabel,
-                        badgeClass,
-                        editable: isPast,
-                      };
-
-                      return isPast ? (
-                        <button
-                          key={dayIndex}
-                          type="button"
-                          className={cellClass}
-                          aria-label={`${dateLabel}: ${statusLabel}`}
-                          onMouseEnter={() => setHoveredDay(info)}
-                          onFocus={() => setHoveredDay(info)}
-                          onClick={() => onCellClick?.(dayStr)}
-                        />
-                      ) : (
-                        <div
-                          key={dayIndex}
-                          className={cellClass}
-                          onMouseEnter={() => setHoveredDay(info)}
-                        />
-                      );
-                    })}
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
+        {/* Memoized Scrollable Heatmap Grid */}
+        <HeatmapGrid
+          scrollRef={scrollRef}
+          weeksData={weeksData}
+          monthLabels={monthLabels}
+          weekdayShort={weekdayShort}
+          onHoverDay={setHoveredDay}
+          onLeaveGrid={handleLeaveGrid}
+          onCellClick={onCellClick}
+        />
 
         {/* Legend */}
         <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3 pt-0.5 text-[9.5px] sm:text-[11px] text-slate-500 font-semibold">

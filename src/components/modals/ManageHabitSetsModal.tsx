@@ -1,9 +1,23 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Plus, Layers, Trash2, Edit2, GitMerge, ArrowLeft, CheckCircle2, Copy } from 'lucide-react';
+import {
+  ArrowLeft,
+  Check,
+  CheckCircle2,
+  Copy,
+  GitMerge,
+  Layers,
+  Pencil,
+  Pipette,
+  Plus,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { DailyHabit, HabitSet, getHabitSetIds } from '@/types';
-import { PASTEL_HABIT_COLORS } from '@/services/habitService';
+import { PRESET_SWATCH_COLORS } from '@/constants/colors';
 import { getHabitConfigForRoutine } from '@/utils/habitSchedule';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { SmoothCollapse } from '@/components/ui/SmoothCollapse';
 import { useLanguage } from '@/context/LanguageContext';
 import { useModalTransition } from '@/hooks/useModalTransition';
 
@@ -20,6 +34,16 @@ interface ManageHabitSetsModalProps {
   onMergeDuplicateGroup?: (primary: DailyHabit, duplicates: DailyHabit[]) => Promise<void>;
 }
 
+const getSwatchIconColor = (hex: string): string => {
+  const clean = hex.replace('#', '');
+  if (clean.length !== 6) return '#ffffff';
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return luminance > 0.62 ? '#0f172a' : '#ffffff';
+};
+
 export const ManageHabitSetsModal: React.FC<ManageHabitSetsModalProps> = React.memo(({
   isOpen,
   onClose,
@@ -34,14 +58,14 @@ export const ManageHabitSetsModal: React.FC<ManageHabitSetsModalProps> = React.m
 }) => {
   const { t, pick } = useLanguage();
   const [newSetName, setNewSetName] = useState('');
-  const [newSetColor, setNewSetColor] = useState<string>(PASTEL_HABIT_COLORS[7]); // Purple default
+  const [newSetColor, setNewSetColor] = useState<string>('#C084FC');
   const [copyFromSetId, setCopyFromSetId] = useState<string>('');
   const [isCreating, setIsCreating] = useState(false);
   const [isMergeView, setIsMergeView] = useState(false);
   const [mergingKey, setMergingKey] = useState<string | null>(null);
   const [editingSetId, setEditingSetId] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
-  const [editColor, setEditColor] = useState('');
+  const [editColor, setEditColor] = useState('#C084FC');
   const [deletingSet, setDeletingSet] = useState<HabitSet | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -81,7 +105,6 @@ export const ManageHabitSetsModal: React.FC<ManageHabitSetsModalProps> = React.m
     return Array.from(byName.entries())
       .filter(([, list]) => list.length > 1)
       .map(([key, list]) => {
-        // Prefer the habit in the active set (or the one with most completions) as primary
         const sorted = [...list].sort((a, b) => {
           const aInActive = getHabitSetIds(a).includes(activeSetId) ? 1 : 0;
           const bInActive = getHabitSetIds(b).includes(activeSetId) ? 1 : 0;
@@ -99,16 +122,57 @@ export const ManageHabitSetsModal: React.FC<ManageHabitSetsModalProps> = React.m
       .sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true, sensitivity: 'base' }));
   }, [habits, activeSetId]);
 
+  // Reset transient state on open
+  useEffect(() => {
+    if (!isOpen) return;
+    setEditingSetId(null);
+    setIsCreating(false);
+    setIsMergeView(false);
+    setDeletingSet(null);
+    setNewSetName('');
+    setNewSetColor('#C084FC');
+    setCopyFromSetId('');
+  }, [isOpen]);
+
+  // Close cleanly on Escape
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || isSubmitting || mergingKey !== null) return;
+      if (deletingSet) {
+        setDeletingSet(null);
+      } else if (isMergeView) {
+        setIsMergeView(false);
+      } else if (editingSetId) {
+        setEditingSetId(null);
+      } else if (isCreating) {
+        setIsCreating(false);
+      } else {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, isSubmitting, mergingKey, deletingSet, isMergeView, editingSetId, isCreating, onClose]);
+
   const { shouldRender, backdropClass, panelClass } = useModalTransition(isOpen);
   if (!shouldRender) return null;
+
+  const isCustomCreateColor = !PRESET_SWATCH_COLORS.some(
+    (c) => c.toUpperCase() === newSetColor.toUpperCase()
+  );
+  const isCustomEditColor = !PRESET_SWATCH_COLORS.some(
+    (c) => c.toUpperCase() === editColor.toUpperCase()
+  );
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newSetName.trim()) return;
     try {
       setIsSubmitting(true);
-      await onCreateSet(newSetName.trim(), newSetColor, copyFromSetId || undefined);
+      await onCreateSet(newSetName.trim(), newSetColor.toUpperCase(), copyFromSetId || undefined);
       setNewSetName('');
+      setNewSetColor('#C084FC');
       setCopyFromSetId('');
       setIsCreating(false);
     } catch (err) {
@@ -137,7 +201,6 @@ export const ManageHabitSetsModal: React.FC<ManageHabitSetsModalProps> = React.m
       for (const group of duplicateGroups) {
         await onMergeDuplicateGroup(group.primary, group.duplicates);
       }
-      setIsMergeView(false);
     } catch (err) {
       console.error(err);
     } finally {
@@ -149,7 +212,7 @@ export const ManageHabitSetsModal: React.FC<ManageHabitSetsModalProps> = React.m
     if (!editName.trim()) return;
     try {
       setIsSubmitting(true);
-      await onUpdateSet(setId, { name: editName.trim(), color: editColor });
+      await onUpdateSet(setId, { name: editName.trim(), color: editColor.toUpperCase() });
       setEditingSetId(null);
     } catch (err) {
       console.error(err);
@@ -158,65 +221,144 @@ export const ManageHabitSetsModal: React.FC<ManageHabitSetsModalProps> = React.m
     }
   };
 
+  const renderColorPicker = (
+    selectedColor: string,
+    onSelect: (hex: string) => void,
+    isCustom: boolean
+  ) => (
+    <div className="flex flex-wrap items-center gap-1.5">
+      {PRESET_SWATCH_COLORS.map((swatch) => {
+        const isSelected = selectedColor.toUpperCase() === swatch.toUpperCase();
+        return (
+          <button
+            key={swatch}
+            type="button"
+            disabled={isSubmitting}
+            onClick={() => onSelect(swatch)}
+            aria-label={`Select ${swatch}`}
+            className={`h-7 w-7 rounded-full transition-all flex items-center justify-center shrink-0 ${
+              isSelected
+                ? 'ring-2 ring-purple-600 ring-offset-2 scale-105 shadow-xs'
+                : 'hover:scale-110 ring-1 ring-black/10'
+            }`}
+            style={{ backgroundColor: swatch }}
+          >
+            {isSelected && (
+              <Check
+                className="w-3.5 h-3.5 stroke-[3]"
+                style={{ color: getSwatchIconColor(swatch) }}
+              />
+            )}
+          </button>
+        );
+      })}
+
+      {/* Custom Color Picker (Pipette) */}
+      <label
+        title={pick('Custom color', 'เลือกสีเอง')}
+        className={`relative h-7 w-7 rounded-full cursor-pointer transition-all flex items-center justify-center shrink-0 border-2 ${
+          isCustom
+            ? 'border-purple-600 ring-2 ring-purple-400/50 scale-105 shadow-xs'
+            : 'border-dashed border-purple-300 bg-purple-50 hover:border-purple-500 hover:bg-purple-100/70'
+        }`}
+        style={isCustom ? { backgroundColor: selectedColor } : undefined}
+      >
+        <input
+          type="color"
+          value={selectedColor}
+          disabled={isSubmitting}
+          onChange={(e) => onSelect(e.target.value.toUpperCase())}
+          className="sr-only"
+          aria-label={pick('Custom color', 'เลือกสีเอง')}
+        />
+        <Pipette
+          className="w-3.5 h-3.5"
+          style={{ color: isCustom ? getSwatchIconColor(selectedColor) : '#7c3aed' }}
+        />
+      </label>
+    </div>
+  );
+
+  const deletingSetHabitCount = deletingSet ? habitCountBySet.get(deletingSet.id) || 0 : 0;
+
   return createPortal(
     <div
-      className={`${backdropClass} fixed inset-0 bg-slate-950/60 flex items-center justify-center z-[10000] p-3 sm:p-4`}
+      className={`${backdropClass} fixed inset-0 bg-gradient-to-b from-slate-950/45 via-purple-950/30 to-slate-950/45 backdrop-blur-sm flex items-center justify-center z-[10000] p-2.5 sm:p-4`}
       onClick={(e) => {
-        if (e.target === e.currentTarget && !isSubmitting && !deletingSet) {
+        if (e.target === e.currentTarget && !isSubmitting && !deletingSet && mergingKey === null) {
           setIsMergeView(false);
           onClose();
         }
       }}
     >
-      <div className={`${panelClass} w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-purple-100 overflow-hidden flex flex-col max-h-[85vh]`}>
-        {/* Header */}
-        <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 sm:py-4 border-b border-gray-100 bg-gradient-to-r from-purple-50 via-pink-50/50 to-white shrink-0">
-          <div className="flex items-center gap-3 min-w-0">
-            {isMergeView ? (
-              <button
-                type="button"
-                onClick={() => setIsMergeView(false)}
-                className="h-9 w-9 rounded-xl bg-purple-100 hover:bg-purple-200 text-purple-700 flex items-center justify-center transition shrink-0"
-                aria-label="Back to routines"
-              >
-                <ArrowLeft className="w-4.5 h-4.5" />
-              </button>
-            ) : (
-              <div className="h-10 w-10 rounded-xl bg-purple-600 text-white flex items-center justify-center shadow-md shrink-0">
-                <Layers className="w-5 h-5" />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={isMergeView ? t.habits.mergeDuplicatesTitle : t.habits.manageRoutines}
+        className={`${panelClass} w-full max-w-lg max-h-[90dvh] sm:max-h-[85dvh] flex flex-col bg-[#f1e9fa] border border-purple-300/80 rounded-3xl shadow-[0_24px_60px_rgba(59,7,100,0.34)] overflow-hidden`}
+      >
+        {/* Unified Modal Hero Header */}
+        <div className="modal-hero-header bg-gradient-to-br from-[#3b0764] via-[#581c87] to-[#701a75] text-white px-4 py-3.5 sm:px-5 sm:py-4 shrink-0 relative overflow-hidden">
+          <div className="absolute -right-10 -bottom-10 w-36 h-36 bg-pink-500/20 rounded-full blur-2xl pointer-events-none" />
+          <div className="relative z-10 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              {isMergeView ? (
+                <button
+                  type="button"
+                  onClick={() => setIsMergeView(false)}
+                  className="h-9 w-9 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white flex items-center justify-center transition shrink-0"
+                  aria-label="Back to routines"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                </button>
+              ) : (
+                <div className="h-9 w-9 rounded-xl bg-white/15 border border-white/25 backdrop-blur-md flex items-center justify-center shrink-0">
+                  <Layers className="text-amber-300" size={18} />
+                </div>
+              )}
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <h2 className="text-base sm:text-xl font-black text-white leading-tight truncate">
+                    {isMergeView ? t.habits.mergeDuplicatesTitle : t.habits.manageRoutines}
+                  </h2>
+                  {!isMergeView && (
+                    <span className="px-2 py-0.5 rounded-full bg-white/15 border border-white/25 text-purple-100 text-[10px] font-bold whitespace-nowrap tabular-nums">
+                      {sortedHabitSets.length}
+                    </span>
+                  )}
+                </div>
+                <p className="text-[11px] sm:text-xs text-purple-200/85 truncate">
+                  {isMergeView
+                    ? t.habits.mergeDuplicatesSub
+                    : pick('Organize your daily habit routines', 'จัดกลุ่ม Routine ประจำวัน เช่น ช่วงเรียน ปิดเทอม')}
+                </p>
               </div>
-            )}
-            <div className="min-w-0">
-              <h2 className="text-base sm:text-lg font-bold text-gray-900 truncate">
-                {isMergeView ? t.habits.mergeDuplicatesTitle : t.habits.manageRoutines}
-              </h2>
-              <p className="text-xs text-gray-500 font-medium truncate">
-                {isMergeView
-                  ? t.habits.mergeDuplicatesSub
-                  : pick('Organize your daily habit routines', 'จัดกลุ่ม Routine ประจำวัน เช่น ช่วงเรียน ปิดเทอม')}
-              </p>
             </div>
-          </div>
 
-          <button
-            onClick={() => {
-              setIsMergeView(false);
-              onClose();
-            }}
-            className="h-9 w-9 rounded-lg hover:bg-gray-100 text-gray-500 hover:text-gray-700 transition flex items-center justify-center shrink-0"
-            aria-label="Close modal"
-          >
-            <X className="w-5 h-5" />
-          </button>
+            <button
+              type="button"
+              onClick={() => {
+                setIsMergeView(false);
+                onClose();
+              }}
+              disabled={isSubmitting || mergingKey !== null}
+              className="h-9 w-9 rounded-xl bg-white/10 hover:bg-white/20 text-purple-100 hover:text-white transition flex items-center justify-center border border-white/15 shrink-0 disabled:opacity-50"
+              aria-label="Close modal"
+            >
+              <X size={18} />
+            </button>
+          </div>
         </div>
 
         {/* Scrollable Content Area */}
-        <div className="p-4 sm:p-5 overflow-y-auto flex-1 min-h-0 space-y-3 bg-slate-50/50">
+        <div className="p-3.5 sm:p-5 overflow-y-auto flex-1 min-h-0 space-y-2.5">
           {isMergeView ? (
             duplicateGroups.length === 0 ? (
-              <div className="py-10 text-center space-y-2">
+              <div className="py-10 px-4 bg-white rounded-2xl border border-purple-200/70 text-center space-y-2">
                 <CheckCircle2 className="w-10 h-10 text-emerald-500 mx-auto" />
-                <p className="text-sm font-bold text-slate-800">{pick('All clean! No duplicate habit names.', 'เรียบร้อย! ไม่มีกิจวัตรที่ชื่อซ้ำกันแล้ว')}</p>
+                <p className="text-sm font-bold text-slate-800">
+                  {pick('All clean! No duplicate habit names.', 'เรียบร้อย! ไม่มีกิจวัตรที่ชื่อซ้ำกันแล้ว')}
+                </p>
                 <button
                   type="button"
                   onClick={() => setIsMergeView(false)}
@@ -227,8 +369,8 @@ export const ManageHabitSetsModal: React.FC<ManageHabitSetsModalProps> = React.m
               </div>
             ) : (
               <div className="space-y-3">
-                <div className="flex items-center justify-between gap-2 rounded-xl bg-purple-50/90 border border-purple-200/80 px-3.5 py-2.5">
-                  <p className="text-xs font-semibold text-purple-950">
+                <div className="flex items-center justify-between gap-2 rounded-2xl bg-white border border-purple-200/80 px-3.5 py-2.5 shadow-2xs">
+                  <p className="text-xs font-bold text-purple-950">
                     {pick(
                       `${duplicateGroups.length} duplicate group${duplicateGroups.length > 1 ? 's' : ''} found`,
                       `พบกิจวัตรชื่อซ้ำ ${duplicateGroups.length} กลุ่ม`
@@ -238,7 +380,7 @@ export const ManageHabitSetsModal: React.FC<ManageHabitSetsModalProps> = React.m
                     type="button"
                     disabled={mergingKey !== null}
                     onClick={handleMergeAll}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold shadow-xs transition disabled:opacity-50 shrink-0"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold shadow-xs transition disabled:opacity-50 shrink-0"
                   >
                     <GitMerge className="w-3.5 h-3.5" />
                     <span>{mergingKey === '__all__' ? t.habits.merging : t.habits.mergeAll}</span>
@@ -248,27 +390,30 @@ export const ManageHabitSetsModal: React.FC<ManageHabitSetsModalProps> = React.m
                 {duplicateGroups.map((group) => (
                   <div
                     key={group.key}
-                    className="p-3.5 bg-white rounded-xl border border-purple-100 shadow-2xs space-y-2.5"
+                    className="p-3.5 bg-white rounded-2xl border border-purple-200/70 shadow-2xs space-y-2.5"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="min-w-0">
                         <h4 className="text-sm font-bold text-slate-900 truncate">{group.title}</h4>
                         <p className="text-[11px] font-medium text-slate-500">
-                          {pick(`${group.items.length} separate copies → 1 unified habit`, `รวม ${group.items.length} รายการ → 1 กิจวัตรหลัก`)}
+                          {pick(
+                            `${group.items.length} separate copies → 1 unified habit`,
+                            `รวม ${group.items.length} รายการ → 1 กิจวัตรหลัก`
+                          )}
                         </p>
                       </div>
                       <button
                         type="button"
                         disabled={mergingKey !== null}
                         onClick={() => handleMergeOne(group)}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-purple-100 hover:bg-purple-200 text-purple-800 text-xs font-bold transition disabled:opacity-50 shrink-0"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-purple-100 hover:bg-purple-200 text-purple-800 text-xs font-bold transition disabled:opacity-50 shrink-0"
                       >
                         <GitMerge className="w-3.5 h-3.5" />
                         <span>{mergingKey === group.key ? t.habits.merging : t.habits.merge}</span>
                       </button>
                     </div>
 
-                    <div className="space-y-1.5 pt-1 border-t border-slate-100">
+                    <div className="space-y-1.5 pt-1.5 border-t border-slate-100">
                       {group.items.map((item) => {
                         const itemSets = getHabitSetIds(item);
                         const primarySetId = itemSets[0];
@@ -279,7 +424,7 @@ export const ManageHabitSetsModal: React.FC<ManageHabitSetsModalProps> = React.m
                         return (
                           <div
                             key={item.id}
-                            className="flex items-center justify-between gap-2 text-[11px] px-2.5 py-1.5 rounded-lg bg-slate-50 text-slate-700"
+                            className="flex items-center justify-between gap-2 text-[11px] px-2.5 py-1.5 rounded-xl bg-slate-50 text-slate-700"
                           >
                             <span className="font-semibold truncate">
                               {setNames.length > 0 ? setNames.join(', ') : pick('Unassigned', 'ไม่ระบุ')} ·{' '}
@@ -298,11 +443,11 @@ export const ManageHabitSetsModal: React.FC<ManageHabitSetsModalProps> = React.m
             )
           ) : (
             <>
-              {/* Subtle Duplicate Merge Callout (Only shown when duplicates actually exist) */}
+              {/* Subtle Duplicate Merge Callout (Only shown when duplicates exist) */}
               {onMergeDuplicateGroup && duplicateGroups.length > 0 && (
-                <div className="flex items-center justify-between gap-2.5 p-3 rounded-xl bg-amber-50/90 border border-amber-200/90">
+                <div className="flex items-center justify-between gap-2.5 p-3 rounded-2xl bg-amber-50/95 border border-amber-200/90 shadow-2xs">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                    <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
                       <GitMerge className="w-4 h-4" />
                     </div>
                     <div className="min-w-0">
@@ -321,286 +466,310 @@ export const ManageHabitSetsModal: React.FC<ManageHabitSetsModalProps> = React.m
                     type="button"
                     data-sound="switch"
                     onClick={() => setIsMergeView(true)}
-                    className="px-2.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition shadow-2xs shrink-0"
+                    className="px-2.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition shadow-2xs shrink-0"
                   >
                     {t.habits.merge}
                   </button>
                 </div>
               )}
 
-              <label className="block text-xs font-semibold uppercase tracking-wider text-gray-500 mb-1">
-                {pick('Your Routines', 'Routine ของคุณ')}
-              </label>
+              {/* List of Habit Sets */}
+              <div className="space-y-2.5">
+                {sortedHabitSets.map((set) => {
+                  const isActive = set.id === activeSetId;
+                  const isEditing = set.id === editingSetId;
+                  const habitCount = habitCountBySet.get(set.id) || 0;
+                  const setColor = set.color || '#C084FC';
 
-          {/* List of Habit Sets */}
-          <div className="space-y-2.5">
-            {sortedHabitSets.map((set) => {
-              const isActive = set.id === activeSetId;
-              const isEditing = set.id === editingSetId;
-
-              if (isEditing) {
-                return (
-                  <div
-                    key={set.id}
-                    className="p-3 bg-white border-2 border-purple-400 rounded-xl space-y-3 shadow-sm"
-                  >
-                    <input
-                      type="text"
-                      value={editName}
-                      onChange={(e) => setEditName(e.target.value)}
-                      className="w-full px-3 py-1.5 text-sm rounded-lg border border-purple-200 focus:border-purple-500 focus:outline-none"
-                      autoFocus
-                    />
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-xs text-gray-500 font-medium mr-1">{pick('Color:', 'สี:')}</span>
-                      {PASTEL_HABIT_COLORS.map((c) => (
-                        <button
-                          key={c}
-                          type="button"
-                          onClick={() => setEditColor(c)}
-                          className={`w-6 h-6 rounded-full border ${
-                            editColor === c ? 'border-purple-600 scale-110 shadow-xs' : 'border-transparent'
-                          }`}
-                          style={{ backgroundColor: c }}
-                        />
-                      ))}
-                    </div>
-                    <div className="flex items-center justify-end gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setEditingSetId(null)}
-                        className="px-3 py-1 text-xs rounded-lg text-gray-600 hover:bg-gray-100"
-                      >
-                        {t.common.cancel}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={isSubmitting || !editName.trim()}
-                        onClick={() => handleSaveEdit(set.id)}
-                        className="px-3 py-1 text-xs font-semibold rounded-lg bg-purple-600 text-white hover:bg-purple-700 disabled:opacity-50"
-                      >
-                        {t.common.save}
-                      </button>
-                    </div>
-                  </div>
-                );
-              }
-
-              return (
-                <div
-                  key={set.id}
-                  className={`flex items-center justify-between p-3 rounded-xl border transition ${
-                    isActive
-                      ? 'bg-purple-50/80 border-purple-300 shadow-2xs'
-                      : 'bg-white border-gray-200/90 hover:border-purple-200'
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span
-                      className="w-3.5 h-3.5 rounded-full flex-shrink-0"
-                      style={{ backgroundColor: set.color || '#C084FC' }}
-                    />
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="font-semibold text-sm text-gray-900 truncate">
-                          {set.name}
-                        </span>
-                        {isActive && (
-                          <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-purple-600 text-white shadow-2xs">
-                            {t.common.active}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-1.5 flex-shrink-0">
-                    {!isActive && (
-                      <button
-                        type="button"
-                        disabled={isSubmitting}
-                        onClick={() => onSelectActiveSet(set.id)}
-                        className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-purple-100 text-purple-700 hover:bg-purple-200 transition"
-                      >
-                        {t.common.activate}
-                      </button>
-                    )}
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditingSetId(set.id);
-                        setEditName(set.name);
-                        setEditColor(set.color || '#C084FC');
-                      }}
-                      className="p-1.5 text-gray-400 hover:text-purple-600 hover:bg-purple-50 rounded-lg transition"
-                      title="Rename/Recolor preset"
+                  return (
+                    <div
+                      key={set.id}
+                      className={`rounded-2xl border bg-white shadow-2xs transition ${
+                        isEditing
+                          ? 'border-purple-400 ring-2 ring-purple-300/40'
+                          : isActive
+                          ? 'border-purple-300/95 ring-1 ring-purple-200/70'
+                          : 'border-purple-200/70 hover:border-purple-300'
+                      }`}
                     >
-                      <Edit2 className="w-4 h-4" />
-                    </button>
+                      <div className="flex items-center justify-between gap-2.5 p-3 sm:p-3.5">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span
+                            className="w-4 h-4 rounded-full shrink-0 ring-2 ring-white shadow-xs"
+                            style={{ backgroundColor: setColor }}
+                          />
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <span className="font-bold text-sm text-slate-900 truncate">
+                                {set.name}
+                              </span>
+                              {isActive && (
+                                <span className="px-2 py-0.5 text-[10px] font-extrabold rounded-full bg-purple-600 text-white shrink-0">
+                                  {t.common.active}
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[11px] text-slate-500 font-medium mt-0.5">
+                              {habitCount === 0
+                                ? pick('No habits yet', 'ยังไม่มีกิจวัตร')
+                                : pick(
+                                    `${habitCount} habit${habitCount > 1 ? 's' : ''}`,
+                                    `${habitCount} กิจวัตร`
+                                  )}
+                            </p>
+                          </div>
+                        </div>
 
-                    {habitSets.length > 1 && (
-                      <button
-                        type="button"
-                        disabled={isSubmitting}
-                        onClick={() => setDeletingSet(set)}
-                        className="p-1.5 text-gray-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition"
-                        title="Delete preset"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          {!isActive && !isEditing && (
+                            <button
+                              type="button"
+                              disabled={isSubmitting}
+                              onClick={() => onSelectActiveSet(set.id)}
+                              className="px-2.5 py-1.5 text-xs font-bold rounded-xl bg-purple-100 text-purple-700 hover:bg-purple-200 transition disabled:opacity-50"
+                            >
+                              {t.common.activate}
+                            </button>
+                          )}
+
+                          <button
+                            type="button"
+                            disabled={isSubmitting}
+                            onClick={() => {
+                              if (isEditing) {
+                                setEditingSetId(null);
+                              } else {
+                                setIsCreating(false);
+                                setEditingSetId(set.id);
+                                setEditName(set.name);
+                                setEditColor(setColor);
+                              }
+                            }}
+                            className={`h-8 w-8 rounded-xl flex items-center justify-center transition ${
+                              isEditing
+                                ? 'bg-purple-100 text-purple-700'
+                                : 'text-slate-400 hover:text-purple-700 hover:bg-purple-50'
+                            }`}
+                            title={pick('Rename/Recolor routine', 'แก้ไขชื่อหรือสี')}
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+
+                          {habitSets.length > 1 && (
+                            <button
+                              type="button"
+                              disabled={isSubmitting}
+                              onClick={() => setDeletingSet(set)}
+                              className="h-8 w-8 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center transition disabled:opacity-40"
+                              title={pick('Delete routine', 'ลบ Routine')}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Smooth Inline Editor */}
+                      <SmoothCollapse isOpen={isEditing} unmountOnExit durationMs={220}>
+                        <div className="px-3.5 pb-3.5 pt-2.5 border-t border-purple-100 space-y-3">
+                          <input
+                            type="text"
+                            value={editName}
+                            onChange={(e) => setEditName(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' && editName.trim()) {
+                                e.preventDefault();
+                                handleSaveEdit(set.id);
+                              }
+                            }}
+                            placeholder={pick('Routine name...', 'ชื่อ Routine...')}
+                            className="w-full px-3 py-2 text-sm rounded-xl border border-purple-200 bg-slate-50/80 text-slate-900 focus:bg-white focus:border-purple-500 focus:ring-2 focus:ring-purple-400/25 focus:outline-none transition"
+                            autoFocus
+                          />
+
+                          <div className="space-y-1.5">
+                            <span className="block text-[11px] font-bold text-slate-500">
+                              {pick('Color', 'สีประจำ Routine')}
+                            </span>
+                            {renderColorPicker(editColor, setEditColor, isCustomEditColor)}
+                          </div>
+
+                          <div className="flex items-center justify-end gap-2 pt-0.5">
+                            <button
+                              type="button"
+                              disabled={isSubmitting}
+                              onClick={() => setEditingSetId(null)}
+                              className="px-3 py-1.5 text-xs font-bold rounded-xl text-slate-600 hover:bg-slate-100 transition"
+                            >
+                              {t.common.cancel}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isSubmitting || !editName.trim()}
+                              onClick={() => handleSaveEdit(set.id)}
+                              className="px-3.5 py-1.5 text-xs font-bold rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:from-purple-700 hover:to-fuchsia-700 text-white shadow-xs transition disabled:opacity-50"
+                            >
+                              {t.common.save}
+                            </button>
+                          </div>
+                        </div>
+                      </SmoothCollapse>
+                    </div>
+                  );
+                })}
+              </div>
             </>
           )}
         </div>
 
-        {/* Sticky Pinned Creation Footer */}
+        {/* Sticky Creation Footer with SmoothCollapse */}
         {!isMergeView && (
-        <div className="p-4 sm:p-5 border-t border-purple-100 bg-purple-50/50 shrink-0">
-          {isCreating ? (
-            <form onSubmit={handleCreate} className="space-y-3">
-              <h3 className="text-xs font-bold text-purple-900 uppercase tracking-wider">{pick('Create New Routine', 'สร้าง Routine ใหม่')}</h3>
-              <input
-                type="text"
-                value={newSetName}
-                onChange={(e) => setNewSetName(e.target.value)}
-                placeholder={pick('e.g. Vacation, Semester', 'เช่น ปิดเทอม, เทอม 2569/1')}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-purple-200 focus:border-purple-500 focus:outline-none bg-white"
-                autoFocus
-              />
-              {sortedHabitSets.length > 0 && habits.length > 0 && (
-                <div className="space-y-1">
-                  <label className="flex items-center gap-1.5 text-[11px] font-semibold text-purple-900">
-                    <Copy className="w-3.5 h-3.5 text-purple-600" />
-                    <span>{t.habits.bringHabitsFrom} ({t.common.optional})</span>
-                  </label>
-                  <select
-                    value={copyFromSetId}
-                    onChange={(e) => setCopyFromSetId(e.target.value)}
-                    className="w-full px-3 py-2 text-xs font-semibold rounded-lg border border-purple-200 bg-white text-slate-700 focus:border-purple-500 focus:outline-none"
-                  >
-                    <option value="">{t.habits.startEmpty}</option>
-                    {sortedHabitSets.map((s) => {
-                      const count = habitCountBySet.get(s.id) || 0;
-                      if (count === 0) return null;
-                      return (
-                        <option key={s.id} value={s.id}>
-                          {s.name} ({pick(`${count} habit${count > 1 ? 's' : ''}`, `${count} กิจวัตร`)})
-                        </option>
-                      );
-                    })}
-                  </select>
-                  {copyFromSetId && (
-                    <p className="text-[10.5px] text-purple-700 font-medium">
-                      {pick(
-                        'Links existing habits with independent schedules — keeps streaks continuous.',
-                        'เชื่อมกิจวัตรเดิมโดยตั้งเวลาแยกอิสระได้ — Streak และ Heatmap ต่อเนื่องตลอด'
-                      )}
-                    </p>
-                  )}
-                </div>
-              )}
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <span className="text-xs text-gray-500 font-medium mr-1">{pick('Color:', 'สี:')}</span>
-                {PASTEL_HABIT_COLORS.map((c) => (
+          <div className="p-3.5 sm:p-4 border-t border-purple-200/75 bg-white shrink-0">
+            {!isCreating && (
+              <button
+                type="button"
+                data-sound="switch"
+                onClick={() => {
+                  setEditingSetId(null);
+                  setIsCreating(true);
+                }}
+                className="w-full py-2.5 border-2 border-dashed border-purple-300/90 hover:border-purple-500 rounded-2xl text-purple-700 font-bold text-xs sm:text-sm flex items-center justify-center gap-2 hover:bg-purple-50/70 transition"
+              >
+                <Plus className="w-4 h-4 stroke-[2.5] shrink-0" />
+                <span>{pick('Create New Routine', 'สร้าง Routine ใหม่')}</span>
+              </button>
+            )}
+
+            <SmoothCollapse isOpen={isCreating} unmountOnExit durationMs={220}>
+              <form onSubmit={handleCreate} className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-xs font-extrabold text-purple-900 uppercase tracking-wider">
+                    {pick('Create New Routine', 'สร้าง Routine ใหม่')}
+                  </h3>
                   <button
-                    key={c}
                     type="button"
-                    onClick={() => setNewSetColor(c)}
-                    className={`w-6 h-6 rounded-full border ${
-                      newSetColor === c ? 'border-purple-600 scale-110 shadow-xs' : 'border-transparent'
-                    }`}
-                    style={{ backgroundColor: c }}
-                  />
-                ))}
-              </div>
-              <div className="flex items-center justify-end gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsCreating(false);
-                    setCopyFromSetId('');
-                  }}
-                  className="px-3 py-1.5 text-xs rounded-lg text-gray-600 hover:bg-gray-200/60"
-                >
-                  {t.common.cancel}
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmitting || !newSetName.trim()}
-                  className="inline-flex items-center gap-1 px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-purple-600 hover:bg-purple-700 text-white disabled:opacity-50 transition shadow-xs"
-                >
-                  <Plus className="w-4 h-4" />
-                  <span>{pick('Create Routine', 'สร้าง Routine')}</span>
-                </button>
-              </div>
-            </form>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setIsCreating(true)}
-              className="w-full py-2.5 border-2 border-dashed border-purple-200 hover:border-purple-400 rounded-xl text-purple-600 font-bold text-xs flex items-center justify-center gap-2 hover:bg-purple-50/50 transition truncate"
-            >
-              <Plus className="w-4 h-4 flex-shrink-0" />
-              <span className="truncate">{pick('Create New Routine', 'สร้าง Routine ใหม่')}</span>
-            </button>
-          )}
-        </div>
+                    onClick={() => {
+                      setIsCreating(false);
+                      setCopyFromSetId('');
+                    }}
+                    className="text-xs font-semibold text-slate-400 hover:text-slate-600"
+                  >
+                    {t.common.cancel}
+                  </button>
+                </div>
+
+                <input
+                  type="text"
+                  value={newSetName}
+                  onChange={(e) => setNewSetName(e.target.value)}
+                  placeholder={pick('e.g. Vacation, Semester', 'เช่น ปิดเทอม, เทอม 2569/1')}
+                  className="w-full px-3 py-2 text-sm rounded-xl border border-purple-200 bg-slate-50/80 text-slate-900 focus:bg-white focus:border-purple-500 focus:ring-2 focus:ring-purple-400/25 focus:outline-none transition"
+                  autoFocus
+                />
+
+                {sortedHabitSets.length > 0 && habits.length > 0 && (
+                  <div className="space-y-1">
+                    <label className="flex items-center gap-1.5 text-[11px] font-bold text-purple-900">
+                      <Copy className="w-3.5 h-3.5 text-purple-600" />
+                      <span>
+                        {t.habits.bringHabitsFrom} ({t.common.optional})
+                      </span>
+                    </label>
+                    <select
+                      value={copyFromSetId}
+                      onChange={(e) => setCopyFromSetId(e.target.value)}
+                      className="w-full px-3 py-2 text-xs font-semibold rounded-xl border border-purple-200 bg-slate-50/80 text-slate-700 focus:bg-white focus:border-purple-500 focus:outline-none transition"
+                    >
+                      <option value="">{t.habits.startEmpty}</option>
+                      {sortedHabitSets.map((s) => {
+                        const count = habitCountBySet.get(s.id) || 0;
+                        if (count === 0) return null;
+                        return (
+                          <option key={s.id} value={s.id}>
+                            {s.name} ({pick(`${count} habit${count > 1 ? 's' : ''}`, `${count} กิจวัตร`)})
+                          </option>
+                        );
+                      })}
+                    </select>
+                    {copyFromSetId && (
+                      <p className="text-[10.5px] text-purple-700 font-medium">
+                        {pick(
+                          'Links existing habits with independent schedules — keeps streaks continuous.',
+                          'เชื่อมกิจวัตรเดิมโดยตั้งเวลาแยกอิสระได้ — Streak และ Heatmap ต่อเนื่องตลอด'
+                        )}
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                <div className="space-y-1.5">
+                  <span className="block text-[11px] font-bold text-slate-500">
+                    {pick('Color', 'สีประจำ Routine')}
+                  </span>
+                  {renderColorPicker(newSetColor, setNewSetColor, isCustomCreateColor)}
+                </div>
+
+                <div className="flex items-center justify-end gap-2 pt-0.5">
+                  <button
+                    type="button"
+                    disabled={isSubmitting}
+                    onClick={() => {
+                      setIsCreating(false);
+                      setCopyFromSetId('');
+                    }}
+                    className="px-3.5 py-2 text-xs font-bold rounded-xl text-slate-600 hover:bg-slate-100 transition"
+                  >
+                    {t.common.cancel}
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isSubmitting || !newSetName.trim()}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-xl bg-gradient-to-r from-purple-600 via-fuchsia-600 to-pink-500 text-white shadow-sm hover:brightness-105 disabled:opacity-50 transition"
+                  >
+                    <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                    <span>{pick('Create Routine', 'สร้าง Routine')}</span>
+                  </button>
+                </div>
+              </form>
+            </SmoothCollapse>
+          </div>
         )}
       </div>
 
-      {/* Delete Confirmation Modal */}
-      {deletingSet && (
-        <div className="fixed inset-0 bg-slate-950/40 backdrop-blur-[2px] flex items-center justify-center z-[10010] p-4">
-          <div className="modal-enter max-w-sm w-full bg-white rounded-2xl p-5 shadow-2xl border border-rose-100 space-y-4">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center flex-shrink-0">
-                <Trash2 className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="font-bold text-gray-900 text-base">{pick('Delete Routine?', 'ลบ Routine นี้ไหม?')}</h3>
-                <p className="text-xs text-gray-500">
-                  {pick(
-                    `"${deletingSet.name}" will be removed. Habits only in this routine will be deleted.`,
-                    `"${deletingSet.name}" จะถูกลบออก กิจวัตรที่ใช้เฉพาะใน Routine นี้จะถูกลบไปด้วย`
-                  )}
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center justify-end gap-2 pt-2">
-              <button
-                type="button"
-                disabled={isSubmitting}
-                onClick={() => setDeletingSet(null)}
-                className="px-3.5 py-2 text-xs font-medium text-gray-600 hover:bg-gray-100 rounded-xl"
-              >
-                {t.common.cancel}
-              </button>
-              <button
-                type="button"
-                disabled={isSubmitting}
-                onClick={async () => {
-                  try {
-                    setIsSubmitting(true);
-                    await onDeleteSet(deletingSet.id);
-                    setDeletingSet(null);
-                  } finally {
-                    setIsSubmitting(false);
-                  }
-                }}
-                className="px-4 py-2 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-xl shadow-xs disabled:opacity-50 disabled:cursor-not-allowed transition-all"
-              >
-                {isSubmitting ? t.common.deleting : pick('Delete Routine', 'ลบ Routine')}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Delete Routine Confirmation */}
+      <ConfirmDialog
+        isOpen={Boolean(deletingSet)}
+        title={pick('Delete Routine?', 'ลบ Routine นี้ไหม?')}
+        description={
+          deletingSet ? (
+            <>
+              {pick(
+                `"${deletingSet.name}"${deletingSetHabitCount > 0 ? ` (${deletingSetHabitCount} linked habit${deletingSetHabitCount > 1 ? 's' : ''})` : ''} will be removed. Habits only in this routine will be deleted.`,
+                `"${deletingSet.name}"${deletingSetHabitCount > 0 ? ` (${deletingSetHabitCount} กิจวัตร)` : ''} จะถูกลบออก กิจวัตรที่ใช้เฉพาะใน Routine นี้จะถูกลบไปด้วย`
+              )}
+            </>
+          ) : (
+            ''
+          )
+        }
+        confirmLabel={pick('Delete Routine', 'ลบ Routine')}
+        loadingLabel={t.common.deleting}
+        isLoading={isSubmitting}
+        tone="danger"
+        zIndexClass="z-[10010]"
+        icon={<Trash2 className="h-6 w-6 text-rose-600" />}
+        onCancel={() => setDeletingSet(null)}
+        onConfirm={async () => {
+          if (!deletingSet) return;
+          try {
+            setIsSubmitting(true);
+            await onDeleteSet(deletingSet.id);
+            setDeletingSet(null);
+          } finally {
+            setIsSubmitting(false);
+          }
+        }}
+      />
     </div>,
     document.body
   );

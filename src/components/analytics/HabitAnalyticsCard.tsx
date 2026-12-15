@@ -260,11 +260,7 @@ export const HabitAnalyticsCard: React.FC<HabitAnalyticsCardProps> = React.memo(
             <div className="bg-gradient-to-br from-amber-500/10 via-orange-500/5 to-pink-500/10 border border-orange-200/80 rounded-xl px-2.5 py-2 sm:px-3 sm:py-2.5">
               <div className="flex items-center justify-between text-[10px] sm:text-[11px] font-bold text-orange-800/85">
                 <span className="truncate">{t.analytics.streak}</span>
-                <Flame
-                  className={`w-3.5 h-3.5 text-orange-500 shrink-0 ${
-                    streak >= 3 ? 'animate-pulse' : ''
-                  }`}
-                />
+                <Flame className="w-3.5 h-3.5 text-orange-500 shrink-0" />
               </div>
               <div className="mt-0.5 flex items-baseline gap-1">
                 <span className="text-lg sm:text-xl font-black text-orange-600 leading-tight">

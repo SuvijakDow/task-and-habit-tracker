@@ -2,10 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Check, Clock, Flame, Link2, Pencil, Radio, Sparkles, Trash2 } from 'lucide-react';
 import { DailyHabit, getTaskLinkChips } from '@/types';
 import { hexToRgba } from '@/utils/colorUtils';
-import {
-  getHabitTimeSlotsForDay,
-  timeToMinutes,
-} from '@/utils/habitSchedule';
+import { getHabitTimeSlotsForDay } from '@/utils/habitSchedule';
 import { calculateStreak } from '@/utils/habitStats';
 import { LinkChipsRow, TaskSmartChip } from '@/components/tasks/TaskSmartChip';
 import { SmoothCollapse } from '@/components/ui/SmoothCollapse';
@@ -16,7 +13,7 @@ interface HabitCardProps {
   habit: DailyHabit;
   todayDate: string;
   todayDayIndex: number;
-  nowMinutes: number;
+  isHappeningNow?: boolean;
   isUpNext?: boolean;
   colorHex: string;
   onToggleCompletion: (habitId: string, isCompletedToday: boolean) => void;
@@ -29,7 +26,7 @@ export const HabitCard = React.memo(function HabitCard({
   habit,
   todayDate,
   todayDayIndex,
-  nowMinutes,
+  isHappeningNow = false,
   isUpNext = false,
   colorHex,
   onToggleCompletion,
@@ -79,16 +76,6 @@ export const HabitCard = React.memo(function HabitCard({
   const hasCustomSchedule = Boolean(
     habit.customSchedule && Object.keys(habit.customSchedule).length > 0
   );
-
-  const isHappeningNow = useMemo(() => {
-    if (!isDueToday || isCompletedToday) return false;
-    return todaySlots.some((slot) => {
-      const start = timeToMinutes(slot.startTime);
-      const end = timeToMinutes(slot.endTime);
-      const effectiveEnd = end > start ? end : start + 30;
-      return nowMinutes >= start && nowMinutes < effectiveEnd;
-    });
-  }, [isDueToday, isCompletedToday, todaySlots, nowMinutes]);
 
   const timeDisplay = useMemo(() => {
     if (isDueToday && todaySlots.length > 0) {

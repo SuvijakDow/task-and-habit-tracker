@@ -143,7 +143,18 @@ export function HabitsPage() {
   const { todayDate, todayDayIndex, nowMinutes } = timeSnap;
 
   useEffect(() => {
-    const syncClock = () => setTimeSnap(getCurrentTimeSnapshot());
+    const syncClock = () =>
+      setTimeSnap((prev) => {
+        const next = getCurrentTimeSnapshot();
+        if (
+          prev.todayDate === next.todayDate &&
+          prev.todayDayIndex === next.todayDayIndex &&
+          prev.nowMinutes === next.nowMinutes
+        ) {
+          return prev;
+        }
+        return next;
+      });
     const interval = window.setInterval(syncClock, 30_000);
     window.addEventListener('focus', syncClock);
     return () => {
@@ -305,6 +316,23 @@ export function HabitsPage() {
       duration: 300,
     });
   }, [habitsDueToday]);
+
+  // Precompute active "Happening Now" habit IDs so HabitCard never re-renders on every clock tick
+  const happeningNowIds = useMemo(() => {
+    const set = new Set<string>();
+    for (const h of allHabitsDueToday) {
+      if (isHabitCompletedOnDate(h, todayDate)) continue;
+      const slots = getHabitTimeSlotsForDay(h, todayDayIndex);
+      const active = slots.some((slot) => {
+        const start = timeToMinutes(slot.startTime);
+        const end = timeToMinutes(slot.endTime);
+        const effectiveEnd = end > start ? end : start + 30;
+        return nowMinutes >= start && nowMinutes < effectiveEnd;
+      });
+      if (active) set.add(h.id);
+    }
+    return set;
+  }, [allHabitsDueToday, todayDate, todayDayIndex, nowMinutes]);
 
   // Identify the very next upcoming uncompleted habit today for the "Up Next" badge
   const upNextHabitId = useMemo(() => {
@@ -1323,7 +1351,7 @@ export function HabitsPage() {
                         habit={habit}
                         todayDate={todayDate}
                         todayDayIndex={todayDayIndex}
-                        nowMinutes={nowMinutes}
+                        isHappeningNow={happeningNowIds.has(habit.id)}
                         isUpNext={habit.id === upNextHabitId}
                         colorHex={getHabitColorHex(habit, habits)}
                         onToggleCompletion={handleToggleHabit}
@@ -1360,7 +1388,7 @@ export function HabitsPage() {
                     />
                   </button>
 
-                  <SmoothCollapse isOpen={isOtherDaysExpanded} unmountOnExit durationMs={260}>
+                  <SmoothCollapse isOpen={isOtherDaysExpanded} durationMs={240}>
                     <div className="space-y-2.5 pt-0.5">
                       {habitsOtherDays.map((habit) => (
                         <HabitCard
@@ -1368,7 +1396,6 @@ export function HabitsPage() {
                           habit={habit}
                           todayDate={todayDate}
                           todayDayIndex={todayDayIndex}
-                          nowMinutes={nowMinutes}
                           colorHex={getHabitColorHex(habit, habits)}
                           onToggleCompletion={handleToggleHabit}
                           onProgressChange={handleProgressChange}
