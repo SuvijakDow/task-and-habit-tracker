@@ -1,10 +1,12 @@
 import React from 'react';
 import { TaskLinkChip } from '@/types';
 import {
+  ChevronDown,
   Link,
   ExternalLink,
   FileText,
   Code2,
+  Paperclip,
   Video,
   BookOpen,
   Globe,
@@ -163,5 +165,137 @@ export const TaskSmartChip: React.FC<TaskSmartChipProps> = ({
         className={`${externalVisibilityClass} w-2.5 h-2.5 sm:w-3 sm:h-3 text-purple-400 group-hover:text-purple-600 shrink-0 opacity-70 group-hover:opacity-100 transition-opacity`}
       />
     </a>
+  );
+};
+
+export interface LinkChipsRowProps {
+  chips: TaskLinkChip[];
+  mode?: 'responsive' | 'compact';
+  isExpanded: boolean;
+  onToggleExpand: () => void;
+  chipClassName?: string;
+}
+
+/**
+ * Clean Style-A multi-link renderer for card meta rows:
+ * - 1 link: compact icon on mobile/compact, full chip on desktop (1-tap open).
+ * - 2+ links: compact `[📎 N ⌄]` pill on mobile/compact; `[Primary Chip ↗] [+N ⌄]` on desktop.
+ */
+export const LinkChipsRow: React.FC<LinkChipsRowProps> = ({
+  chips,
+  mode = 'responsive',
+  isExpanded,
+  onToggleExpand,
+  chipClassName = '',
+}) => {
+  if (!chips || chips.length === 0) return null;
+
+  const primaryChip = chips[0];
+  const extraCount = chips.length - 1;
+
+  if (chips.length === 1) {
+    if (mode === 'compact') {
+      if (isExpanded) return null;
+      return (
+        <TaskSmartChip
+          chip={primaryChip}
+          compact
+          className={`!py-0.5 !rounded-lg ${chipClassName}`}
+        />
+      );
+    }
+
+    return (
+      <TaskSmartChip
+        chip={primaryChip}
+        compactOnMobile
+        className={`!text-[10.5px] sm:!text-xs !py-0.5 !rounded-lg sm:max-w-[240px] ${
+          isExpanded ? 'hidden sm:inline-flex' : ''
+        } ${chipClassName}`}
+      />
+    );
+  }
+
+  // 2+ links
+  if (mode === 'compact') {
+    return (
+      <button
+        type="button"
+        data-sound="switch"
+        onClick={(e) => {
+          e.stopPropagation();
+          onToggleExpand();
+        }}
+        aria-expanded={isExpanded}
+        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-lg border text-[10.5px] font-bold transition shrink-0 cursor-pointer ${
+          isExpanded
+            ? 'bg-purple-200/90 border-purple-400 text-purple-950'
+            : 'bg-purple-100/90 border-purple-200/90 text-purple-800 hover:bg-purple-200/80'
+        }`}
+      >
+        <Paperclip className="w-3 h-3 text-purple-600 shrink-0" />
+        <span>{chips.length}</span>
+        <ChevronDown
+          className={`w-3 h-3 text-purple-600 transition-transform duration-200 ${
+            isExpanded ? 'rotate-180' : ''
+          }`}
+        />
+      </button>
+    );
+  }
+
+  // Responsive Style A: Mobile `[📎 N ⌄]` | Desktop `[Primary Chip ↗] [+N ⌄]`
+  return (
+    <>
+      <button
+        type="button"
+        data-sound="switch"
+        onClick={(e) => {
+          e.stopPropagation();
+          onToggleExpand();
+        }}
+        aria-expanded={isExpanded}
+        className={`sm:hidden inline-flex items-center gap-1 px-1.5 py-0.5 rounded-lg border text-[10.5px] font-bold transition shrink-0 cursor-pointer ${
+          isExpanded
+            ? 'bg-purple-200/90 border-purple-400 text-purple-950'
+            : 'bg-purple-100/90 border-purple-200/90 text-purple-800 hover:bg-purple-200/80'
+        }`}
+      >
+        <Paperclip className="w-3 h-3 text-purple-600 shrink-0" />
+        <span>{chips.length}</span>
+        <ChevronDown
+          className={`w-3 h-3 text-purple-600 transition-transform duration-200 ${
+            isExpanded ? 'rotate-180' : ''
+          }`}
+        />
+      </button>
+
+      <TaskSmartChip
+        chip={primaryChip}
+        className={`hidden sm:inline-flex !text-xs !py-0.5 !rounded-lg sm:max-w-[220px] ${chipClassName}`}
+      />
+
+      <button
+        type="button"
+        data-sound="switch"
+        onClick={(e) => {
+          e.stopPropagation();
+          onToggleExpand();
+        }}
+        aria-expanded={isExpanded}
+        className={`hidden sm:inline-flex items-center gap-0.5 px-2 py-0.5 rounded-lg border text-xs font-bold transition shrink-0 cursor-pointer ${
+          isExpanded
+            ? 'bg-purple-200/90 border-purple-400 text-purple-950'
+            : 'bg-purple-50 border-purple-200/90 text-purple-700 hover:bg-purple-100'
+        }`}
+      >
+        <span>+{extraCount}</span>
+        <ChevronDown
+          className={`w-3 h-3 transition-transform duration-200 ${
+            isExpanded ? 'rotate-180' : ''
+          }`}
+        />
+      </button>
+    </>
   );
 };

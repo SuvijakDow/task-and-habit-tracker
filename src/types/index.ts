@@ -23,6 +23,7 @@ export interface Task {
   isStarred?: boolean;
   subtasks?: Subtask[];
   linkChip?: TaskLinkChip;
+  linkChips?: TaskLinkChip[];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -93,6 +94,7 @@ export interface DailyHabit {
   dailyTargets?: Record<string, number>; // Date string YYYY-MM-DD -> targetValue snapshot on that day
   notScheduledDates?: string[]; // ISO format: 'YYYY-MM-DD' dates explicitly marked not scheduled
   linkChip?: TaskLinkChip;
+  linkChips?: TaskLinkChip[];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -105,6 +107,85 @@ export const getHabitSetIds = (habit: Partial<DailyHabit>): string[] => {
     return [habit.setId];
   }
   return [];
+};
+
+/**
+ * Sanitize a single link chip so Firestore never receives empty URLs or `undefined` properties.
+ */
+export const sanitizeTaskLinkChip = (raw: unknown): TaskLinkChip | undefined => {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const candidate = raw as Record<string, unknown>;
+  const url = typeof candidate.url === 'string' ? candidate.url.trim() : '';
+  if (!url) return undefined;
+
+  const chip: TaskLinkChip = { url };
+  if (typeof candidate.label === 'string' && candidate.label.trim()) {
+    chip.label = candidate.label.trim();
+  }
+  if (typeof candidate.icon === 'string' && candidate.icon.trim()) {
+    chip.icon = candidate.icon.trim();
+  }
+  return chip;
+};
+
+/**
+ * Normalize an array of linkChips (falling back to legacy single `linkChip`) while deduplicating URLs.
+ */
+export const normalizeTaskLinkChips = (
+  rawChips?: unknown,
+  legacyChip?: unknown
+): TaskLinkChip[] => {
+  const result: TaskLinkChip[] = [];
+  const seen = new Set<string>();
+
+  const pushUnique = (raw: unknown) => {
+    const clean = sanitizeTaskLinkChip(raw);
+    if (!clean) return;
+    const key = clean.url.trim().toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    result.push(clean);
+  };
+
+  if (Array.isArray(rawChips)) {
+    rawChips.forEach(pushUnique);
+  }
+  if (result.length === 0 && legacyChip) {
+    pushUnique(legacyChip);
+  }
+  return result;
+};
+
+/**
+ * Read all link chips from a Task or DailyHabit (supports both `linkChips[]` and legacy `linkChip`).
+ */
+export const getTaskLinkChips = (
+  item?: { linkChips?: TaskLinkChip[]; linkChip?: TaskLinkChip } | null
+): TaskLinkChip[] => {
+  if (!item) return [];
+  return normalizeTaskLinkChips(item.linkChips, item.linkChip);
+};
+
+/**
+ * Merge multiple link chip lists into one unique ordered list (first occurrence wins on same URL).
+ */
+export const mergeTaskLinkChips = (
+  ...lists: Array<TaskLinkChip[] | undefined>
+): TaskLinkChip[] => {
+  const merged: TaskLinkChip[] = [];
+  const seen = new Set<string>();
+  for (const list of lists) {
+    if (!Array.isArray(list)) continue;
+    for (const raw of list) {
+      const clean = sanitizeTaskLinkChip(raw);
+      if (!clean) continue;
+      const key = clean.url.trim().toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      merged.push(clean);
+    }
+  }
+  return merged;
 };
 
 export interface UserProfile {

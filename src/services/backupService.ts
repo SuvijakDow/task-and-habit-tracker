@@ -4,10 +4,12 @@ import {
   HabitSet,
   RoutineHabitConfig,
   Task,
-  TaskLinkChip,
   TaskPreset,
   UserProfile,
   getHabitSetIds,
+  getTaskLinkChips,
+  mergeTaskLinkChips,
+  normalizeTaskLinkChips,
 } from '@/types';
 import { extractHabitBaseConfig, sanitizeRoutineConfig } from '@/utils/habitSchedule';
 import { Timestamp } from 'firebase/firestore';
@@ -52,25 +54,6 @@ export interface ImportBackupResult {
   importedSoundTheme?: SoundTheme;
   importedSoundVolume?: number;
 }
-
-/**
- * Normalize a linkChip object so Firestore never receives `undefined` nested values.
- */
-const sanitizeLinkChip = (raw: unknown): TaskLinkChip | undefined => {
-  if (!raw || typeof raw !== 'object') return undefined;
-  const candidate = raw as Record<string, unknown>;
-  const url = typeof candidate.url === 'string' ? candidate.url.trim() : '';
-  if (!url) return undefined;
-
-  const chip: TaskLinkChip = { url };
-  if (typeof candidate.label === 'string' && candidate.label.trim()) {
-    chip.label = candidate.label.trim();
-  }
-  if (typeof candidate.icon === 'string' && candidate.icon.trim()) {
-    chip.icon = candidate.icon.trim();
-  }
-  return chip;
-};
 
 export const exportUserBackupFile = async (
   user: { uid: string; email?: string | null; displayName?: string | null; photoURL?: string | null },
@@ -324,7 +307,7 @@ export const importUserBackupFile = async (
         const mappedPresetId = taskPresetMapping.get(task.setId) || task.setId;
         const normalizedTitle = (task.title || '').trim().toLowerCase();
         const parsedDueDate = toLocalDate(task.dueDate);
-        const cleanLinkChip = sanitizeLinkChip(task.linkChip);
+        const cleanLinkChips = normalizeTaskLinkChips(task.linkChips, task.linkChip);
 
         if (importMode === 'merge') {
           const existingTask = existingTasks.find(
@@ -344,8 +327,13 @@ export const importUserBackupFile = async (
             if (parsedDueDate && !existingTask.dueDate) {
               updatesToApply.dueDate = parsedDueDate;
             }
-            if (cleanLinkChip && !existingTask.linkChip?.url) {
-              updatesToApply.linkChip = cleanLinkChip;
+            if (cleanLinkChips.length > 0) {
+              const existingChips = getTaskLinkChips(existingTask);
+              const mergedChips = mergeTaskLinkChips(existingChips, cleanLinkChips);
+              if (mergedChips.length > existingChips.length) {
+                updatesToApply.linkChips = mergedChips;
+                updatesToApply.linkChip = mergedChips[0];
+              }
             }
 
             if (Array.isArray(task.subtasks) && task.subtasks.length > 0) {
@@ -402,7 +390,9 @@ export const importUserBackupFile = async (
           isStarred: Boolean(task.isStarred),
           subtasks: Array.isArray(task.subtasks) ? task.subtasks : [],
           setId: mappedPresetId || undefined,
-          ...(cleanLinkChip ? { linkChip: cleanLinkChip } : {}),
+          ...(cleanLinkChips.length > 0
+            ? { linkChips: cleanLinkChips, linkChip: cleanLinkChips[0] }
+            : {}),
         };
 
         const createdTaskId = await createTask(userId, taskDataToCreate);
@@ -471,7 +461,7 @@ export const importUserBackupFile = async (
         }
 
         const normalizedHabitTitle = (habit.title || '').trim().toLowerCase();
-        const cleanHabitLinkChip = sanitizeLinkChip(habit.linkChip);
+        const cleanHabitLinkChips = normalizeTaskLinkChips(habit.linkChips, habit.linkChip);
         const parsedTrackingStartDate =
           toLocalDate(habit.trackingStartDate || habit.createdAt) || undefined;
         const importedBaseConfig = extractHabitBaseConfig({
@@ -566,8 +556,13 @@ export const importUserBackupFile = async (
               ...(earliestStart ? { trackingStartDate: Timestamp.fromDate(earliestStart) } : {}),
             };
 
-            if (!existingHabit.linkChip?.url && cleanHabitLinkChip) {
-              habitUpdates.linkChip = cleanHabitLinkChip;
+            if (cleanHabitLinkChips.length > 0) {
+              const existingChips = getTaskLinkChips(existingHabit);
+              const mergedChips = mergeTaskLinkChips(existingChips, cleanHabitLinkChips);
+              if (mergedChips.length > existingChips.length) {
+                habitUpdates.linkChips = mergedChips;
+                habitUpdates.linkChip = mergedChips[0];
+              }
             }
             if (
               (!existingHabit.targetValue || existingHabit.targetValue <= 0) &&
@@ -615,7 +610,9 @@ export const importUserBackupFile = async (
           dailyProgress: habit.dailyProgress,
           ...(Object.keys(cleanDailyTargets).length > 0 ? { dailyTargets: cleanDailyTargets } : {}),
           notScheduledDates: Array.isArray(habit.notScheduledDates) ? habit.notScheduledDates : [],
-          ...(cleanHabitLinkChip ? { linkChip: cleanHabitLinkChip } : {}),
+          ...(cleanHabitLinkChips.length > 0
+            ? { linkChips: cleanHabitLinkChips, linkChip: cleanHabitLinkChips[0] }
+            : {}),
           trackingStartDate: parsedTrackingStartDate,
         };
 

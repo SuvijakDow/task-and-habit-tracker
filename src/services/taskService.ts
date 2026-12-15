@@ -10,7 +10,12 @@ import {
   where,
 } from 'firebase/firestore';
 import { db } from '@/config/firebase';
-import { Subtask, Task } from '@/types';
+import {
+  Subtask,
+  Task,
+  getTaskLinkChips,
+  normalizeTaskLinkChips,
+} from '@/types';
 import { DEFAULT_TASK_CATEGORY_NAME } from '@/constants/defaults';
 import { formatToDateString, toLocalDate } from '@/utils/dateUtils';
 
@@ -44,17 +49,21 @@ const normalizeSubtasks = (rawSubtasks: unknown): Subtask[] => {
   });
 };
 
-const mapDocToTask = (docId: string, data: Record<string, any>): Task =>
-  ({
+const mapDocToTask = (docId: string, data: Record<string, any>): Task => {
+  const normalizedLinkChips = normalizeTaskLinkChips(data.linkChips, data.linkChip);
+  return {
     id: docId,
     ...data,
     isStarred: Boolean(data.isStarred),
     subtasks: normalizeSubtasks(data.subtasks),
     category: normalizeTaskCategory(data.category),
+    linkChip: normalizedLinkChips[0],
+    linkChips: normalizedLinkChips.length > 0 ? normalizedLinkChips : undefined,
     dueDate: toLocalDate(data.dueDate),
     createdAt: toLocalDate(data.createdAt) || new Date(),
     updatedAt: toLocalDate(data.updatedAt) || new Date(),
-  }) as Task;
+  } as Task;
+};
 
 export const createTask = async (
   userId: string,
@@ -78,12 +87,10 @@ export const createTask = async (
       payload.setId = taskData.setId;
     }
 
-    if (taskData.linkChip && taskData.linkChip.url) {
-      payload.linkChip = {
-        url: taskData.linkChip.url,
-        ...(taskData.linkChip.label ? { label: taskData.linkChip.label } : {}),
-        ...(taskData.linkChip.icon ? { icon: taskData.linkChip.icon } : {}),
-      };
+    const cleanLinkChips = normalizeTaskLinkChips(taskData.linkChips, taskData.linkChip);
+    if (cleanLinkChips.length > 0) {
+      payload.linkChips = cleanLinkChips;
+      payload.linkChip = cleanLinkChips[0];
     }
 
     const docRef = await addDoc(collection(db, TASKS_COLLECTION), payload);
@@ -126,6 +133,12 @@ export const updateTask = async (
 
     if (updates.subtasks !== undefined) {
       dataToUpdate.subtasks = normalizeSubtasks(updates.subtasks);
+    }
+
+    if (updates.linkChips !== undefined || updates.linkChip !== undefined) {
+      const cleanLinkChips = normalizeTaskLinkChips(updates.linkChips, updates.linkChip);
+      dataToUpdate.linkChips = cleanLinkChips;
+      dataToUpdate.linkChip = cleanLinkChips[0] || null;
     }
 
     await updateDoc(docRef, dataToUpdate);
@@ -199,6 +212,7 @@ export const duplicateTask = async (
     });
 
     const duplicateTitle = task.title.endsWith('(Copy)') ? task.title : `${task.title} (Copy)`;
+    const clonedLinkChips = getTaskLinkChips(task).map((chip) => ({ ...chip }));
 
     return await createTask(userId, {
       title: duplicateTitle,
@@ -209,7 +223,8 @@ export const duplicateTask = async (
       isStarred: Boolean(task.isStarred),
       setId: task.setId,
       subtasks: newSubtasks,
-      linkChip: task.linkChip ? { ...task.linkChip } : undefined,
+      linkChip: clonedLinkChips[0],
+      linkChips: clonedLinkChips.length > 0 ? clonedLinkChips : undefined,
     });
   } catch (error) {
     console.error('Error duplicating task:', error);

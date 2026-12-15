@@ -272,6 +272,7 @@ export function TasksPage() {
       setId: data.setId,
       subtasks: data.subtasks,
       linkChip: data.linkChip,
+      linkChips: data.linkChips.length > 0 ? data.linkChips : undefined,
     });
 
     const now = new Date();
@@ -287,6 +288,7 @@ export function TasksPage() {
       setId: data.setId,
       subtasks: data.subtasks,
       linkChip: data.linkChip,
+      linkChips: data.linkChips.length > 0 ? data.linkChips : undefined,
       createdAt: now,
       updatedAt: now,
     };
@@ -800,6 +802,7 @@ export function TasksPage() {
       setId: data.setId,
       isCompleted,
       linkChip: data.linkChip || null,
+      linkChips: data.linkChips,
     };
 
     if (data.subtasks.length > 0 || (currentTask.subtasks && currentTask.subtasks.length > 0)) {
@@ -821,6 +824,7 @@ export function TasksPage() {
               subtasks: updates.subtasks !== undefined ? data.subtasks : t.subtasks,
               isCompleted,
               linkChip: data.linkChip,
+              linkChips: data.linkChips.length > 0 ? data.linkChips : undefined,
             }
           : t
       )

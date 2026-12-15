@@ -10,12 +10,17 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { Category, Subtask, Task, TaskPreset } from '@/types';
+import { Category, Subtask, Task, TaskLinkChip, TaskPreset, getTaskLinkChips } from '@/types';
 import { DEFAULT_TASK_CATEGORY_NAME } from '@/constants/defaults';
 import { formatToDateString, parseToDate, toLocalDate } from '@/utils/dateUtils';
 import { findCategoryByTaskValue, getDefaultCategoryValue } from '@/utils/categoryUtils';
 import { playCheckSound, playUncheckSound } from '@/utils/audio';
-import { CHIP_ICON_OPTIONS, TaskSmartChip, autoDetectLinkChip } from '@/components/tasks/TaskSmartChip';
+import {
+  EMPTY_LINK_DRAFT,
+  LinkChipDraft,
+  LinkChipsEditor,
+  mergeDraftIntoLinkChips,
+} from '@/components/tasks/LinkChipsEditor';
 import { SubtaskDateControl } from '@/components/tasks/SubtaskDateControl';
 import { SmoothCollapse } from '@/components/ui/SmoothCollapse';
 import { useLanguage } from '@/context/LanguageContext';
@@ -28,11 +33,8 @@ export interface TaskFormSubmitData {
   dueDate: Date | null;
   setId: string | undefined;
   subtasks: Subtask[];
-  linkChip?: {
-    url: string;
-    label?: string;
-    icon?: string;
-  };
+  linkChip?: TaskLinkChip;
+  linkChips: TaskLinkChip[];
 }
 
 interface TaskFormModalProps {
@@ -54,9 +56,7 @@ interface LocalFormState {
   dueDate: string;
   setId: string;
   subtasks: Subtask[];
-  linkUrl: string;
-  linkLabel: string;
-  linkIcon: string;
+  linkChips: TaskLinkChip[];
 }
 
 const getOffsetDateString = (daysOffset: number): string => {
@@ -84,10 +84,10 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
     dueDate: '',
     setId: '',
     subtasks: [],
-    linkUrl: '',
-    linkLabel: '',
-    linkIcon: 'link',
+    linkChips: [],
   });
+  const [linkDraft, setLinkDraft] = useState<LinkChipDraft>(EMPTY_LINK_DRAFT);
+  const [editingLinkIndex, setEditingLinkIndex] = useState<number | null>(null);
   const [subtaskInputText, setSubtaskInputText] = useState('');
   const [subtaskInputDueDate, setSubtaskInputDueDate] = useState<string | null>(null);
   const [isLinkExpanded, setIsLinkExpanded] = useState(false);
@@ -101,12 +101,14 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
     setError(null);
     setSubtaskInputText('');
     setSubtaskInputDueDate(null);
+    setLinkDraft(EMPTY_LINK_DRAFT);
+    setEditingLinkIndex(null);
     setIsSubmitting(false);
 
     if (mode === 'edit' && initialTask) {
       const matchedCategory = findCategoryByTaskValue(categories, initialTask.category);
       const localDue = toLocalDate(initialTask.dueDate);
-      const existingUrl = initialTask.linkChip?.url || '';
+      const existingChips = getTaskLinkChips(initialTask);
       setFormData({
         title: initialTask.title,
         description: initialTask.description || '',
@@ -114,11 +116,9 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
         dueDate: localDue ? formatToDateString(localDue) : '',
         setId: initialTask.setId || presets[0]?.id || activePresetId,
         subtasks: initialTask.subtasks ? initialTask.subtasks.map((st) => ({ ...st })) : [],
-        linkUrl: existingUrl,
-        linkLabel: initialTask.linkChip?.label || '',
-        linkIcon: initialTask.linkChip?.icon || 'link',
+        linkChips: existingChips,
       });
-      setIsLinkExpanded(Boolean(existingUrl));
+      setIsLinkExpanded(existingChips.length > 0);
     } else {
       setFormData({
         title: '',
@@ -127,9 +127,7 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
         dueDate: initialDueDate || '',
         setId: activePresetId || presets[0]?.id || '',
         subtasks: [],
-        linkUrl: '',
-        linkLabel: '',
-        linkIcon: 'link',
+        linkChips: [],
       });
       setIsLinkExpanded(false);
     }
@@ -164,20 +162,6 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
   const todayStr = getOffsetDateString(0);
   const tomorrowStr = getOffsetDateString(1);
   const nextWeekStr = getOffsetDateString(7);
-
-  const handleLinkUrlChange = (newUrl: string) => {
-    const auto = autoDetectLinkChip(newUrl);
-    setFormData((prev) => {
-      const shouldAutoIcon = !prev.linkIcon || prev.linkIcon === 'link' || !prev.linkUrl;
-      const shouldAutoLabel = !prev.linkLabel;
-      return {
-        ...prev,
-        linkUrl: newUrl,
-        linkIcon: shouldAutoIcon ? auto.icon : prev.linkIcon,
-        linkLabel: shouldAutoLabel ? auto.suggestedLabel : prev.linkLabel,
-      };
-    });
-  };
 
   const handleAddSubtask = () => {
     if (!subtaskInputText.trim()) return;
@@ -267,13 +251,11 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
       setError(null);
 
       const selectedCategory = findCategoryByTaskValue(categories, formData.category);
-      const linkChip = formData.linkUrl.trim()
-        ? {
-            url: formData.linkUrl.trim(),
-            label: formData.linkLabel.trim() || undefined,
-            icon: formData.linkIcon || 'link',
-          }
-        : undefined;
+      const finalLinkChips = mergeDraftIntoLinkChips(
+        formData.linkChips,
+        linkDraft,
+        editingLinkIndex
+      );
 
       await onSubmit({
         title: formData.title,
@@ -282,7 +264,8 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
         dueDate: formData.dueDate ? parseToDate(formData.dueDate) : null,
         setId: formData.setId || activePresetId || undefined,
         subtasks: formData.subtasks || [],
-        linkChip,
+        linkChip: finalLinkChips[0],
+        linkChips: finalLinkChips,
       });
     } catch (err) {
       setError(
@@ -682,9 +665,12 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
                   <span className="font-normal text-slate-400 shrink-0">({t.common.optional})</span>
                 </span>
                 <div className="flex items-center gap-2 shrink-0">
-                  {formData.linkUrl.trim() && !isLinkExpanded && (
-                    <span className="px-2 py-0.5 rounded-full bg-purple-100 text-purple-700 text-[10px] font-bold max-w-[120px] truncate">
-                      {formData.linkLabel || pick('Attached', 'แนบแล้ว')}
+                  {(formData.linkChips.length > 0 || linkDraft.url.trim()) && (
+                    <span className="px-2 py-0.5 rounded-full bg-purple-100 text-purple-700 text-[10px] font-bold whitespace-nowrap">
+                      {pick(
+                        `${formData.linkChips.length + (linkDraft.url.trim() && editingLinkIndex === null ? 1 : 0)} attached`,
+                        `แนบแล้ว ${formData.linkChips.length + (linkDraft.url.trim() && editingLinkIndex === null ? 1 : 0)}`
+                      )}
                     </span>
                   )}
                   <ChevronDown
@@ -696,102 +682,22 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
               </button>
 
               <SmoothCollapse isOpen={isLinkExpanded}>
-                <div className="px-3.5 sm:px-4 pb-3.5 sm:pb-4 pt-1 border-t border-purple-100/80 space-y-3">
-                  <div className="flex items-center gap-2 pt-2">
-                    <input
-                      type="url"
-                      value={formData.linkUrl}
-                      onChange={(e) => handleLinkUrlChange(e.target.value)}
-                      placeholder={pick(
-                        'Paste URL (GitHub, Google Drive, Docs...)',
-                        'วางลิงก์ URL (เช่น GitHub, Google Drive, Docs...)'
-                      )}
-                      className="flex-1 min-w-0 h-9 rounded-xl border border-purple-200/90 bg-slate-50/70 px-3 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-purple-500 focus:ring-2 focus:ring-purple-400/30 focus:outline-none"
-                      disabled={isSubmitting}
-                    />
-                    {formData.linkUrl && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setFormData((prev) => ({
-                            ...prev,
-                            linkUrl: '',
-                            linkLabel: '',
-                            linkIcon: 'link',
-                          }))
-                        }
-                        className="text-xs font-bold text-rose-600 hover:underline shrink-0"
-                      >
-                        {t.common.clear}
-                      </button>
+                <div className="px-3.5 sm:px-4 pb-3.5 sm:pb-4 pt-2.5 border-t border-purple-100/80">
+                  <LinkChipsEditor
+                    chips={formData.linkChips}
+                    onChange={(nextChips) =>
+                      setFormData((prev) => ({ ...prev, linkChips: nextChips }))
+                    }
+                    draft={linkDraft}
+                    onDraftChange={setLinkDraft}
+                    editingIndex={editingLinkIndex}
+                    onEditingIndexChange={setEditingLinkIndex}
+                    urlPlaceholder={pick(
+                      'Paste URL (GitHub, Google Drive, Docs...)',
+                      'วางลิงก์ URL (เช่น GitHub, Google Drive, Docs...)'
                     )}
-                  </div>
-
-                  <SmoothCollapse isOpen={formData.linkUrl.trim() !== ''}>
-                    <div className="space-y-2.5 pt-2 border-t border-purple-100/70">
-                      <div>
-                        <label className="block text-[11px] font-semibold text-slate-500 mb-1">
-                          {pick('Display Text (Label)', 'ข้อความที่แสดง')}
-                        </label>
-                        <input
-                          type="text"
-                          value={formData.linkLabel}
-                          onChange={(e) =>
-                            setFormData((prev) => ({ ...prev, linkLabel: e.target.value }))
-                          }
-                          placeholder={pick(
-                            'Display text (e.g. GitHub Repo)',
-                            'ชื่อเรียกสั้น ๆ ของลิงก์ (เช่น สไลด์นำเสนอ)'
-                          )}
-                          className="w-full h-9 rounded-xl border border-purple-200/90 bg-slate-50/70 px-3 text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-purple-500 focus:outline-none"
-                          disabled={isSubmitting}
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-[11px] font-semibold text-slate-500 mb-1.5">
-                          {pick('Chip Icon', 'ไอคอน')}
-                        </label>
-                        <div className="grid grid-cols-3 gap-1.5">
-                          {CHIP_ICON_OPTIONS.map((opt) => {
-                            const IconComp = opt.icon;
-                            const isSelected = (formData.linkIcon || 'link') === opt.id;
-                            return (
-                              <button
-                                key={opt.id}
-                                type="button"
-                                data-sound="switch"
-                                onClick={() =>
-                                  setFormData((prev) => ({ ...prev, linkIcon: opt.id }))
-                                }
-                                className={`flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-xl text-xs transition-colors ${
-                                  isSelected
-                                    ? 'bg-purple-600 text-white shadow-xs font-bold'
-                                    : 'bg-slate-50/80 text-slate-700 hover:bg-purple-50 border border-purple-200/80 font-medium'
-                                }`}
-                              >
-                                <IconComp className="w-3.5 h-3.5 shrink-0" />
-                                <span className="truncate text-center">{opt.label}</span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-
-                      <div className="pt-1 flex items-center gap-2">
-                        <span className="text-[11px] font-semibold text-slate-500">
-                          {t.common.preview}:
-                        </span>
-                        <TaskSmartChip
-                          chip={{
-                            url: formData.linkUrl,
-                            label: formData.linkLabel,
-                            icon: formData.linkIcon,
-                          }}
-                        />
-                      </div>
-                    </div>
-                  </SmoothCollapse>
+                    disabled={isSubmitting}
+                  />
                 </div>
               </SmoothCollapse>
             </div>

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useDeferredValue, memo } from 'react';
-import { Task, Category } from '@/types';
+import { Task, Category, getTaskLinkChips } from '@/types';
 import { CalendarDays, Check, CheckCircle2, ChevronDown, Copy, ListChecks, ListTodo, Pencil, Star, Trash2 } from 'lucide-react';
 import {
   sortIncompleteTasks,
@@ -64,6 +64,7 @@ const TasksTable = memo(function TasksTable({
   const [completedPageSize, setCompletedPageSize] = useState(20);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [expandedTaskIds, setExpandedTaskIds] = useState<Set<string>>(new Set());
+  const [expandedLinkTaskIds, setExpandedLinkTaskIds] = useState<Set<string>>(new Set());
   const [isCompletedTableOpen, setIsCompletedTableOpen] = useState(true);
   const [isBulkRunning, setIsBulkRunning] = useState(false);
 
@@ -315,11 +316,36 @@ const TasksTable = memo(function TasksTable({
                           <div className="flex-1 min-w-0 flex flex-col justify-center gap-0.5">
                             <div className="font-medium text-gray-900 break-words leading-tight">{t.title}</div>
                             {t.description && <div className="text-xs text-gray-500 break-words leading-snug">{t.description}</div>}
-                            {t.linkChip && t.linkChip.url && (
-                              <div className="mt-0.5">
-                                <TaskSmartChip chip={t.linkChip} />
-                              </div>
-                            )}
+                            {(() => {
+                              const chips = getTaskLinkChips(t);
+                              if (chips.length === 0) return null;
+                              const isLinksExpanded = expandedLinkTaskIds.has(t.id);
+                              const visibleChips = isLinksExpanded ? chips : chips.slice(0, 1);
+                              return (
+                                <div className="mt-1 flex flex-wrap items-center gap-1">
+                                  {visibleChips.map((chip, idx) => (
+                                    <TaskSmartChip key={`${chip.url}-${idx}`} chip={chip} />
+                                  ))}
+                                  {chips.length > 1 && (
+                                    <button
+                                      type="button"
+                                      data-sound="switch"
+                                      onClick={() =>
+                                        setExpandedLinkTaskIds((prev) => {
+                                          const next = new Set(prev);
+                                          if (next.has(t.id)) next.delete(t.id);
+                                          else next.add(t.id);
+                                          return next;
+                                        })
+                                      }
+                                      className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200 hover:bg-purple-100 transition"
+                                    >
+                                      {isLinksExpanded ? pick('Less', 'ย่อ') : `+${chips.length - 1}`}
+                                    </button>
+                                  )}
+                                </div>
+                              );
+                            })()}
                           </div>
                         </div>
                         {t.subtasks && t.subtasks.length > 0 && (() => {

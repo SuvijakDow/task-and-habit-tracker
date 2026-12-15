@@ -20,7 +20,7 @@ import {
   Unlink,
   X,
 } from 'lucide-react';
-import { DailyHabit, HabitSet, RoutineHabitConfig, getHabitSetIds } from '@/types';
+import { DailyHabit, HabitSet, RoutineHabitConfig, getHabitSetIds, getTaskLinkChips } from '@/types';
 import { useAuth } from '@/context/AuthContext';
 import { useDataRefresh } from '@/context/DataRefreshContext';
 import { useLanguage } from '@/context/LanguageContext';
@@ -264,9 +264,12 @@ export function HabitsPage() {
     return activeRoutineHabits.filter((h) => {
       if (normalized.length > 0) {
         const matchesTitle = h.title.toLowerCase().includes(normalized);
-        const matchesLinkLabel = (h.linkChip?.label || '').toLowerCase().includes(normalized);
-        const matchesLinkUrl = (h.linkChip?.url || '').toLowerCase().includes(normalized);
-        if (!matchesTitle && !matchesLinkLabel && !matchesLinkUrl) return false;
+        const matchesLinks = getTaskLinkChips(h).some(
+          (chip) =>
+            (chip.label || '').toLowerCase().includes(normalized) ||
+            (chip.url || '').toLowerCase().includes(normalized)
+        );
+        if (!matchesTitle && !matchesLinks) return false;
       }
 
       if (statusFilter === 'all') return true;
@@ -449,6 +452,7 @@ export function HabitsPage() {
         targetValue: data.targetValue,
         targetUnit: data.targetUnit,
         linkChip: data.linkChip,
+        linkChips: data.linkChips.length > 0 ? data.linkChips : undefined,
       });
 
       const created: DailyHabit = {
@@ -467,6 +471,7 @@ export function HabitsPage() {
         targetValue: data.targetValue,
         targetUnit: data.targetUnit,
         linkChip: data.linkChip,
+        linkChips: data.linkChips.length > 0 ? data.linkChips : undefined,
         createdAt: new Date(),
         updatedAt: new Date(),
       };
@@ -543,6 +548,7 @@ export function HabitsPage() {
         targetValue: data.targetValue ?? null,
         targetUnit: data.targetUnit ?? null,
         linkChip: data.linkChip || null,
+        linkChips: data.linkChips,
       });
 
       setHabits((prev) =>
@@ -563,6 +569,7 @@ export function HabitsPage() {
                   targetValue: data.targetValue,
                   targetUnit: data.targetUnit,
                   linkChip: data.linkChip,
+                  linkChips: data.linkChips.length > 0 ? data.linkChips : undefined,
                   updatedAt: new Date(),
                 }
               : h

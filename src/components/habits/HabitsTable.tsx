@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, memo } from 'react';
-import { DailyHabit } from '@/types';
+import { DailyHabit, getTaskLinkChips } from '@/types';
 import { Activity, Calendar, Check, Clock, Flame, Pencil, Trash2 } from 'lucide-react';
 import { getHabitColorHex, hexToRgba } from '@/utils/colorUtils';
 import {
@@ -38,6 +38,7 @@ const HabitsTable = memo(function HabitsTable({
   const { lang, t, pick } = useLanguage();
   const colorReferenceHabits = allHabits ?? habits;
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [expandedLinkHabitIds, setExpandedLinkHabitIds] = useState<Set<string>>(new Set());
   const [isBulkRunning, setIsBulkRunning] = useState(false);
   const [isBulkDeleteConfirmOpen, setIsBulkDeleteConfirmOpen] = useState(false);
 
@@ -258,7 +259,36 @@ const HabitsTable = memo(function HabitsTable({
                             >
                               {habit.title}
                             </span>
-                            {habit.linkChip?.url && <TaskSmartChip chip={habit.linkChip} />}
+                            {(() => {
+                              const chips = getTaskLinkChips(habit);
+                              if (chips.length === 0) return null;
+                              const isLinksExpanded = expandedLinkHabitIds.has(habit.id);
+                              const visibleChips = isLinksExpanded ? chips : chips.slice(0, 1);
+                              return (
+                                <>
+                                  {visibleChips.map((chip, idx) => (
+                                    <TaskSmartChip key={`${chip.url}-${idx}`} chip={chip} />
+                                  ))}
+                                  {chips.length > 1 && (
+                                    <button
+                                      type="button"
+                                      data-sound="switch"
+                                      onClick={() =>
+                                        setExpandedLinkHabitIds((prev) => {
+                                          const next = new Set(prev);
+                                          if (next.has(habit.id)) next.delete(habit.id);
+                                          else next.add(habit.id);
+                                          return next;
+                                        })
+                                      }
+                                      className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200 hover:bg-purple-100 transition"
+                                    >
+                                      {isLinksExpanded ? pick('Less', 'ย่อ') : `+${chips.length - 1}`}
+                                    </button>
+                                  )}
+                                </>
+                              );
+                            })()}
                           </div>
 
                           {habit.targetValue &&

@@ -1,13 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import { Check, Clock, Flame, Link2, Pencil, Radio, Sparkles, Trash2 } from 'lucide-react';
-import { DailyHabit } from '@/types';
+import { DailyHabit, getTaskLinkChips } from '@/types';
 import { hexToRgba } from '@/utils/colorUtils';
 import {
   getHabitTimeSlotsForDay,
   timeToMinutes,
 } from '@/utils/habitSchedule';
 import { calculateStreak } from '@/utils/habitStats';
-import { TaskSmartChip } from '@/components/tasks/TaskSmartChip';
+import { LinkChipsRow, TaskSmartChip } from '@/components/tasks/TaskSmartChip';
 import { SmoothCollapse } from '@/components/ui/SmoothCollapse';
 import { useLanguage } from '@/context/LanguageContext';
 import { formatScheduledDaysLocalized } from '@/i18n';
@@ -39,6 +39,7 @@ export const HabitCard = React.memo(function HabitCard({
 }: HabitCardProps) {
   const { lang, t, pick } = useLanguage();
   const [isDetailExpanded, setIsDetailExpanded] = useState(false);
+  const linkChips = useMemo(() => getTaskLinkChips(habit), [habit]);
   const isCompletedToday =
     habit.completedDates.includes(todayDate) ||
     Boolean(
@@ -268,32 +269,50 @@ export const HabitCard = React.memo(function HabitCard({
             </span>
           )}
 
-          {habit.linkChip?.url && (
-            <TaskSmartChip
-              chip={habit.linkChip}
-              compactOnMobile
-              className={`!text-[10.5px] sm:!text-xs !py-0.5 !rounded-lg sm:max-w-[240px] ${
-                isDetailExpanded ? 'hidden sm:inline-flex' : ''
-              }`}
+          {linkChips.length > 0 && (
+            <LinkChipsRow
+              chips={linkChips}
+              mode="responsive"
+              isExpanded={isDetailExpanded}
+              onToggleExpand={() => setIsDetailExpanded((prev) => !prev)}
             />
           )}
         </div>
         </div>
 
-        {/* Mobile Tap-to-Expand Full Smart Chip Preview (zero ghost padding when closed) */}
-        {habit.linkChip?.url && (
-          <div className="sm:hidden pl-[28px] min-w-0">
+        {/* Tap-to-Expand Full Smart Chips Preview (Mobile: all links | Desktop: extra links when 2+) */}
+        {linkChips.length > 0 && (
+          <div
+            className={`${
+              linkChips.length >= 2 ? '' : 'sm:hidden'
+            } pl-[28px] sm:pl-[30px] min-w-0`}
+          >
             <SmoothCollapse isOpen={isDetailExpanded} unmountOnExit durationMs={220}>
               <div className="mt-2 rounded-2xl bg-purple-50/75 border border-purple-200/80 px-3 py-2 space-y-1.5">
                 <div className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-purple-700/85">
                   <Link2 className="w-3 h-3 shrink-0" />
-                  <span>{pick('Attached Link', 'ลิงก์ที่แนบ')}</span>
+                  <span className="sm:hidden">
+                    {linkChips.length > 1
+                      ? pick(`Attached Links (${linkChips.length})`, `ลิงก์ที่แนบ (${linkChips.length})`)
+                      : pick('Attached Link', 'ลิงก์ที่แนบ')}
+                  </span>
+                  <span className="hidden sm:inline">
+                    {pick(
+                      `More Attached Links (+${linkChips.length - 1})`,
+                      `ลิงก์ที่แนบเพิ่มเติม (+${linkChips.length - 1})`
+                    )}
+                  </span>
                 </div>
-                <div className="flex items-center min-w-0">
-                  <TaskSmartChip
-                    chip={habit.linkChip}
-                    className="!text-xs !py-1 !px-2.5 !rounded-xl max-w-full"
-                  />
+                <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                  {linkChips.map((chip, idx) => (
+                    <TaskSmartChip
+                      key={`${chip.url}-${idx}`}
+                      chip={chip}
+                      className={`${
+                        idx === 0 && linkChips.length >= 2 ? 'sm:hidden' : ''
+                      } !text-xs !py-1 !px-2.5 !rounded-xl max-w-full`}
+                    />
+                  ))}
                 </div>
               </div>
             </SmoothCollapse>

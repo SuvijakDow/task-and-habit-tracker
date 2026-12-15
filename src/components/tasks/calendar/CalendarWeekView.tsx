@@ -1,11 +1,11 @@
 import React, { useRef, useState } from 'react';
 import { format } from 'date-fns';
 import { AlignLeft, Check, ChevronDown, CornerDownRight, Link2, Pencil, Plus, Star, Trash2 } from 'lucide-react';
-import { Task } from '@/types';
+import { Task, getTaskLinkChips } from '@/types';
 import { WEEKDAY_STYLES } from '@/constants/calendar';
 import { formatToDateString } from '@/utils/dateUtils';
 import { hexToRgba } from '@/utils/colorUtils';
-import { TaskSmartChip } from '@/components/tasks/TaskSmartChip';
+import { LinkChipsRow, TaskSmartChip } from '@/components/tasks/TaskSmartChip';
 import { SmoothCollapse } from '@/components/ui/SmoothCollapse';
 import { CalendarDeadlineItem } from './calendarTypes';
 import { useLanguage } from '@/context/LanguageContext';
@@ -230,7 +230,8 @@ export const CalendarWeekView: React.FC<CalendarWeekViewProps> = ({
                     {items.map((item) => {
                       const isDetailExpanded = expandedWeekItemIds.has(item.id);
                       const hasDescription = item.type === 'task' && Boolean(item.parentTask.description);
-                      const hasLinkChip = item.type === 'task' && Boolean(item.parentTask.linkChip?.url);
+                      const itemLinkChips = item.type === 'task' ? getTaskLinkChips(item.parentTask) : [];
+                      const hasLinkChip = itemLinkChips.length > 0;
                       return (
                         <div
                           key={item.id}
@@ -344,11 +345,13 @@ export const CalendarWeekView: React.FC<CalendarWeekViewProps> = ({
                                   {item.categoryName}
                                 </span>
 
-                                {hasLinkChip && !isDetailExpanded && (
-                                  <TaskSmartChip
-                                    chip={item.parentTask.linkChip}
-                                    compact
-                                    className="!py-0.5 !rounded-md"
+                                {hasLinkChip && (
+                                  <LinkChipsRow
+                                    chips={itemLinkChips}
+                                    mode="compact"
+                                    isExpanded={isDetailExpanded}
+                                    onToggleExpand={() => toggleExpandWeekItem(item.id)}
+                                    chipClassName="!rounded-md"
                                   />
                                 )}
 
@@ -405,12 +408,21 @@ export const CalendarWeekView: React.FC<CalendarWeekViewProps> = ({
                                       >
                                         <div className="flex items-center gap-1 text-[9.5px] font-extrabold uppercase tracking-wider text-purple-700/85">
                                           <Link2 className="w-2.5 h-2.5 shrink-0" />
-                                          <span>{pick('Attached Link', 'ลิงก์ที่แนบ')}</span>
+                                          <span>
+                                            {itemLinkChips.length > 1
+                                              ? pick(`Attached Links (${itemLinkChips.length})`, `ลิงก์ที่แนบ (${itemLinkChips.length})`)
+                                              : pick('Attached Link', 'ลิงก์ที่แนบ')}
+                                          </span>
                                         </div>
-                                        <TaskSmartChip
-                                          chip={item.parentTask.linkChip}
-                                          className="!text-[11px] !py-1 !px-2 !rounded-lg max-w-full"
-                                        />
+                                        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                                          {itemLinkChips.map((chip, idx) => (
+                                            <TaskSmartChip
+                                              key={`${chip.url}-${idx}`}
+                                              chip={chip}
+                                              className="!text-[11px] !py-1 !px-2 !rounded-lg max-w-full"
+                                            />
+                                          ))}
+                                        </div>
                                       </div>
                                     )}
                                   </div>

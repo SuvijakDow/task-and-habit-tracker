@@ -25,6 +25,7 @@ import {
   TaskLinkChip,
   TimeSlot,
   getHabitSetIds,
+  getTaskLinkChips,
 } from '@/types';
 import { ALL_WEEKDAYS } from '@/constants/defaults';
 import { PASTEL_HABIT_COLORS } from '@/constants/colors';
@@ -33,7 +34,12 @@ import { getHabitConfigForRoutine, sanitizeRoutineConfig } from '@/utils/habitSc
 import { calculateStreak } from '@/utils/habitStats';
 import { TimePickerInput } from '@/components/ui/TimePickerInput';
 import { SmoothCollapse } from '@/components/ui/SmoothCollapse';
-import { CHIP_ICON_OPTIONS, TaskSmartChip, autoDetectLinkChip } from '@/components/tasks/TaskSmartChip';
+import {
+  EMPTY_LINK_DRAFT,
+  LinkChipDraft,
+  LinkChipsEditor,
+  mergeDraftIntoLinkChips,
+} from '@/components/tasks/LinkChipsEditor';
 import { useLanguage } from '@/context/LanguageContext';
 import { useModalTransition } from '@/hooks/useModalTransition';
 import { WEEKDAY_FULL_BY_LANG, WEEKDAY_SHORT_BY_LANG, formatScheduledDaysLocalized } from '@/i18n';
@@ -49,6 +55,7 @@ export interface HabitFormSubmitData {
   targetValue?: number;
   targetUnit?: string;
   linkChip?: TaskLinkChip;
+  linkChips: TaskLinkChip[];
 }
 
 export interface AddExistingHabitSelection {
@@ -112,9 +119,9 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
   const [routineSearchQuery, setRoutineSearchQuery] = useState('');
   const [targetValue, setTargetValue] = useState<number | undefined>(undefined);
   const [targetUnit, setTargetUnit] = useState<string | undefined>(undefined);
-  const [linkUrl, setLinkUrl] = useState('');
-  const [linkLabel, setLinkLabel] = useState('');
-  const [linkIcon, setLinkIcon] = useState('link');
+  const [linkChips, setLinkChips] = useState<TaskLinkChip[]>([]);
+  const [linkDraft, setLinkDraft] = useState<LinkChipDraft>(EMPTY_LINK_DRAFT);
+  const [editingLinkIndex, setEditingLinkIndex] = useState<number | null>(null);
   const [isGoalExpanded, setIsGoalExpanded] = useState(false);
   const [isLinkExpanded, setIsLinkExpanded] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -166,11 +173,13 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
     setSelectedExistingIds([]);
     setCustomizeExisting(false);
     setAddTab(mode === 'add' ? initialAddTab : 'new');
+    setLinkDraft(EMPTY_LINK_DRAFT);
+    setEditingLinkIndex(null);
     setIsSubmitting(false);
 
     if (mode === 'edit' && initialHabit) {
       const effectiveCfg = getHabitConfigForRoutine(initialHabit, activeSetId);
-      const existingUrl = initialHabit.linkChip?.url || '';
+      const existingChips = getTaskLinkChips(initialHabit);
       setTitle(initialHabit.title);
       setScheduledDays(effectiveCfg.scheduledDays || [...ALL_WEEKDAYS]);
       setStartTime(effectiveCfg.startTime || '09:00');
@@ -180,11 +189,9 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
       setHabitSetIds(currentSetIds.length > 0 ? currentSetIds : activeSetId ? [activeSetId] : []);
       setTargetValue(effectiveCfg.targetValue);
       setTargetUnit(effectiveCfg.targetUnit);
-      setLinkUrl(existingUrl);
-      setLinkLabel(initialHabit.linkChip?.label || '');
-      setLinkIcon(initialHabit.linkChip?.icon || 'link');
+      setLinkChips(existingChips);
       setIsGoalExpanded(Boolean(effectiveCfg.targetValue && effectiveCfg.targetValue > 0));
-      setIsLinkExpanded(Boolean(existingUrl));
+      setIsLinkExpanded(existingChips.length > 0);
 
       const hasCustom =
         effectiveCfg.customSchedule && Object.keys(effectiveCfg.customSchedule).length > 0;
@@ -203,9 +210,7 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
       setHabitSetIds(activeSetId ? [activeSetId] : []);
       setTargetValue(undefined);
       setTargetUnit(undefined);
-      setLinkUrl('');
-      setLinkLabel('');
-      setLinkIcon('link');
+      setLinkChips([]);
       setIsGoalExpanded(false);
       setIsLinkExpanded(false);
     }
@@ -312,15 +317,6 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
     }
   };
 
-  const handleLinkUrlChange = (newUrl: string) => {
-    const auto = autoDetectLinkChip(newUrl);
-    const shouldAutoIcon = !linkIcon || linkIcon === 'link' || !linkUrl;
-    const shouldAutoLabel = !linkLabel;
-    setLinkUrl(newUrl);
-    if (shouldAutoIcon) setLinkIcon(auto.icon);
-    if (shouldAutoLabel) setLinkLabel(auto.suggestedLabel);
-  };
-
   const addSlot = (dayIndex: number) => {
     const existing =
       customSchedule[dayIndex] && customSchedule[dayIndex].length > 0
@@ -399,13 +395,7 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
         }
       }
 
-      const linkChip = linkUrl.trim()
-        ? {
-            url: linkUrl.trim(),
-            label: linkLabel.trim() || undefined,
-            icon: linkIcon || 'link',
-          }
-        : undefined;
+      const finalLinkChips = mergeDraftIntoLinkChips(linkChips, linkDraft, editingLinkIndex);
 
       await onSubmit({
         title: title.trim(),
@@ -417,7 +407,8 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
         setIds: targetSetIds,
         targetValue: targetValue && targetValue > 0 ? targetValue : undefined,
         targetUnit: targetUnit?.trim() || undefined,
-        linkChip,
+        linkChip: finalLinkChips[0],
+        linkChips: finalLinkChips,
       });
     } catch (err) {
       setError(
@@ -1286,9 +1277,12 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
                       </span>
                     </span>
                     <div className="flex items-center gap-2 shrink-0">
-                      {linkUrl.trim() && !isLinkExpanded && (
-                        <span className="px-2 py-0.5 rounded-full bg-purple-100 text-purple-700 text-[10px] font-bold max-w-[120px] truncate">
-                          {linkLabel || pick('Attached', 'แนบแล้ว')}
+                      {(linkChips.length > 0 || linkDraft.url.trim()) && (
+                        <span className="px-2 py-0.5 rounded-full bg-purple-100 text-purple-700 text-[10px] font-bold whitespace-nowrap">
+                          {pick(
+                            `${linkChips.length + (linkDraft.url.trim() && editingLinkIndex === null ? 1 : 0)} attached`,
+                            `แนบแล้ว ${linkChips.length + (linkDraft.url.trim() && editingLinkIndex === null ? 1 : 0)}`
+                          )}
                         </span>
                       )}
                       <ChevronDown
@@ -1300,95 +1294,20 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
                   </button>
 
                   <SmoothCollapse isOpen={isLinkExpanded}>
-                    <div className="px-3.5 sm:px-4 pb-3.5 sm:pb-4 pt-2 border-t border-purple-100/80 space-y-3">
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="url"
-                          value={linkUrl}
-                          onChange={(e) => handleLinkUrlChange(e.target.value)}
-                          placeholder={pick(
-                            'Paste URL (YouTube, Notion, study course...)',
-                            'วางลิงก์ URL (เช่น YouTube, Notion, ชีทเรียน...)'
-                          )}
-                          className="flex-1 min-w-0 h-9 rounded-xl border border-purple-200/90 bg-slate-50/70 px-3 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-purple-500 focus:ring-2 focus:ring-purple-400/30 focus:outline-none"
-                          disabled={isSubmitting}
-                        />
-                        {linkUrl && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setLinkUrl('');
-                              setLinkLabel('');
-                              setLinkIcon('link');
-                            }}
-                            className="text-xs font-bold text-rose-600 hover:underline shrink-0"
-                          >
-                            {t.common.clear}
-                          </button>
+                    <div className="px-3.5 sm:px-4 pb-3.5 sm:pb-4 pt-2.5 border-t border-purple-100/80">
+                      <LinkChipsEditor
+                        chips={linkChips}
+                        onChange={setLinkChips}
+                        draft={linkDraft}
+                        onDraftChange={setLinkDraft}
+                        editingIndex={editingLinkIndex}
+                        onEditingIndexChange={setEditingLinkIndex}
+                        urlPlaceholder={pick(
+                          'Paste URL (YouTube, Notion, study course...)',
+                          'วางลิงก์ URL (เช่น YouTube, Notion, ชีทเรียน...)'
                         )}
-                      </div>
-
-                      <SmoothCollapse isOpen={linkUrl.trim() !== ''}>
-                        <div className="space-y-2.5 pt-2 border-t border-purple-100/70">
-                          <div>
-                            <label className="block text-[11px] font-semibold text-slate-500 mb-1">
-                              {pick('Display Text (Label)', 'ข้อความที่แสดง')}
-                            </label>
-                            <input
-                              type="text"
-                              value={linkLabel}
-                              onChange={(e) => setLinkLabel(e.target.value)}
-                              placeholder={pick(
-                                'Display text (e.g. Workout Video)',
-                                'ชื่อเรียกสั้น ๆ ของลิงก์ (เช่น คลิปออกกำลังกาย)'
-                              )}
-                              className="w-full h-9 rounded-xl border border-purple-200/90 bg-slate-50/70 px-3 text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-purple-500 focus:outline-none"
-                              disabled={isSubmitting}
-                            />
-                          </div>
-
-                          <div>
-                            <label className="block text-[11px] font-semibold text-slate-500 mb-1.5">
-                              {pick('Chip Icon', 'ไอคอน')}
-                            </label>
-                            <div className="grid grid-cols-3 gap-1.5">
-                              {CHIP_ICON_OPTIONS.map((opt) => {
-                                const IconComp = opt.icon;
-                                const isSelected = (linkIcon || 'link') === opt.id;
-                                return (
-                                  <button
-                                    key={opt.id}
-                                    type="button"
-                                    data-sound="switch"
-                                    onClick={() => setLinkIcon(opt.id)}
-                                    className={`flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-xl text-xs transition-colors ${
-                                      isSelected
-                                        ? 'bg-purple-600 text-white shadow-xs font-bold'
-                                        : 'bg-slate-50/80 text-slate-700 hover:bg-purple-50 border border-purple-200/80 font-medium'
-                                    }`}
-                                  >
-                                    <IconComp className="w-3.5 h-3.5 shrink-0" />
-                                    <span className="truncate text-center">{opt.label}</span>
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          </div>
-
-                          <div className="pt-1 flex items-center gap-2">
-                            <span className="text-[11px] font-semibold text-slate-500">
-                              {t.common.preview}:
-                            </span>
-                            <TaskSmartChip
-                              chip={{
-                                url: linkUrl,
-                                label: linkLabel,
-                                icon: linkIcon,
-                              }}
-                            />
-                          </div>
-                        </div>
-                      </SmoothCollapse>
+                        disabled={isSubmitting}
+                      />
                     </div>
                   </SmoothCollapse>
                 </div>

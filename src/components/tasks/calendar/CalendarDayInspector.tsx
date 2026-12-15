@@ -13,10 +13,10 @@ import {
   Star,
   Trash2,
 } from 'lucide-react';
-import { Task } from '@/types';
+import { Task, getTaskLinkChips } from '@/types';
 import { getDeadlineStatus } from '@/utils/dateUtils';
 import { hexToRgba } from '@/utils/colorUtils';
-import { TaskSmartChip } from '@/components/tasks/TaskSmartChip';
+import { LinkChipsRow, TaskSmartChip } from '@/components/tasks/TaskSmartChip';
 import { SmoothCollapse } from '@/components/ui/SmoothCollapse';
 import { CalendarDeadlineItem, NearbyDeadlineDay } from './calendarTypes';
 import { useLanguage } from '@/context/LanguageContext';
@@ -151,7 +151,8 @@ export const CalendarDayInspector: React.FC<CalendarDayInspectorProps> = ({
             const isBeingDragged = draggingItemId === item.id;
             const isDetailExpanded = expandedItemIds.has(item.id);
             const hasDescription = item.type === 'task' && Boolean(item.parentTask.description);
-            const hasLinkChip = item.type === 'task' && Boolean(item.parentTask.linkChip?.url);
+            const itemLinkChips = item.type === 'task' ? getTaskLinkChips(item.parentTask) : [];
+            const hasLinkChip = itemLinkChips.length > 0;
             return (
               <div
                 key={item.id}
@@ -299,11 +300,12 @@ export const CalendarDayInspector: React.FC<CalendarDayInspectorProps> = ({
                           </span>
                         )}
 
-                      {hasLinkChip && !isDetailExpanded && (
-                        <TaskSmartChip
-                          chip={item.parentTask.linkChip}
-                          compact
-                          className="!py-0.5 !rounded-lg"
+                      {hasLinkChip && (
+                        <LinkChipsRow
+                          chips={itemLinkChips}
+                          mode="compact"
+                          isExpanded={isDetailExpanded}
+                          onToggleExpand={() => toggleExpandItem(item.id)}
                         />
                       )}
 
@@ -363,13 +365,20 @@ export const CalendarDayInspector: React.FC<CalendarDayInspectorProps> = ({
                             >
                               <div className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-purple-700/85">
                                 <Link2 className="w-3 h-3 shrink-0" />
-                                <span>{pick('Attached Link', 'ลิงก์ที่แนบ')}</span>
+                                <span>
+                                  {itemLinkChips.length > 1
+                                    ? pick(`Attached Links (${itemLinkChips.length})`, `ลิงก์ที่แนบ (${itemLinkChips.length})`)
+                                    : pick('Attached Link', 'ลิงก์ที่แนบ')}
+                                </span>
                               </div>
-                              <div className="flex items-center min-w-0">
-                                <TaskSmartChip
-                                  chip={item.parentTask.linkChip}
-                                  className="!text-xs !py-1 !px-2.5 !rounded-xl max-w-full"
-                                />
+                              <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                                {itemLinkChips.map((chip, idx) => (
+                                  <TaskSmartChip
+                                    key={`${chip.url}-${idx}`}
+                                    chip={chip}
+                                    className="!text-xs !py-1 !px-2.5 !rounded-xl max-w-full"
+                                  />
+                                ))}
                               </div>
                             </div>
                           )}

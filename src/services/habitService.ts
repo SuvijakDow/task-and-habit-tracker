@@ -13,7 +13,14 @@ import {
   where,
 } from 'firebase/firestore';
 import { db } from '@/config/firebase';
-import { DailyHabit, RoutineHabitConfig, getHabitSetIds } from '@/types';
+import {
+  DailyHabit,
+  RoutineHabitConfig,
+  getHabitSetIds,
+  getTaskLinkChips,
+  mergeTaskLinkChips,
+  normalizeTaskLinkChips,
+} from '@/types';
 import { ALL_WEEKDAYS } from '@/constants/defaults';
 import { formatToDateString, parseToDate, toLocalDate } from '@/utils/dateUtils';
 import {
@@ -51,8 +58,9 @@ const DAILY_HABITS_COLLECTION = 'dailyHabits';
 
 export type HabitDateStatus = 'completed' | 'not_scheduled' | 'missed' | 'partial';
 
-const mapDocToHabit = (docId: string, data: Record<string, any>): DailyHabit =>
-  ({
+const mapDocToHabit = (docId: string, data: Record<string, any>): DailyHabit => {
+  const normalizedLinkChips = normalizeTaskLinkChips(data.linkChips, data.linkChip);
+  return {
     id: docId,
     ...data,
     scheduledDays: data.scheduledDays || [...ALL_WEEKDAYS],
@@ -72,11 +80,13 @@ const mapDocToHabit = (docId: string, data: Record<string, any>): DailyHabit =>
     dailyTargets:
       data.dailyTargets && typeof data.dailyTargets === 'object' ? data.dailyTargets : undefined,
     notScheduledDates: data.notScheduledDates || [],
-    linkChip: data.linkChip && data.linkChip.url ? data.linkChip : undefined,
+    linkChip: normalizedLinkChips[0],
+    linkChips: normalizedLinkChips.length > 0 ? normalizedLinkChips : undefined,
     trackingStartDate: data.trackingStartDate ? data.trackingStartDate.toDate() : undefined,
     createdAt: data.createdAt?.toDate?.() || new Date(),
     updatedAt: data.updatedAt?.toDate?.() || new Date(),
-  }) as DailyHabit;
+  } as DailyHabit;
+};
 
 export const createDailyHabit = async (
   userId: string,
@@ -130,12 +140,10 @@ export const createDailyHabit = async (
     if (typeof habitData.order === 'number') {
       payload.order = habitData.order;
     }
-    if (habitData.linkChip && habitData.linkChip.url) {
-      payload.linkChip = {
-        url: habitData.linkChip.url,
-        ...(habitData.linkChip.label ? { label: habitData.linkChip.label } : {}),
-        ...(habitData.linkChip.icon ? { icon: habitData.linkChip.icon } : {}),
-      };
+    const cleanLinkChips = normalizeTaskLinkChips(habitData.linkChips, habitData.linkChip);
+    if (cleanLinkChips.length > 0) {
+      payload.linkChips = cleanLinkChips;
+      payload.linkChip = cleanLinkChips[0];
     }
 
     const docRef = await addDoc(collection(db, DAILY_HABITS_COLLECTION), payload);
@@ -217,6 +225,11 @@ export const updateDailyHabit = async (
         cleanUpdates[key] = value;
       }
     });
+    if ('linkChips' in updates || 'linkChip' in updates) {
+      const cleanLinkChips = normalizeTaskLinkChips(updates.linkChips, updates.linkChip);
+      cleanUpdates.linkChips = cleanLinkChips;
+      cleanUpdates.linkChip = cleanLinkChips[0] || null;
+    }
     await updateDoc(docRef, cleanUpdates);
   } catch (error) {
     console.error('Error updating daily habit:', error);
@@ -458,7 +471,7 @@ export const mergeDuplicateHabits = async (
   const mergedRoutineConfigs: Record<string, RoutineHabitConfig> = {};
 
   let earliestStartMs = Infinity;
-  let chosenLinkChip = primaryHabit.linkChip;
+  let mergedLinkChips = getTaskLinkChips(primaryHabit);
 
   for (const h of allInGroup) {
     (h.completedDates || []).forEach((d) => completedSet.add(d));
@@ -469,8 +482,9 @@ export const mergeDuplicateHabits = async (
       earliestStartMs = startCandidate.getTime();
     }
 
-    if (!chosenLinkChip?.url && h.linkChip?.url) {
-      chosenLinkChip = h.linkChip;
+    const hChips = getTaskLinkChips(h);
+    if (hChips.length > 0) {
+      mergedLinkChips = mergeTaskLinkChips(mergedLinkChips, hChips);
     }
 
     if (h.dailyTargets) {
@@ -526,7 +540,9 @@ export const mergeDuplicateHabits = async (
     setIds: mergedSetIds,
     setId: mergedSetIds[0] || primaryHabit.setId || null,
     routineConfigs: mergedRoutineConfigs,
-    ...(chosenLinkChip ? { linkChip: chosenLinkChip } : {}),
+    ...(mergedLinkChips.length > 0
+      ? { linkChips: mergedLinkChips, linkChip: mergedLinkChips[0] }
+      : {}),
     ...(earliestStartDate ? { trackingStartDate: Timestamp.fromDate(earliestStartDate) } : {}),
   };
 
@@ -542,7 +558,8 @@ export const mergeDuplicateHabits = async (
     setIds: mergedSetIds,
     setId: mergedSetIds[0] || primaryHabit.setId,
     routineConfigs: Object.keys(mergedRoutineConfigs).length > 0 ? mergedRoutineConfigs : undefined,
-    linkChip: chosenLinkChip,
+    linkChip: mergedLinkChips[0],
+    linkChips: mergedLinkChips.length > 0 ? mergedLinkChips : undefined,
     trackingStartDate: earliestStartDate,
     updatedAt: new Date(),
   };

@@ -1,4 +1,4 @@
-import { Task, Category, Subtask } from '@/types';
+import { Task, Category, Subtask, getTaskLinkChips } from '@/types';
 
 /** Helper to get valid timestamp from Date or string */
 export const getTimestamp = (date: Date | string | null | undefined): number | null => {
@@ -260,10 +260,14 @@ export const filterTask = (
     normalizedSearch.length > 0 &&
     Array.isArray(task.subtasks) &&
     task.subtasks.some((st) => (st.title || '').toLowerCase().includes(normalizedSearch));
+  const taskLinkChips = getTaskLinkChips(task);
   const matchesLinkChip =
     normalizedSearch.length > 0 &&
-    ((task.linkChip?.label || '').toLowerCase().includes(normalizedSearch) ||
-      (task.linkChip?.url || '').toLowerCase().includes(normalizedSearch));
+    taskLinkChips.some(
+      (chip) =>
+        (chip.label || '').toLowerCase().includes(normalizedSearch) ||
+        (chip.url || '').toLowerCase().includes(normalizedSearch)
+    );
 
   const matchesSearch =
     normalizedSearch.length === 0 ||

@@ -13,7 +13,7 @@ import {
   Star,
   Trash2,
 } from 'lucide-react';
-import { Category, Task } from '@/types';
+import { Category, Task, getTaskLinkChips } from '@/types';
 import { getDeadlineStatus } from '@/utils/dateUtils';
 import { formatDayMonthYear, formatShortDueDateLocalized } from '@/i18n';
 import { useLanguage } from '@/context/LanguageContext';
@@ -24,7 +24,7 @@ import {
 } from '@/utils/taskUtils';
 import { hexToRgba } from '@/utils/colorUtils';
 import { resolveCategoryDisplay } from '@/utils/categoryUtils';
-import { TaskSmartChip } from '@/components/tasks/TaskSmartChip';
+import { LinkChipsRow, TaskSmartChip } from '@/components/tasks/TaskSmartChip';
 import { NextSubtaskBadge, SubtaskDateControl } from '@/components/tasks/SubtaskDateControl';
 import { SmoothCollapse } from '@/components/ui/SmoothCollapse';
 import { useModalTransition } from '@/hooks/useModalTransition';
@@ -125,6 +125,7 @@ export const TaskItem = React.memo(function TaskItem({
   );
 
   const subtasks = task.subtasks || [];
+  const linkChips = useMemo(() => getTaskLinkChips(task), [task]);
   const sortedSubtasks = useMemo(() => sortSubtasksByDueDate(subtasks), [subtasks]);
   const earliestIncompleteSubtask = useMemo(() => getEarliestIncompleteSubtask(task), [task]);
   const totalSubtasks = subtasks.length;
@@ -422,13 +423,12 @@ export const TaskItem = React.memo(function TaskItem({
             </button>
           )}
 
-          {task.linkChip?.url && (
-            <TaskSmartChip
-              chip={task.linkChip}
-              compactOnMobile
-              className={`!text-[10.5px] sm:!text-xs !py-0.5 !rounded-lg sm:max-w-[240px] ${
-                isDetailExpanded ? 'hidden sm:inline-flex' : ''
-              }`}
+          {linkChips.length > 0 && (
+            <LinkChipsRow
+              chips={linkChips}
+              mode="responsive"
+              isExpanded={isDetailExpanded}
+              onToggleExpand={() => setIsDetailExpanded((prev) => !prev)}
             />
           )}
 
@@ -464,13 +464,17 @@ export const TaskItem = React.memo(function TaskItem({
         </div>
         </div>
 
-        {/* Mobile Tap-to-Expand Detail Drawer (labelled Notes + Attachment — zero ghost padding when closed) */}
-        {(task.description || task.linkChip?.url) && (
-          <div className="sm:hidden pl-[28px] min-w-0">
+        {/* Tap-to-Expand Detail Drawer (Mobile: Notes + All Links | Desktop: Extra Links when 2+ attached) */}
+        {(task.description || linkChips.length > 0) && (
+          <div
+            className={`${
+              linkChips.length >= 2 ? '' : 'sm:hidden'
+            } pl-[28px] sm:pl-[30px] min-w-0`}
+          >
             <SmoothCollapse isOpen={isDetailExpanded} unmountOnExit durationMs={220}>
               <div className="mt-2 rounded-2xl bg-purple-50/75 border border-purple-200/80 px-3 py-2.5 space-y-2.5">
                 {task.description && (
-                  <div className="space-y-1">
+                  <div className="sm:hidden space-y-1">
                     <div className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-purple-700/85">
                       <AlignLeft className="w-3 h-3 shrink-0" />
                       <span>{pick('Notes', 'รายละเอียดเพิ่มเติม')}</span>
@@ -481,21 +485,36 @@ export const TaskItem = React.memo(function TaskItem({
                   </div>
                 )}
 
-                {task.linkChip?.url && (
+                {linkChips.length > 0 && (
                   <div
                     className={`space-y-1.5 ${
-                      task.description ? 'pt-2 border-t border-purple-200/65' : ''
-                    }`}
+                      task.description ? 'pt-2 sm:pt-0 border-t sm:border-t-0 border-purple-200/65' : ''
+                    } ${linkChips.length === 1 ? 'sm:hidden' : ''}`}
                   >
                     <div className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-purple-700/85">
                       <Link2 className="w-3 h-3 shrink-0" />
-                      <span>{pick('Attached Link', 'ลิงก์ที่แนบ')}</span>
+                      <span className="sm:hidden">
+                        {linkChips.length > 1
+                          ? pick(`Attached Links (${linkChips.length})`, `ลิงก์ที่แนบ (${linkChips.length})`)
+                          : pick('Attached Link', 'ลิงก์ที่แนบ')}
+                      </span>
+                      <span className="hidden sm:inline">
+                        {pick(
+                          `More Attached Links (+${linkChips.length - 1})`,
+                          `ลิงก์ที่แนบเพิ่มเติม (+${linkChips.length - 1})`
+                        )}
+                      </span>
                     </div>
-                    <div className="flex items-center min-w-0">
-                      <TaskSmartChip
-                        chip={task.linkChip}
-                        className="!text-xs !py-1 !px-2.5 !rounded-xl max-w-full"
-                      />
+                    <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                      {linkChips.map((chip, idx) => (
+                        <TaskSmartChip
+                          key={`${chip.url}-${idx}`}
+                          chip={chip}
+                          className={`${
+                            idx === 0 && linkChips.length >= 2 ? 'sm:hidden' : ''
+                          } !text-xs !py-1 !px-2.5 !rounded-xl max-w-full`}
+                        />
+                      ))}
                     </div>
                   </div>
                 )}
