@@ -22,7 +22,7 @@ A fast, modular productivity web application for managing period-based tasks, da
 ---
 
 ### 📋 Task Hub & Deadline Calendar
-- 🗓️ **Interactive Deadline Calendar** — Switch between **Month** & **7-Day Week** boards, hold-and-drag tasks/subtasks across dates to **Move** or **Duplicate**, jump years in 2 taps, and navigate smoothly via touch swipe, 2-finger trackpad swipe, `Shift + Scroll`, or arrow keys.
+- 🗓️ **Interactive Deadline Calendar** — Switch between **Month** & **7-Day Week** boards with clean 2-line tap-to-expand task cards, hold-and-drag tasks/subtasks across dates to **Move** or **Duplicate**, jump years in 2 taps, and navigate smoothly via touch swipe, 2-finger trackpad swipe, `Shift + Scroll`, or arrow keys.
 - 🎯 **Split Focus Workspace** — Desktop `8:4` split pairs your task list with a sticky **Deadline Focus** sidebar (7-day mini-radar, Up Next checklist, and category filter cloud).
 - 🪜 **Smart Subtask Deadlines** — Per-subtask due dates auto-bubble parent tasks by earliest deadline and deduplicate cleanly on the calendar.
 - 🔗 **Smart Task Creation & Filtering** — Streamlined Hero-header task form with **Quick Date** shortcuts (`Today`, `Tomorrow`, `+7d`), collapsible **Link Smart Chips** (GitHub, Drive, Figma, YouTube, Notion, etc.), custom-color **Category Manager** with safe task reassignment, period presets, star pinning, and **List / Table** views.

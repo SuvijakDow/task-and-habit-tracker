@@ -242,7 +242,12 @@ export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: Se
     isSaving || isUploading || isDeletingAccount || isExporting || isImporting || isResetting;
   const usesPasswordProvider =
     user?.providerData.some((provider) => provider.providerId === 'password') ?? false;
-  const deleteConfirmName = (userProfile?.displayName || displayName || '').trim();
+  const deleteConfirmName = (
+    userProfile?.displayName ||
+    displayName ||
+    user?.email ||
+    'DELETE'
+  ).trim();
 
   const hasUnsavedChanges =
     displayName.trim() !== initialNameRef.current.trim() ||

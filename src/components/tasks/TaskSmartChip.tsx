@@ -14,6 +14,8 @@ import {
 export interface TaskSmartChipProps {
   chip?: TaskLinkChip;
   className?: string;
+  /** Always render as a sleek icon-only chip (e.g. inside compact sidebar cards). */
+  compact?: boolean;
   /** On mobile (< sm), render as a sleek icon-only chip to keep card meta rows ultra-clean. */
   compactOnMobile?: boolean;
 }
@@ -109,6 +111,7 @@ export const autoDetectLinkChip = (rawUrl: string): { icon: string; suggestedLab
 export const TaskSmartChip: React.FC<TaskSmartChipProps> = ({
   chip,
   className = '',
+  compact = false,
   compactOnMobile = false,
 }) => {
   if (!chip || !chip.url || !chip.url.trim()) return null;
@@ -123,6 +126,17 @@ export const TaskSmartChip: React.FC<TaskSmartChipProps> = ({
     formattedUrl.replace(/^https?:\/\/(www\.)?/, '').split('/')[0] ||
     'Link';
 
+  const labelVisibilityClass = compact
+    ? 'hidden'
+    : compactOnMobile
+    ? 'hidden sm:inline'
+    : '';
+  const externalVisibilityClass = compact
+    ? 'hidden'
+    : compactOnMobile
+    ? 'hidden sm:inline-block'
+    : '';
+
   return (
     <a
       href={formattedUrl}
@@ -131,24 +145,22 @@ export const TaskSmartChip: React.FC<TaskSmartChipProps> = ({
       onClick={(e) => e.stopPropagation()}
       aria-label={displayLabel}
       className={`inline-flex items-center justify-center gap-1 sm:gap-1.5 ${
-        compactOnMobile ? 'px-1.5 sm:px-2 shrink-0 sm:shrink' : 'px-2 shrink'
+        compact
+          ? 'px-1.5 shrink-0'
+          : compactOnMobile
+          ? 'px-1.5 sm:px-2 shrink-0 sm:shrink'
+          : 'px-2 shrink'
       } py-0.5 rounded-md text-[10px] sm:text-xs font-semibold bg-purple-100/90 text-purple-900 border border-purple-200/90 hover:bg-purple-200 hover:text-purple-950 hover:border-purple-300 hover:shadow-2xs transition-colors duration-150 group max-w-full min-w-0 overflow-hidden ${className}`}
       title={`${displayLabel} — ${formattedUrl}`}
     >
       <span className="shrink-0 text-purple-600 group-hover:scale-110 transition-transform">
         {renderChipIcon(chip.icon, 'w-3 h-3 sm:w-3.5 sm:h-3.5')}
       </span>
-      <span
-        className={`${
-          compactOnMobile ? 'hidden sm:inline' : ''
-        } truncate min-w-0 font-medium`}
-      >
+      <span className={`${labelVisibilityClass} truncate min-w-0 font-medium`}>
         {displayLabel}
       </span>
       <ExternalLink
-        className={`${
-          compactOnMobile ? 'hidden sm:inline-block' : ''
-        } w-2.5 h-2.5 sm:w-3 sm:h-3 text-purple-400 group-hover:text-purple-600 shrink-0 opacity-70 group-hover:opacity-100 transition-opacity`}
+        className={`${externalVisibilityClass} w-2.5 h-2.5 sm:w-3 sm:h-3 text-purple-400 group-hover:text-purple-600 shrink-0 opacity-70 group-hover:opacity-100 transition-opacity`}
       />
     </a>
   );

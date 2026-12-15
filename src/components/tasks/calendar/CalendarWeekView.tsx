@@ -1,10 +1,12 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import { format } from 'date-fns';
-import { Check, CornerDownRight, Pencil, Plus, Star, Trash2 } from 'lucide-react';
+import { AlignLeft, Check, ChevronDown, CornerDownRight, Link2, Pencil, Plus, Star, Trash2 } from 'lucide-react';
 import { Task } from '@/types';
 import { WEEKDAY_STYLES } from '@/constants/calendar';
 import { formatToDateString } from '@/utils/dateUtils';
 import { hexToRgba } from '@/utils/colorUtils';
+import { TaskSmartChip } from '@/components/tasks/TaskSmartChip';
+import { SmoothCollapse } from '@/components/ui/SmoothCollapse';
 import { CalendarDeadlineItem } from './calendarTypes';
 import { useLanguage } from '@/context/LanguageContext';
 import { MONTH_SHORT_BY_LANG, WEEKDAY_FULL_BY_LANG, WEEKDAY_SHORT_BY_LANG, formatDayMonth, formatDayMonthYear } from '@/i18n';
@@ -50,6 +52,16 @@ export const CalendarWeekView: React.FC<CalendarWeekViewProps> = ({
 }) => {
   const { lang, t, pick } = useLanguage();
   const mobileDaySectionRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const [expandedWeekItemIds, setExpandedWeekItemIds] = useState<Set<string>>(new Set());
+
+  const toggleExpandWeekItem = (id: string) => {
+    setExpandedWeekItemIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
 
   return (
     <div
@@ -215,90 +227,200 @@ export const CalendarWeekView: React.FC<CalendarWeekViewProps> = ({
 
                 {items.length > 0 && (
                   <div className="p-2.5 space-y-2 bg-purple-50/20">
-                    {items.map((item) => (
-                      <div
-                        key={item.id}
-                        data-calendar-drag-item="true"
-                        onPointerDown={(e) => onStartItemDrag?.(item, e)}
-                        className={`flex items-start gap-2 p-2.5 rounded-xl border shadow-2xs select-none cursor-grab active:cursor-grabbing transition ${
-                          draggingItemId === item.id ? 'opacity-40 scale-[0.98] border-dashed' : ''
-                        } ${
-                          item.isCompleted
-                            ? 'bg-emerald-50/60 border-emerald-200/80 opacity-80'
-                            : 'bg-white border-purple-200'
-                        }`}
-                        style={
-                          !item.isCompleted
-                            ? {
-                                backgroundColor: hexToRgba(item.categoryColor, 0.1),
-                                borderColor: hexToRgba(item.categoryColor, 0.5),
-                                borderLeftWidth: '3.5px',
-                                borderLeftColor: item.categoryColor,
-                              }
-                            : undefined
-                        }
-                      >
-                        <button
-                          type="button"
-                          role="checkbox"
-                          aria-checked={item.isCompleted}
-                          onClick={() => onToggleItem(item)}
-                          className={`mt-0.5 h-4 w-4 rounded border-2 flex items-center justify-center shrink-0 transition ${
+                    {items.map((item) => {
+                      const isDetailExpanded = expandedWeekItemIds.has(item.id);
+                      const hasDescription = item.type === 'task' && Boolean(item.parentTask.description);
+                      const hasLinkChip = item.type === 'task' && Boolean(item.parentTask.linkChip?.url);
+                      return (
+                        <div
+                          key={item.id}
+                          data-calendar-drag-item="true"
+                          onPointerDown={(e) => onStartItemDrag?.(item, e)}
+                          className={`relative overflow-hidden rounded-xl border shadow-2xs select-none cursor-grab active:cursor-grabbing transition-[box-shadow,opacity,border-color,transform] ${
+                            draggingItemId === item.id ? 'opacity-40 scale-[0.98] border-dashed' : ''
+                          } ${
                             item.isCompleted
-                              ? 'bg-gradient-to-br from-emerald-400 to-teal-500 border-transparent text-white'
-                              : 'bg-white border-purple-400 text-transparent'
+                              ? 'bg-emerald-50/60 border-emerald-200/80 opacity-85'
+                              : 'bg-white border-purple-200'
                           }`}
                         >
-                          <Check className="w-2.5 h-2.5 stroke-[3]" />
-                        </button>
-                        <div className="flex-1 min-w-0">
-                          {item.type === 'subtask' && (
-                            <div className="flex items-center gap-1 text-[10px] font-bold text-purple-700 truncate">
-                              <CornerDownRight className="w-2.5 h-2.5 shrink-0" />
-                              <span className="truncate">{item.parentTask.title}</span>
-                            </div>
-                          )}
                           <div
-                            className={`text-xs font-semibold break-words ${
-                              item.isCompleted ? 'line-through text-gray-500' : 'text-gray-900'
-                            }`}
-                          >
-                            {item.title}
-                          </div>
-                          <div className="flex items-center gap-1.5 mt-1">
-                            <span
-                              className="text-[9px] font-semibold px-1.5 py-0.5 rounded border"
-                              style={{
-                                backgroundColor: hexToRgba(item.categoryColor, 0.25),
-                                color: item.categoryTextColor,
-                                borderColor: hexToRgba(item.categoryColor, 0.6),
-                              }}
-                            >
-                              {item.categoryName}
-                            </span>
+                            className="absolute left-0 top-0 bottom-0 w-1 transition-colors duration-200"
+                            style={{ backgroundColor: item.isCompleted ? '#10b981' : item.categoryColor }}
+                          />
+
+                          <div className="pl-3 pr-2 py-2 min-w-0 w-full">
+                            <div className="flex flex-col gap-1.5 min-w-0 w-full">
+                              <div
+                                className={`flex justify-between gap-2 min-w-0 ${
+                                  isDetailExpanded || item.type === 'subtask' ? 'items-start' : 'items-center'
+                                }`}
+                              >
+                                <div
+                                  className={`flex gap-2 min-w-0 flex-1 ${
+                                    isDetailExpanded || item.type === 'subtask' ? 'items-start' : 'items-center'
+                                  }`}
+                                >
+                                  <button
+                                    type="button"
+                                    role="checkbox"
+                                    aria-checked={item.isCompleted}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      onToggleItem(item);
+                                    }}
+                                    className={`${
+                                      isDetailExpanded || item.type === 'subtask' ? 'mt-0.5' : ''
+                                    } h-4.5 w-4.5 rounded-md border-2 flex items-center justify-center shrink-0 transition active:scale-90 ${
+                                      item.isCompleted
+                                        ? 'check-spring-pop bg-gradient-to-br from-emerald-500 to-teal-500 border-transparent text-white'
+                                        : 'bg-white border-purple-400 text-transparent'
+                                    }`}
+                                  >
+                                    <Check className="w-2.5 h-2.5 stroke-[3]" />
+                                  </button>
+
+                                  <div
+                                    className="flex-1 min-w-0 cursor-pointer"
+                                    onClick={(e) => {
+                                      if (draggingItemId === item.id) return;
+                                      e.stopPropagation();
+                                      toggleExpandWeekItem(item.id);
+                                    }}
+                                  >
+                                    {item.type === 'subtask' && (
+                                      <div className="flex items-center gap-1 text-[10px] font-bold text-purple-700 truncate">
+                                        <CornerDownRight className="w-2.5 h-2.5 shrink-0" />
+                                        <span className="truncate">{item.parentTask.title}</span>
+                                      </div>
+                                    )}
+                                    <div
+                                      className={`text-xs font-bold leading-snug ${
+                                        isDetailExpanded ? 'whitespace-normal break-words' : 'truncate'
+                                      } ${item.isCompleted ? 'line-through text-slate-500' : 'text-slate-900'}`}
+                                      title={item.title}
+                                    >
+                                      {item.title}
+                                    </div>
+                                  </div>
+                                </div>
+
+                                <div className="flex items-center gap-0.5 shrink-0">
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      onEditTask(item.parentTask);
+                                    }}
+                                    className="p-1 text-slate-400 hover:text-blue-600 rounded-lg shrink-0"
+                                    aria-label={`Edit ${item.parentTask.title}`}
+                                  >
+                                    <Pencil className="w-3.5 h-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      onRequestDeleteItem(item);
+                                    }}
+                                    className="p-1 text-slate-400 hover:text-rose-600 rounded-lg shrink-0"
+                                    title={item.type === 'subtask' ? 'Delete subtask' : 'Delete task'}
+                                    aria-label={`Delete ${item.title}`}
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              </div>
+
+                              <div className="flex flex-wrap items-center gap-1.5 pl-[22px] min-w-0 w-full">
+                                <span
+                                  className="text-[10px] font-bold px-1.5 py-0.5 rounded-md border shrink-0 whitespace-nowrap"
+                                  style={{
+                                    backgroundColor: hexToRgba(item.categoryColor, 0.24),
+                                    color: item.categoryTextColor,
+                                    borderColor: hexToRgba(item.categoryColor, 0.58),
+                                  }}
+                                >
+                                  {item.categoryName}
+                                </span>
+
+                                {hasLinkChip && !isDetailExpanded && (
+                                  <TaskSmartChip
+                                    chip={item.parentTask.linkChip}
+                                    compact
+                                    className="!py-0.5 !rounded-md"
+                                  />
+                                )}
+
+                                {hasDescription && (
+                                  <button
+                                    type="button"
+                                    data-sound="switch"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      toggleExpandWeekItem(item.id);
+                                    }}
+                                    aria-expanded={isDetailExpanded}
+                                    className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border text-[10px] font-bold transition shrink-0 ${
+                                      isDetailExpanded
+                                        ? 'bg-purple-100 border-purple-300 text-purple-800'
+                                        : 'bg-slate-100/85 border-slate-200/80 text-slate-600'
+                                    }`}
+                                  >
+                                    <AlignLeft className="w-2.5 h-2.5 shrink-0" />
+                                    <span>{pick('Note', 'โน้ต')}</span>
+                                    <ChevronDown
+                                      className={`w-2.5 h-2.5 opacity-75 transition-transform duration-200 ${
+                                        isDetailExpanded ? 'rotate-180' : ''
+                                      }`}
+                                    />
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+
+                            {(hasDescription || hasLinkChip) && (
+                              <div className="pl-[22px] min-w-0">
+                                <SmoothCollapse isOpen={isDetailExpanded} unmountOnExit durationMs={220}>
+                                  <div
+                                    onClick={(e) => e.stopPropagation()}
+                                    className="mt-2 rounded-xl bg-purple-50/75 border border-purple-200/80 px-2.5 py-2 space-y-2"
+                                  >
+                                    {hasDescription && (
+                                      <div className="space-y-0.5">
+                                        <div className="flex items-center gap-1 text-[9.5px] font-extrabold uppercase tracking-wider text-purple-700/85">
+                                          <AlignLeft className="w-2.5 h-2.5 shrink-0" />
+                                          <span>{pick('Notes', 'รายละเอียดเพิ่มเติม')}</span>
+                                        </div>
+                                        <p className="text-[11px] text-slate-700 leading-relaxed whitespace-pre-line break-words">
+                                          {item.parentTask.description}
+                                        </p>
+                                      </div>
+                                    )}
+                                    {hasLinkChip && (
+                                      <div
+                                        className={`space-y-1 ${
+                                          hasDescription ? 'pt-1.5 border-t border-purple-200/65' : ''
+                                        }`}
+                                      >
+                                        <div className="flex items-center gap-1 text-[9.5px] font-extrabold uppercase tracking-wider text-purple-700/85">
+                                          <Link2 className="w-2.5 h-2.5 shrink-0" />
+                                          <span>{pick('Attached Link', 'ลิงก์ที่แนบ')}</span>
+                                        </div>
+                                        <TaskSmartChip
+                                          chip={item.parentTask.linkChip}
+                                          className="!text-[11px] !py-1 !px-2 !rounded-lg max-w-full"
+                                        />
+                                      </div>
+                                    )}
+                                  </div>
+                                </SmoothCollapse>
+                              </div>
+                            )}
                           </div>
                         </div>
-                        <div className="flex items-center gap-0.5 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => onEditTask(item.parentTask)}
-                            className="p-1 text-gray-500 hover:text-blue-600 rounded-lg shrink-0"
-                            aria-label={`Edit ${item.parentTask.title}`}
-                          >
-                            <Pencil className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => onRequestDeleteItem(item)}
-                            className="p-1 text-gray-400 hover:text-rose-600 rounded-lg shrink-0"
-                            title={item.type === 'subtask' ? 'Delete subtask' : 'Delete task'}
-                            aria-label={`Delete ${item.title}`}
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>
