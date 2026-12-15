@@ -10,7 +10,7 @@ export const THEME_CHANGE_EVENT = 'app-theme-change';
 
 const THEME_META_COLOR: Record<ColorSchemeMode, string> = {
   light: '#1e1b3a',
-  dark: '#d4caf6',
+  dark: '#241f36',
 };
 
 /**
@@ -107,4 +107,88 @@ export const applyGradientMode = (
     window.dispatchEvent(new CustomEvent(THEME_CHANGE_EVENT, { detail: validMode }));
   }
   return validMode;
+};
+
+type ViewTransitionLike = {
+  finished: Promise<void>;
+  skipTransition?: () => void;
+};
+
+let activeThemeTransition: ViewTransitionLike | null = null;
+let fallbackCleanupRaf1: number | null = null;
+let fallbackCleanupRaf2: number | null = null;
+
+/**
+ * Execute a theme/gradient DOM switch with zero staggered transition-all stutter:
+ * - Freezes per-element CSS transitions (`html.theme-switching`) during the swap
+ * - Uses GPU-composited View Transitions API when supported for a silky 180ms cross-fade
+ * - Skips any in-flight transition cleanly so rapid clicks stay 100% responsive
+ */
+export const runThemeTransition = (mutateDom: () => void): void => {
+  if (typeof document === 'undefined' || typeof window === 'undefined') {
+    mutateDom();
+    return;
+  }
+
+  const root = document.documentElement;
+  if (fallbackCleanupRaf1 !== null) {
+    cancelAnimationFrame(fallbackCleanupRaf1);
+    fallbackCleanupRaf1 = null;
+  }
+  if (fallbackCleanupRaf2 !== null) {
+    cancelAnimationFrame(fallbackCleanupRaf2);
+    fallbackCleanupRaf2 = null;
+  }
+
+  if (activeThemeTransition) {
+    try {
+      activeThemeTransition.skipTransition?.();
+    } catch {
+      // Ignore already-finished transition
+    }
+    activeThemeTransition = null;
+  }
+
+  const prefersReducedMotion =
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const startViewTransition = (
+    document as Document & {
+      startViewTransition?: (callback: () => void) => ViewTransitionLike;
+    }
+  ).startViewTransition;
+
+  root.classList.add('theme-switching');
+
+  if (!prefersReducedMotion && typeof startViewTransition === 'function') {
+    try {
+      const transition = startViewTransition.call(document, () => {
+        mutateDom();
+      });
+      activeThemeTransition = transition;
+      transition.finished
+        .catch(() => {
+          // Ignore AbortError when user clicks rapidly and skips previous transition
+        })
+        .finally(() => {
+          if (activeThemeTransition === transition) {
+            activeThemeTransition = null;
+            root.classList.remove('theme-switching');
+          }
+        });
+      return;
+    } catch {
+      // Fall through to instant freeze-swap fallback
+    }
+  }
+
+  mutateDom();
+  void root.offsetHeight;
+  fallbackCleanupRaf1 = requestAnimationFrame(() => {
+    fallbackCleanupRaf1 = null;
+    fallbackCleanupRaf2 = requestAnimationFrame(() => {
+      fallbackCleanupRaf2 = null;
+      root.classList.remove('theme-switching');
+    });
+  });
 };

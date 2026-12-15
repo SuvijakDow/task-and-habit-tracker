@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, memo } from 'react';
+import { flushSync } from 'react-dom';
 import {
   Check,
   Database,
@@ -43,7 +44,13 @@ import {
   getStoredLetterSpacingMode,
   preloadAllAppFonts,
 } from '@/utils/fontUtils';
-import { GradientMode, applyGradientMode, getStoredGradientMode, normalizeThemeMode } from '@/utils/gradientUtils';
+import {
+  GradientMode,
+  applyGradientMode,
+  getStoredGradientMode,
+  normalizeThemeMode,
+  runThemeTransition,
+} from '@/utils/gradientUtils';
 import {
   SoundTheme,
   applySoundTheme,
@@ -224,10 +231,6 @@ export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: Se
   const googlePhotoURL = user?.photoURL || null;
   const normalizedGooglePhotoURL = normalizeProfilePhotoURL(googlePhotoURL);
   const normalizedSelectedAvatar = normalizeProfilePhotoURL(selectedAvatar);
-  const avatarOptions = [
-    ...DEFAULT_AVATARS,
-    ...(googlePhotoURL && !DEFAULT_AVATARS.includes(googlePhotoURL) ? [googlePhotoURL] : []),
-  ];
   const isCustomUpload = Boolean(
     selectedAvatar &&
       !DEFAULT_AVATARS.includes(selectedAvatar) &&
@@ -271,8 +274,13 @@ export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: Se
   };
 
   const handleGradientModeSelect = (mode: GradientMode) => {
-    setSelectedGradientMode(mode);
-    applyGradientMode(mode, false);
+    if (mode === selectedGradientMode) return;
+    runThemeTransition(() => {
+      applyGradientMode(mode, false);
+      flushSync(() => {
+        setSelectedGradientMode(mode);
+      });
+    });
   };
 
   const handleSoundThemeSelect = (theme: SoundTheme) => {
@@ -300,34 +308,62 @@ export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: Se
 
   const handleResetAppearanceDefaults = () => {
     const d = DEFAULT_APPEARANCE_SETTINGS;
-    setSelectedLanguage(d.language);
-    setSelectedFont(d.selectedFont);
-    setSelectedFontWeight(d.fontWeightMode);
-    setSelectedLetterSpacing(d.letterSpacingMode);
-    setSelectedGradientMode(d.gradientMode);
-    setSelectedSoundTheme(d.soundTheme);
-    setSelectedSoundVolume(d.soundVolume);
+    const themeChanged = selectedGradientMode !== d.gradientMode;
+    const applyReset = () => {
+      applyAppLanguage(d.language, false);
+      applyAppFont(d.selectedFont, false);
+      applyFontWeightMode(d.fontWeightMode, false);
+      applyLetterSpacingMode(d.letterSpacingMode, false);
+      applyGradientMode(d.gradientMode, false);
+      applySoundTheme(d.soundTheme, false);
+      applySoundVolume(d.soundVolume, false);
+      const updateState = () => {
+        setSelectedLanguage(d.language);
+        setSelectedFont(d.selectedFont);
+        setSelectedFontWeight(d.fontWeightMode);
+        setSelectedLetterSpacing(d.letterSpacingMode);
+        setSelectedGradientMode(d.gradientMode);
+        setSelectedSoundTheme(d.soundTheme);
+        setSelectedSoundVolume(d.soundVolume);
+      };
+      if (themeChanged) {
+        flushSync(updateState);
+      } else {
+        updateState();
+      }
+    };
 
-    applyAppLanguage(d.language, false);
-    applyAppFont(d.selectedFont, false);
-    applyFontWeightMode(d.fontWeightMode, false);
-    applyLetterSpacingMode(d.letterSpacingMode, false);
-    applyGradientMode(d.gradientMode, false);
-    applySoundTheme(d.soundTheme, false);
-    applySoundVolume(d.soundVolume, false);
+    if (themeChanged) {
+      runThemeTransition(applyReset);
+    } else {
+      applyReset();
+    }
     playThemePreviewSound(d.soundTheme);
   };
 
   const handleClose = () => {
     if (busy) return;
-    applyAppLanguage(initialLanguageRef.current, false);
-    applyAppFont(initialFontRef.current, false);
-    applyFontWeightMode(initialFontWeightRef.current, false);
-    applyLetterSpacingMode(initialLetterSpacingRef.current, false);
-    applyGradientMode(initialGradientModeRef.current, false);
-    applySoundTheme(initialSoundThemeRef.current, false);
-    applySoundVolume(initialSoundVolumeRef.current, false);
-    onClose();
+    const themeChanged = selectedGradientMode !== initialGradientModeRef.current;
+    const revertAll = () => {
+      applyAppLanguage(initialLanguageRef.current, false);
+      applyAppFont(initialFontRef.current, false);
+      applyFontWeightMode(initialFontWeightRef.current, false);
+      applyLetterSpacingMode(initialLetterSpacingRef.current, false);
+      applyGradientMode(initialGradientModeRef.current, false);
+      applySoundTheme(initialSoundThemeRef.current, false);
+      applySoundVolume(initialSoundVolumeRef.current, false);
+    };
+    if (themeChanged) {
+      runThemeTransition(() => {
+        revertAll();
+        flushSync(() => {
+          onClose();
+        });
+      });
+    } else {
+      revertAll();
+      onClose();
+    }
   };
 
   const handleUploadFile = async (file: File) => {
@@ -823,7 +859,7 @@ export const SettingsModal = memo(function SettingsModal({ isOpen, onClose }: Se
                 displayName={displayName}
                 email={user?.email || ''}
                 onDisplayNameChange={setDisplayName}
-                avatarOptions={avatarOptions}
+                googlePhotoURL={googlePhotoURL}
                 normalizedSelectedAvatar={normalizedSelectedAvatar}
                 isCustomUpload={isCustomUpload}
                 isUploading={isUploading}

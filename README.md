@@ -25,7 +25,7 @@ A fast, modular productivity web application for managing period-based tasks, da
 - 🗓️ **Interactive Deadline Calendar** — Switch between **Month** & **7-Day Week** boards, hold-and-drag tasks/subtasks across dates to **Move** or **Duplicate**, jump years in 2 taps, and navigate smoothly via touch swipe, 2-finger trackpad swipe, `Shift + Scroll`, or arrow keys.
 - 🎯 **Split Focus Workspace** — Desktop `8:4` split pairs your task list with a sticky **Deadline Focus** sidebar (7-day mini-radar, Up Next checklist, and category filter cloud).
 - 🪜 **Smart Subtask Deadlines** — Per-subtask due dates auto-bubble parent tasks by earliest deadline and deduplicate cleanly on the calendar.
-- 🔗 **Link Smart Chips & Fast Filtering** — Auto-styled URL chips (GitHub, Drive, Figma, YouTube, Notion, etc.), period presets, star pinning, streamlined borderless filters, and scalable **List / Table** views.
+- 🔗 **Smart Task Creation & Filtering** — Streamlined Hero-header task form with **Quick Date** shortcuts (`Today`, `Tomorrow`, `+7d`), collapsible **Link Smart Chips** (GitHub, Drive, Figma, YouTube, Notion, etc.), custom-color **Category Manager** with safe task reassignment, period presets, star pinning, and **List / Table** views.
 
 ### 🔄 Daily Habits & Routines
 - ⏱️ **Live Split Timeline** — Checklist beside a sticky glassmorphic timeline with a live **`NOW`** line, 7-day strip, `Now` / `Next` status badges, and direct check-off.
@@ -39,7 +39,8 @@ A fast, modular productivity web application for managing period-based tasks, da
 - ✏️ **Editable History** — GitHub-style contribution heatmap with clickable past cells (`Completed`, `Partial`, `Not Scheduled`, `Missed`) and instant optimistic updates.
 
 ### 🎨 Customization, Audio & PWA
-- 🎨 **4-Theme Color System (`Light / Dark` × `Gradient On / Off`)** — Unified brand purple identity with **Inverted Hierarchy** (deep violet top bar & hero over soft lavender-pink `#E6D7F5` canvas in Light mode; muted lavender top bar & hero over elevated slate-violet `#1C192B` / `#262238` layers + dark mobile dock in Dark mode), plus a strict flat **Solid Mode** with zero residual gradients.
+- 🎨 **4-Theme Color System (`Light / Dark` × `Gradient On / Off`)** — Unified brand purple identity (deep violet header/hero over soft lavender-pink `#E6D7F5` canvas in Light mode; sleek Linear-style muted slate-violet `#1C192B` / `#241F36` / `#2A2440` layers + dark mobile dock in Dark mode), strict flat **Solid Mode**, and **GPU View Transitions** for butter-smooth theme switching.
+- 🐾 **Cute Minimal Profile & Avatar Studio** — Unified profile card with 3 curated pastel avatar packs (inline-SVG *Cute Mascots*, *Characters*, *Minimal Art*), one-tap **Shuffle**, Google photo switcher, and custom image upload.
 - 🌐 **Thai / English Localization (`EN / ไทย`)** — Instant live-preview language switching in Settings (plus quick toggle on the login screen), natural Thai + loanword phrasing, AD-year dates, and cloud sync across devices.
 - 🧭 **Unified Sticky Navbar & Floating Mobile Dock** — Single-bar Desktop header with `1`/`2`/`3` tab shortcuts, mobile profile + email header, and a theme-matched floating dock on Mobile/iPad.
 - 🔤 **Thai-Optimized Typography & Live Preview** — 11 curated Thai/English fonts (incl. *IBM Plex Sans Thai*, *Bai Jamjuree*, *Prompt*, *Kanit*) with **Font Weight** & **Letter Spacing** tuning, non-interactive live mini-app preview, and one-click Reset to defaults.
@@ -127,6 +128,7 @@ src/
 ├── config/
 │   └── firebase.ts                     # Firebase app, Auth & Firestore initialization
 ├── constants/
+│   ├── avatars.ts                      # 3 curated pastel avatar packs (inline SVG Mascots, Characters, Minimal Art)
 │   ├── calendar.ts                     # Weekday labels & harmonious Thai day-of-week palette
 │   ├── colors.ts                       # Shared hex regex & pastel palettes for categories/habits
 │   └── defaults.ts                     # Default category/preset names & weekday constants
@@ -146,7 +148,7 @@ src/
 │   ├── colorUtils.ts                   # Shared hex validation, rgba conversion & contrast helpers
 │   ├── dateUtils.ts                    # Local date coercion, formatting & deadline status helpers
 │   ├── fontUtils.ts                    # Curated Thai/English font registry (incl. IBM Plex Sans Thai) & Weight/Spacing controls
-│   ├── gradientUtils.ts                # 2-axis Light/Dark × Solid/Gradient theme engine & PWA theme-color sync
+│   ├── gradientUtils.ts                # 2-axis Light/Dark × Solid/Gradient theme engine, View Transitions & PWA theme-color sync
 │   ├── habitSchedule.ts                # Pure habit time-slot, schedule formatting & sorting helpers
 │   ├── habitStats.ts                   # Pure streak, best streak, consistency, 14d momentum & weekday rhythm math
 │   ├── taskStats.ts                    # Pure task completion, deadline health, category & 7-day workload analytics
@@ -177,7 +179,7 @@ src/
 │   └── AnalyticsPage.tsx               # Dual-Mode (Habits & Tasks) Bento Analytics orchestrator
 ├── App.tsx
 ├── main.tsx
-└── index.css                           # 4-theme color tokens, Inverted Hierarchy, Glassmorphism & strict Solid overrides
+└── index.css                           # 4-theme color tokens, Glassmorphism, strict Solid overrides & View Transition rules
 ```
 
 ---

@@ -138,7 +138,7 @@ export const th: Translations = {
     resetAllTasks: 'ล้างงานทั้งหมด',
     resetAllHabits: 'ล้าง Habit ทั้งหมด',
     dangerZoneTitle: 'ลบบัญชีถาวร',
-    dangerZoneDesc: 'ลบโปรไฟล์และข้อมูลทั้งหมดในบัญชีนี้อย่างถาวร ไม่สามารถกู้คืนได้',
+    dangerZoneDesc: 'ลบข้อมูลทั้งหมดในบัญชีนี้อย่างถาวร ไม่สามารถกู้คืนได้',
     deleteAccountBtn: 'ลบบัญชีถาวร',
     saveSuccess: 'บันทึกการตั้งค่าเรียบร้อย',
   },

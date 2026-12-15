@@ -3,12 +3,14 @@ import { createPortal } from 'react-dom';
 import {
   Calendar,
   Check,
+  ChevronDown,
   Clock,
   Flame,
   Layers,
   Library,
   Palette,
   Pencil,
+  Pipette,
   Plus,
   Search,
   SlidersHorizontal,
@@ -16,14 +18,18 @@ import {
   Target,
   X,
 } from 'lucide-react';
-import { DailyHabit, HabitSet, RoutineHabitConfig, TaskLinkChip, TimeSlot, getHabitSetIds } from '@/types';
+import {
+  DailyHabit,
+  HabitSet,
+  RoutineHabitConfig,
+  TaskLinkChip,
+  TimeSlot,
+  getHabitSetIds,
+} from '@/types';
 import { ALL_WEEKDAYS } from '@/constants/defaults';
 import { PASTEL_HABIT_COLORS } from '@/constants/colors';
 import { getHabitColorHex } from '@/utils/colorUtils';
-import {
-  getHabitConfigForRoutine,
-  sanitizeRoutineConfig,
-} from '@/utils/habitSchedule';
+import { getHabitConfigForRoutine, sanitizeRoutineConfig } from '@/utils/habitSchedule';
 import { calculateStreak } from '@/utils/habitStats';
 import { TimePickerInput } from '@/components/ui/TimePickerInput';
 import { CHIP_ICON_OPTIONS, TaskSmartChip, autoDetectLinkChip } from '@/components/tasks/TaskSmartChip';
@@ -63,6 +69,16 @@ interface HabitFormModalProps {
 
 const ORDERED_DAYS_MON_FIRST = [1, 2, 3, 4, 5, 6, 0] as const;
 
+const getSwatchIconColor = (hex: string): string => {
+  const clean = hex.replace('#', '');
+  if (clean.length !== 6) return '#ffffff';
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return luminance > 0.62 ? '#0f172a' : '#ffffff';
+};
+
 export const HabitFormModal: React.FC<HabitFormModalProps> = ({
   isOpen,
   mode,
@@ -97,6 +113,8 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
   const [linkUrl, setLinkUrl] = useState('');
   const [linkLabel, setLinkLabel] = useState('');
   const [linkIcon, setLinkIcon] = useState('link');
+  const [isGoalExpanded, setIsGoalExpanded] = useState(false);
+  const [isLinkExpanded, setIsLinkExpanded] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -121,7 +139,9 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
         if (ids.length > 0) return !ids.includes(activeSetId);
         return activeSetId !== defaultSetId;
       })
-      .sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true, sensitivity: 'base' }));
+      .sort((a, b) =>
+        a.title.localeCompare(b.title, undefined, { numeric: true, sensitivity: 'base' })
+      );
   }, [mode, allHabits, activeSetId, sortedHabitSets]);
 
   const filteredLibraryHabits = useMemo(() => {
@@ -148,6 +168,7 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
 
     if (mode === 'edit' && initialHabit) {
       const effectiveCfg = getHabitConfigForRoutine(initialHabit, activeSetId);
+      const existingUrl = initialHabit.linkChip?.url || '';
       setTitle(initialHabit.title);
       setScheduledDays(effectiveCfg.scheduledDays || [...ALL_WEEKDAYS]);
       setStartTime(effectiveCfg.startTime || '09:00');
@@ -157,9 +178,11 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
       setHabitSetIds(currentSetIds.length > 0 ? currentSetIds : activeSetId ? [activeSetId] : []);
       setTargetValue(effectiveCfg.targetValue);
       setTargetUnit(effectiveCfg.targetUnit);
-      setLinkUrl(initialHabit.linkChip?.url || '');
+      setLinkUrl(existingUrl);
       setLinkLabel(initialHabit.linkChip?.label || '');
       setLinkIcon(initialHabit.linkChip?.icon || 'link');
+      setIsGoalExpanded(Boolean(effectiveCfg.targetValue && effectiveCfg.targetValue > 0));
+      setIsLinkExpanded(Boolean(existingUrl));
 
       const hasCustom =
         effectiveCfg.customSchedule && Object.keys(effectiveCfg.customSchedule).length > 0;
@@ -181,6 +204,8 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
       setLinkUrl('');
       setLinkLabel('');
       setLinkIcon('link');
+      setIsGoalExpanded(false);
+      setIsLinkExpanded(false);
     }
   }, [isOpen, mode, initialAddTab, initialHabit, allHabits, activeSetId]);
 
@@ -201,6 +226,18 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
     setCustomSchedule({});
   }, [singleSelectedLibraryHabit]);
 
+  // Close cleanly on Escape
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !isSubmitting) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, isSubmitting, onClose]);
+
   if (!isOpen) return null;
 
   const isEdit = mode === 'edit';
@@ -208,6 +245,9 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
   const isLibraryTab = showLibraryToggle && addTab === 'existing';
   const isSharedAcrossRoutines =
     isEdit && Boolean(initialHabit && getHabitSetIds(initialHabit).length > 1);
+  const isCustomHabitColor = !PASTEL_HABIT_COLORS.some(
+    (c) => c.toUpperCase() === habitColor.toUpperCase()
+  );
 
   const toggleExistingSelection = (habitId: string) => {
     setError(null);
@@ -235,7 +275,11 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
         .map((id) => availableLibraryHabits.find((h) => h.id === id))
         .filter((h): h is DailyHabit => Boolean(h))
         .map((habit) => {
-          if (singleSelectedLibraryHabit && habit.id === singleSelectedLibraryHabit.id && customizeExisting) {
+          if (
+            singleSelectedLibraryHabit &&
+            habit.id === singleSelectedLibraryHabit.id &&
+            customizeExisting
+          ) {
             return {
               habit,
               config: sanitizeRoutineConfig({
@@ -247,7 +291,6 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
               }),
             };
           }
-          // Default: inherit the habit's latest schedule from its first routine or base config
           const firstRoutineId = getHabitSetIds(habit)[0];
           return {
             habit,
@@ -257,7 +300,9 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
 
       await onAddExisting(selections);
     } catch (err) {
-      setError('Failed to add existing habit(s). Please try again.');
+      setError(
+        pick('Failed to add existing habit(s). Please try again.', 'เพิ่มกิจวัตรไม่สำเร็จ กรุณาลองใหม่')
+      );
       console.error('Error adding existing habit(s):', err);
     } finally {
       setIsSubmitting(false);
@@ -372,7 +417,11 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
         linkChip,
       });
     } catch (err) {
-      setError(isEdit ? 'Failed to save habit. Please try again.' : 'Failed to add habit. Please try again.');
+      setError(
+        isEdit
+          ? pick('Failed to save habit. Please try again.', 'บันทึกกิจวัตรไม่สำเร็จ ลองใหม่อีกครั้ง')
+          : pick('Failed to add habit. Please try again.', 'สร้างกิจวัตรไม่สำเร็จ ลองใหม่อีกครั้ง')
+      );
       console.error(isEdit ? 'Error saving habit:' : 'Error adding habit:', err);
     } finally {
       setIsSubmitting(false);
@@ -381,41 +430,56 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
 
   return createPortal(
     <div
-      className={`fixed inset-0 bg-slate-950/65 flex items-end sm:items-center justify-center ${
+      className={`fixed inset-0 bg-gradient-to-b from-slate-950/45 via-purple-950/30 to-slate-950/45 backdrop-blur-sm flex items-center justify-center ${
         isEdit ? 'z-[10000]' : 'z-[9999]'
-      } p-0 sm:p-4`}
+      } p-2.5 sm:p-4 overflow-hidden`}
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !isSubmitting) onClose();
+      }}
     >
-      <div className="modal-enter w-full sm:max-w-lg h-dvh sm:h-[85vh] max-h-dvh sm:max-h-[750px] flex flex-col bg-white border border-purple-100/80 rounded-none sm:rounded-3xl shadow-[0_24px_56px_rgba(120,87,255,0.28)] overflow-hidden">
-        <form onSubmit={handleFormSubmit} className="flex flex-col h-full min-h-0">
-          {/* Header */}
-          <div className="px-4 py-3.5 sm:px-5 sm:py-4 border-b border-purple-100/80 bg-purple-50/50 shrink-0 space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-base sm:text-xl font-bold text-gray-900 flex items-center gap-2 min-w-0">
-                {isEdit ? (
-                  <>
-                    <Pencil className="w-4.5 h-4.5 sm:w-5 sm:h-5 text-purple-600 shrink-0" />
-                    <span className="truncate">{pick('Edit Habit', 'แก้ไขกิจวัตร')}</span>
-                  </>
-                ) : (
-                  <>
-                    <Plus className="w-5 h-5 text-purple-600 shrink-0" />
-                    <span className="truncate">{t.habits.addHabit}</span>
-                  </>
-                )}
-              </h2>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={isEdit ? pick('Edit Habit', 'แก้ไขกิจวัตร') : t.habits.addHabit}
+        className="modal-enter w-full max-w-lg max-h-[92dvh] sm:max-h-[86dvh] flex flex-col bg-[#f1e9fa] border border-purple-300/80 rounded-3xl shadow-[0_24px_60px_rgba(59,7,100,0.34)] overflow-hidden"
+      >
+        <form onSubmit={handleFormSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+          {/* Unified Modal Hero Header + Integrated Create/Library Toggle */}
+          <div className="modal-hero-header bg-gradient-to-br from-[#3b0764] via-[#581c87] to-[#701a75] text-white px-4 py-3.5 sm:px-5 sm:py-4 shrink-0 relative overflow-hidden">
+            <div className="absolute -right-10 -bottom-10 w-36 h-36 bg-pink-500/20 rounded-full blur-2xl pointer-events-none" />
+            <div className="relative z-10 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="h-9 w-9 rounded-xl bg-white/15 border border-white/25 backdrop-blur-md flex items-center justify-center shrink-0">
+                  {isEdit ? (
+                    <Pencil className="text-amber-300" size={17} />
+                  ) : (
+                    <Flame className="text-amber-300" size={18} />
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <h2 className="text-base sm:text-xl font-black text-white leading-tight truncate">
+                    {isEdit ? pick('Edit Habit', 'แก้ไขกิจวัตร') : t.habits.addHabit}
+                  </h2>
+                  <p className="text-[11px] sm:text-xs text-purple-200/85 truncate">
+                    {isEdit
+                      ? pick('Customize schedule, color, and goals', 'ปรับวันเวลา สี Routine และเป้าหมาย')
+                      : pick('Build a routine or reuse from library', 'สร้างกิจวัตรใหม่หรือดึงจากคลังเดิม')}
+                  </p>
+                </div>
+              </div>
               <button
                 type="button"
                 onClick={onClose}
-                className="h-8 w-8 rounded-full text-gray-400 hover:text-gray-700 hover:bg-white transition flex items-center justify-center shrink-0"
-                aria-label="Close modal"
+                disabled={isSubmitting}
+                className="h-9 w-9 rounded-xl bg-white/10 hover:bg-white/20 text-purple-100 hover:text-white transition flex items-center justify-center border border-white/15 shrink-0 disabled:opacity-50"
+                aria-label={t.common.close}
               >
-                <X className="w-5 h-5" />
+                <X size={18} />
               </button>
             </div>
 
-            {/* Clean Segmented Toggle: Create New vs From Library (Add mode only) */}
             {showLibraryToggle && (
-              <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-purple-100/80">
+              <div className="relative z-10 mt-3 grid grid-cols-2 gap-1 p-1 rounded-2xl bg-black/25 border border-white/15">
                 <button
                   type="button"
                   data-sound="switch"
@@ -423,10 +487,10 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
                     setAddTab('new');
                     setError(null);
                   }}
-                  className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-bold transition-all ${
+                  className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold transition-all ${
                     addTab === 'new'
-                      ? 'bg-white text-purple-700 shadow-xs'
-                      : 'text-purple-900/65 hover:text-purple-900'
+                      ? 'bg-gradient-to-r from-purple-500 to-pink-500 text-white shadow-sm'
+                      : 'text-purple-200 hover:text-white hover:bg-white/10'
                   }`}
                 >
                   <Plus className="w-3.5 h-3.5 shrink-0" />
@@ -439,21 +503,15 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
                     setAddTab('existing');
                     setError(null);
                   }}
-                  className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-bold transition-all ${
+                  className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold transition-all ${
                     addTab === 'existing'
-                      ? 'bg-white text-purple-700 shadow-xs'
-                      : 'text-purple-900/65 hover:text-purple-900'
+                      ? 'bg-gradient-to-r from-purple-500 to-pink-500 text-white shadow-sm'
+                      : 'text-purple-200 hover:text-white hover:bg-white/10'
                   }`}
                 >
                   <Library className="w-3.5 h-3.5 shrink-0" />
                   <span>{t.habits.fromLibrary}</span>
-                  <span
-                    className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${
-                      addTab === 'existing'
-                        ? 'bg-purple-100 text-purple-700'
-                        : 'bg-purple-200/70 text-purple-800'
-                    }`}
-                  >
+                  <span className="px-1.5 py-0.5 rounded-full bg-black/20 text-white text-[10px] font-extrabold tabular-nums">
                     {availableLibraryHabits.length}
                   </span>
                 </button>
@@ -462,28 +520,28 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
           </div>
 
           {/* Scrollable Form Body */}
-          <div className="flex-1 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 space-y-4">
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-3.5 sm:p-5 space-y-3.5">
             {error && (
-              <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-800 text-sm">
+              <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 text-xs sm:text-sm font-semibold">
                 {error}
               </div>
             )}
 
             {isLibraryTab ? (
-              <div className="space-y-3.5">
-                <div className="flex items-start justify-between gap-2 rounded-2xl bg-purple-50/70 border border-purple-100 px-3.5 py-2.5">
-                  <div className="min-w-0">
-                    <p className="text-xs font-bold text-purple-950">
-                      {pick('Reuse habits in ', 'ดึงกิจวัตรมาใช้ใน ')}
-                      <span className="text-purple-700">{activeSet?.name || pick('this routine', 'Routine นี้')}</span>
-                    </p>
-                    <p className="text-[11px] text-slate-600 mt-0.5">
-                      {pick(
-                        'Keeps your streak & heatmap continuous with its own independent schedule.',
-                        'Streak และ Heatmap ต่อเนื่องตลอดชีพ พร้อมตั้งเวลาแยกเฉพาะ Routine นี้ได้'
-                      )}
-                    </p>
-                  </div>
+              <div className="space-y-3">
+                <div className="rounded-2xl bg-white border border-purple-200/80 px-3.5 py-2.5 shadow-2xs">
+                  <p className="text-xs font-bold text-slate-900">
+                    {pick('Reuse habits in ', 'ดึงกิจวัตรมาใช้ใน ')}
+                    <span className="text-purple-700">
+                      {activeSet?.name || pick('this routine', 'Routine นี้')}
+                    </span>
+                  </p>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    {pick(
+                      'Keeps your streak & heatmap continuous with its own independent schedule.',
+                      'Streak และ Heatmap ต่อเนื่องตลอดชีพ พร้อมตั้งเวลาแยกเฉพาะ Routine นี้ได้'
+                    )}
+                  </p>
                 </div>
 
                 {availableLibraryHabits.length > 5 && (
@@ -494,7 +552,7 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
                       value={librarySearch}
                       onChange={(e) => setLibrarySearch(e.target.value)}
                       placeholder={pick('Search existing habits...', 'ค้นหากิจวัตรที่มีอยู่...')}
-                      className="w-full h-9 pl-9 pr-8 rounded-xl bg-purple-50/60 border border-purple-200/80 text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 focus:bg-white focus:border-purple-500 focus:outline-none"
+                      className="w-full h-10 pl-9 pr-8 rounded-xl bg-white border border-purple-200/90 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:border-purple-500 focus:ring-2 focus:ring-purple-400/25 focus:outline-none"
                     />
                     {librarySearch && (
                       <button
@@ -510,7 +568,7 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
                 )}
 
                 {filteredLibraryHabits.length === 0 ? (
-                  <div className="py-8 text-center text-xs font-semibold text-slate-500">
+                  <div className="py-8 rounded-2xl bg-white border border-purple-200/80 text-center text-xs font-semibold text-slate-500">
                     {t.common.noMatches}
                   </div>
                 ) : (
@@ -539,10 +597,10 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
                           type="button"
                           data-sound="switch"
                           onClick={() => toggleExistingSelection(h.id)}
-                          className={`w-full text-left rounded-2xl border p-3 transition-all flex items-center gap-3 ${
+                          className={`w-full text-left rounded-2xl border p-3 transition-colors flex items-center gap-3 ${
                             isSelected
-                              ? 'bg-purple-50/90 border-purple-400 ring-2 ring-purple-400/25 shadow-xs'
-                              : 'bg-white border-purple-100/90 hover:border-purple-300 hover:bg-purple-50/30'
+                              ? 'bg-purple-50/90 border-purple-500 ring-2 ring-purple-500/20 shadow-xs'
+                              : 'bg-white border-purple-200/75 hover:border-purple-300'
                           }`}
                         >
                           <div
@@ -593,21 +651,22 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
 
                 {/* Optional inline schedule override when exactly 1 habit is selected */}
                 {singleSelectedLibraryHabit && (
-                  <div className="pt-1 space-y-3">
+                  <div className="pt-1 space-y-2.5">
                     <button
                       type="button"
                       data-sound="switch"
                       onClick={() => setCustomizeExisting((prev) => !prev)}
-                      className={`w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold border transition ${
+                      className={`w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold border transition-colors ${
                         customizeExisting
                           ? 'bg-purple-600 text-white border-transparent shadow-xs'
-                          : 'bg-purple-50/70 text-purple-800 border-purple-200/80 hover:bg-purple-100/70'
+                          : 'bg-white text-purple-700 border-purple-200/80 hover:border-purple-300'
                       }`}
                     >
                       <span className="inline-flex items-center gap-1.5 truncate">
                         <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
                         <span className="truncate">
-                          {t.habits.customizeScheduleFor} {activeSet?.name || pick('this routine', 'Routine นี้')}
+                          {t.habits.customizeScheduleFor}{' '}
+                          {activeSet?.name || pick('this routine', 'Routine นี้')}
                         </span>
                       </span>
                       <span className="text-[11px] opacity-90 shrink-0">
@@ -616,10 +675,12 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
                     </button>
 
                     {customizeExisting && (
-                      <div className="space-y-3 p-3.5 rounded-2xl bg-purple-50/60 border border-purple-100">
+                      <div className="space-y-3 p-3.5 rounded-2xl bg-white border border-purple-200/80">
                         <div>
                           <div className="flex items-center justify-between mb-1.5">
-                            <span className="text-xs font-bold text-purple-900">{pick('Days', 'วันที่ทำ')}</span>
+                            <span className="text-xs font-bold text-slate-700">
+                              {pick('Days', 'วันที่ทำ')}
+                            </span>
                             <div className="flex items-center gap-1.5 text-[11px] font-semibold">
                               <button
                                 type="button"
@@ -655,7 +716,7 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
                                   }}
                                   className="peer sr-only"
                                 />
-                                <span className="flex min-h-[32px] items-center justify-center rounded-xl border border-purple-200 bg-white text-[10px] sm:text-xs font-medium text-purple-900 peer-checked:border-transparent peer-checked:bg-gradient-to-r peer-checked:from-purple-600 peer-checked:to-pink-500 peer-checked:text-white peer-checked:font-bold">
+                                <span className="flex min-h-[32px] items-center justify-center rounded-xl border border-purple-200 bg-slate-50/70 text-[10px] sm:text-xs font-medium text-purple-900 peer-checked:border-transparent peer-checked:bg-gradient-to-r peer-checked:from-purple-600 peer-checked:to-pink-500 peer-checked:text-white peer-checked:font-bold">
                                   {day}
                                 </span>
                               </label>
@@ -686,8 +747,8 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
 
                         <div className="grid grid-cols-2 gap-3">
                           <div>
-                            <label className="block text-[11px] font-semibold text-gray-600 mb-1">
-                              {pick('Target Value (Optional)', 'เป้าหมาย (ไม่บังคับ)')}
+                            <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                              {pick('Target Value', 'จำนวนเป้าหมาย')}
                             </label>
                             <input
                               type="number"
@@ -701,11 +762,11 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
                                 )
                               }
                               placeholder={pick('e.g. 5', 'เช่น 5')}
-                              className="w-full min-h-[36px] rounded-xl border border-purple-200 bg-white px-3 py-1 text-xs text-gray-800 focus:border-purple-500 focus:outline-none"
+                              className="w-full h-9 rounded-xl border border-purple-200 bg-slate-50/70 px-3 text-xs text-slate-900 focus:bg-white focus:border-purple-500 focus:outline-none"
                             />
                           </div>
                           <div>
-                            <label className="block text-[11px] font-semibold text-gray-600 mb-1">
+                            <label className="block text-[11px] font-semibold text-slate-500 mb-1">
                               {pick('Unit', 'หน่วย')}
                             </label>
                             <input
@@ -713,7 +774,7 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
                               value={targetUnit ?? ''}
                               onChange={(e) => setTargetUnit(e.target.value)}
                               placeholder={pick('e.g. pages, mins', 'เช่น หน้า, นาที')}
-                              className="w-full min-h-[36px] rounded-xl border border-purple-200 bg-white px-3 py-1 text-xs text-gray-800 focus:border-purple-500 focus:outline-none"
+                              className="w-full h-9 rounded-xl border border-purple-200 bg-slate-50/70 px-3 text-xs text-slate-900 focus:bg-white focus:border-purple-500 focus:outline-none"
                             />
                           </div>
                         </div>
@@ -724,487 +785,612 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
               </div>
             ) : (
               <>
-
-            {/* Habit Title */}
-            <div>
-              <label htmlFor="habit-form-title" className="block text-xs font-semibold text-gray-700 mb-1">
-                {pick('Habit Name *', 'ชื่อกิจวัตร *')}
-              </label>
-              <input
-                id="habit-form-title"
-                type="text"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder={pick('e.g., Morning Exercise, Read 30 mins', 'เช่น ออกกำลังกาย, อ่านหนังสือ 30 นาที')}
-                className="w-full min-h-[42px] rounded-xl border border-purple-200 bg-white px-3.5 py-2 text-sm text-gray-800 placeholder:text-gray-400 shadow-2xs transition focus:border-purple-500 focus:ring-2 focus:ring-purple-400/30 focus:outline-none"
-                disabled={isSubmitting}
-                autoFocus={!isEdit}
-              />
-            </div>
-
-            {/* Link Smart Chip Section (Optional) */}
-            <div className="p-3.5 sm:p-4 rounded-2xl bg-purple-50/50 border border-purple-100/90 space-y-3">
-              <div className="flex items-center justify-between">
-                <label className="text-xs font-bold text-purple-900 flex items-center gap-1.5">
-                  <Sparkles className="w-4 h-4 text-purple-600" />
-                  {pick('Link Smart Chip', 'แนบลิงก์ Smart Chip')} <span className="font-normal text-purple-600">({t.common.optional})</span>
-                </label>
-                {linkUrl && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setLinkUrl('');
-                      setLinkLabel('');
-                      setLinkIcon('link');
-                    }}
-                    className="text-[11px] font-semibold text-rose-600 hover:text-rose-700 hover:underline"
-                  >
-                    {t.common.clear}
-                  </button>
-                )}
-              </div>
-
-              <div>
-                <input
-                  type="url"
-                  value={linkUrl}
-                  onChange={(e) => handleLinkUrlChange(e.target.value)}
-                  placeholder={pick('Paste URL (e.g. YouTube workout, Notion notes, study course...)', 'วางลิงก์ URL (เช่น YouTube, Notion, ชีทเรียน...)')}
-                  className="w-full min-h-[38px] rounded-xl border border-purple-200 bg-white px-3.5 py-1.5 text-xs sm:text-sm text-gray-800 placeholder:text-gray-400 shadow-2xs transition focus:border-purple-500 focus:ring-2 focus:ring-purple-400/30 focus:outline-none"
-                  disabled={isSubmitting}
-                />
-              </div>
-
-              {linkUrl.trim() !== '' && (
-                <div className="space-y-2 pt-1 border-t border-purple-100/70">
+                {/* 1. Primary Card: Name -> Schedule Days -> Time & Slots */}
+                <div className="p-3.5 sm:p-4 rounded-2xl bg-white border border-purple-200/80 shadow-xs space-y-4">
+                  {/* Habit Title */}
                   <div>
-                    <label className="block text-[11px] font-semibold text-gray-600 mb-1">
-                      {pick('Display Text (Label)', 'ข้อความที่แสดง')}
+                    <label
+                      htmlFor="habit-form-title"
+                      className="block text-xs font-bold text-slate-700 mb-1"
+                    >
+                      {pick('Habit Name *', 'ชื่อกิจวัตร *')}
                     </label>
                     <input
+                      id="habit-form-title"
                       type="text"
-                      value={linkLabel}
-                      onChange={(e) => setLinkLabel(e.target.value)}
-                      placeholder={pick('Display text for link (e.g. Workout Video)', 'ชื่อเรียกสั้น ๆ ของลิงก์ (เช่น คลิปออกกำลังกาย)')}
-                      className="w-full min-h-[36px] rounded-xl border border-purple-200 bg-white px-3 py-1 text-xs text-gray-800 placeholder:text-gray-400 shadow-2xs transition focus:border-purple-500 focus:ring-2 focus:ring-purple-400/30 focus:outline-none"
+                      value={title}
+                      onChange={(e) => {
+                        setTitle(e.target.value);
+                        if (error) setError(null);
+                      }}
+                      placeholder={pick(
+                        'e.g., Morning Exercise, Read 30 mins',
+                        'เช่น ออกกำลังกาย, อ่านหนังสือ 30 นาที'
+                      )}
+                      className="w-full h-10 sm:h-11 rounded-xl border border-purple-200/90 bg-slate-50/70 px-3.5 text-sm text-slate-900 placeholder:text-slate-400 transition focus:bg-white focus:border-purple-500 focus:ring-2 focus:ring-purple-400/30 focus:outline-none"
                       disabled={isSubmitting}
+                      autoFocus={!isEdit}
                     />
                   </div>
 
-                  <div>
-                    <label className="block text-[11px] font-semibold text-gray-600 mb-1.5">
-                      {pick('Chip Icon', 'ไอคอน')}
-                    </label>
-                    <div className="grid grid-cols-3 gap-1.5">
-                      {CHIP_ICON_OPTIONS.map((opt) => {
-                        const IconComp = opt.icon;
-                        const isSelected = (linkIcon || 'link') === opt.id;
-                        return (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            onClick={() => setLinkIcon(opt.id)}
-                            className={`flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-xl text-xs transition-all ${
-                              isSelected
-                                ? 'bg-purple-600 text-white shadow-xs font-semibold'
-                                : 'bg-white text-gray-700 hover:bg-purple-100/80 border border-purple-200/90 font-medium'
-                            }`}
-                          >
-                            <IconComp className="w-3.5 h-3.5 shrink-0" />
-                            <span className="truncate text-center">{opt.label}</span>
-                          </button>
-                        );
-                      })}
+                  {/* Per-routine scope notice when editing a shared habit */}
+                  {isSharedAcrossRoutines && activeSet && (
+                    <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-purple-50 border border-purple-200/80 text-purple-900">
+                      <span
+                        className="w-2 h-2 rounded-full shrink-0"
+                        style={{ backgroundColor: activeSet.color || '#A78BFA' }}
+                      />
+                      <p className="text-[11px] font-semibold truncate">
+                        {pick('Schedule & goal apply to ', 'เวลาและเป้าหมายมีผลเฉพาะ ')}
+                        <span className="font-extrabold text-purple-700">{activeSet.name}</span>
+                        {pick(' only', ' เท่านั้น')}
+                      </p>
+                    </div>
+                  )}
+
+                  {/* Schedule Days */}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                        <Calendar className="w-3.5 h-3.5 text-purple-600" />
+                        <span>{pick('Schedule', 'วันที่ทำ')}</span>
+                      </label>
+                      <div className="flex items-center gap-1.5 text-[11px] font-semibold">
+                        <button
+                          type="button"
+                          data-sound="switch"
+                          onClick={() => setScheduledDays([...ALL_WEEKDAYS])}
+                          className="text-purple-700 hover:underline transition"
+                        >
+                          {pick('All Days', 'ทุกวัน')}
+                        </button>
+                        <span className="text-purple-300">•</span>
+                        <button
+                          type="button"
+                          data-sound="switch"
+                          onClick={() => setScheduledDays([1, 2, 3, 4, 5])}
+                          className="text-purple-700 hover:underline transition"
+                        >
+                          {pick('Weekdays', 'จ.–ศ.')}
+                        </button>
+                        <span className="text-purple-300">•</span>
+                        <button
+                          type="button"
+                          data-sound="switch"
+                          onClick={() => setScheduledDays([])}
+                          className="text-slate-500 hover:text-rose-600 hover:underline transition"
+                        >
+                          {t.common.clear}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
+                      {weekdayShort.map((day, index) => (
+                        <label key={index} className="cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={scheduledDays.includes(index)}
+                            onChange={(e) => {
+                              if (e.target.checked) {
+                                setScheduledDays((prev) =>
+                                  [...prev, index].sort((a, b) => a - b)
+                                );
+                              } else {
+                                setScheduledDays((prev) => prev.filter((d) => d !== index));
+                              }
+                            }}
+                            className="peer sr-only"
+                          />
+                          <span className="flex min-h-[34px] sm:min-h-[38px] items-center justify-center rounded-xl border border-purple-200/90 bg-slate-50/70 text-[10.5px] sm:text-xs font-medium text-purple-900 shadow-2xs transition-colors hover:bg-purple-50 hover:border-purple-300 peer-checked:border-transparent peer-checked:bg-gradient-to-r peer-checked:from-purple-600 peer-checked:to-pink-500 peer-checked:bg-purple-600 peer-checked:text-white peer-checked:font-bold peer-checked:shadow-sm">
+                            {day}
+                          </span>
+                        </label>
+                      ))}
                     </div>
                   </div>
 
-                  {/* Live Chip Preview */}
-                  <div className="pt-1.5 flex items-center gap-2">
-                    <span className="text-[11px] font-semibold text-gray-500">{t.common.preview}:</span>
-                    <TaskSmartChip
-                      chip={{
-                        url: linkUrl,
-                        label: linkLabel,
-                        icon: linkIcon,
-                      }}
-                    />
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Routines (Multi-Select) */}
-            <div className="p-3.5 sm:p-4 rounded-2xl bg-purple-50/60 border border-purple-100/90 space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <label className="text-xs font-bold text-purple-900 flex items-center gap-1.5 shrink-0">
-                  <Layers className="w-4 h-4 text-purple-700" />
-                  {pick('Routines (Presets)', 'Routine ที่ใช้งาน')}
-                </label>
-                <div className="flex items-center gap-1.5 text-[11px] font-semibold">
-                  <button
-                    type="button"
-                    onClick={() => setHabitSetIds(sortedHabitSets.map((s) => s.id))}
-                    className="text-purple-700 hover:text-purple-900 hover:underline transition"
-                  >
-                    {t.common.all}
-                  </button>
-                  <span className="text-purple-300">•</span>
-                  <button
-                    type="button"
-                    onClick={() => setHabitSetIds(activeSetId ? [activeSetId] : [])}
-                    className="text-purple-700 hover:text-purple-900 hover:underline transition"
-                  >
-                    {pick('Active Only', 'เฉพาะปัจจุบัน')}
-                  </button>
-                  <span className="text-purple-300">•</span>
-                  <span className="text-purple-600 font-bold">
-                    {pick(
-                      `${habitSetIds.length > 0 ? habitSetIds.length : 1} selected`,
-                      `เลือก ${habitSetIds.length > 0 ? habitSetIds.length : 1}`
-                    )}
-                  </span>
-                </div>
-              </div>
-              <p className="text-[11px] font-medium text-gray-500">
-                {pick('Select routines this habit belongs to (can select multiple)', 'เลือก Routine ที่จะให้กิจวัตรนี้แสดง (เลือกได้หลายอัน)')}
-              </p>
-
-              {sortedHabitSets.length > 6 && (
-                <input
-                  type="text"
-                  value={routineSearchQuery}
-                  onChange={(e) => setRoutineSearchQuery(e.target.value)}
-                  placeholder="Search routines..."
-                  className="w-full min-h-[30px] px-2.5 py-1 bg-white border border-purple-200/90 rounded-lg text-xs font-medium text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-purple-400"
-                />
-              )}
-
-              <div className="max-h-32 overflow-y-auto overscroll-contain touch-pan-y p-1.5 bg-white/80 rounded-xl border border-purple-200/80 flex flex-wrap gap-1.5">
-                {sortedHabitSets
-                  .filter((s) => s.name.toLowerCase().includes(routineSearchQuery.toLowerCase()))
-                  .map((s) => {
-                    const isChecked =
-                      habitSetIds.length > 0 ? habitSetIds.includes(s.id) : s.id === activeSetId;
-                    return (
+                  {/* Time & Slots */}
+                  <div className="pt-3 border-t border-purple-100/80 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                        <Clock className="w-3.5 h-3.5 text-purple-600" />
+                        <span>{pick('Time & Slots', 'ช่วงเวลา')}</span>
+                      </span>
                       <button
-                        key={s.id}
                         type="button"
+                        data-sound="switch"
                         onClick={() => {
-                          setHabitSetIds((prev) => {
-                            const effective = prev.length === 0 ? [activeSetId] : prev;
-                            if (effective.includes(s.id)) {
-                              const next = effective.filter((id) => id !== s.id);
-                              return next.length > 0 ? next : [activeSetId];
-                            }
-                            return [...effective, s.id];
-                          });
+                          const next = !isAdvancedSchedule;
+                          setIsAdvancedSchedule(next);
+                          if (next && Object.keys(customSchedule).length === 0) {
+                            const initSchedule: Record<number, TimeSlot[]> = {};
+                            scheduledDays.forEach((dayId) => {
+                              initSchedule[dayId] = [{ startTime, endTime }];
+                            });
+                            setCustomSchedule(initSchedule);
+                          }
                         }}
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition-all border ${
-                          isChecked
-                            ? 'bg-gradient-to-r from-purple-600 via-fuchsia-600 to-pink-500 text-white border-transparent shadow-2xs scale-[1.01]'
-                            : 'bg-white text-gray-700 border-purple-200 hover:border-purple-300'
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors border ${
+                          isAdvancedSchedule
+                            ? 'bg-purple-600 text-white border-transparent shadow-2xs'
+                            : 'bg-purple-50/70 text-purple-700 border-purple-200/80 hover:bg-purple-100/70'
                         }`}
                       >
-                        <div
-                          className={`w-2 h-2 rounded-full ${isChecked ? 'bg-white' : ''}`}
-                          style={{ backgroundColor: isChecked ? undefined : s.color || '#A78BFA' }}
-                        />
-                        <span className="truncate max-w-[120px]">{s.name}</span>
-                        {isChecked && <Check className="w-3 h-3 text-white shrink-0 ml-0.5" />}
+                        {isAdvancedSchedule
+                          ? pick('✓ Per-Day Custom', '✓ แยกรายวัน')
+                          : pick('+ Per-Day Custom', '+ ตั้งแยกรายวัน')}
                       </button>
-                    );
-                  })}
-              </div>
-            </div>
+                    </div>
 
-            {/* Per-routine context banner when editing a shared habit */}
-            {isSharedAcrossRoutines && activeSet && (
-              <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-purple-100/75 border border-purple-200/80 text-purple-950">
-                <span
-                  className="w-2 h-2 rounded-full shrink-0"
-                  style={{ backgroundColor: activeSet.color || '#A78BFA' }}
-                />
-                <p className="text-[11px] font-semibold truncate">
-                  {pick('Schedule & goal apply to ', 'เวลาและเป้าหมายมีผลเฉพาะ ')}
-                  <span className="font-extrabold text-purple-800">{activeSet.name}</span>
-                  {pick(' only', ' เท่านั้น')}
-                </p>
-              </div>
-            )}
+                    {!isAdvancedSchedule ? (
+                      <div className="grid grid-cols-2 gap-3">
+                        <TimePickerInput
+                          value={startTime}
+                          onChange={setStartTime}
+                          label={pick('Start Time', 'เวลาเริ่ม')}
+                          popoverPosition="top"
+                          align="left"
+                          required
+                          disabled={isSubmitting}
+                        />
+                        <TimePickerInput
+                          value={endTime}
+                          onChange={setEndTime}
+                          label={pick('End Time', 'เวลาจบ')}
+                          popoverPosition="top"
+                          align="right"
+                          required
+                          disabled={isSubmitting}
+                        />
+                      </div>
+                    ) : (
+                      <div className="space-y-2.5">
+                        {scheduledDays.length === 0 ? (
+                          <p className="text-xs text-amber-700 font-medium bg-amber-50 p-2.5 rounded-xl border border-amber-200">
+                            {pick(
+                              'Select at least one day above to set custom per-day times.',
+                              'กรุณาเลือกอย่างน้อย 1 วันด้านบนก่อนตั้งเวลาแยกรายวัน'
+                            )}
+                          </p>
+                        ) : (
+                          ORDERED_DAYS_MON_FIRST.filter((dayId) =>
+                            scheduledDays.includes(dayId)
+                          ).map((dayId) => {
+                            const daySlots =
+                              customSchedule[dayId] && customSchedule[dayId].length > 0
+                                ? customSchedule[dayId]
+                                : [{ startTime, endTime }];
 
-            {/* Schedule Section */}
-            <div className="p-3.5 sm:p-4 rounded-2xl bg-purple-50/60 border border-purple-100/90 space-y-2.5">
-              <div className="flex items-center justify-between">
-                <label className="text-xs font-bold text-purple-900 flex items-center gap-1.5">
-                  <Calendar className="w-4 h-4 text-purple-700" />
-                  {pick('Schedule', 'วันที่ทำ')}
-                </label>
-                <div className="flex items-center gap-1.5 text-[11px] font-semibold">
-                  <button
-                    type="button"
-                    onClick={() => setScheduledDays([...ALL_WEEKDAYS])}
-                    className="text-purple-700 hover:text-purple-900 hover:underline transition"
-                  >
-                    {pick('All Days', 'ทุกวัน')}
-                  </button>
-                  <span className="text-purple-300">•</span>
-                  <button
-                    type="button"
-                    onClick={() => setScheduledDays([1, 2, 3, 4, 5])}
-                    className="text-purple-700 hover:text-purple-900 hover:underline transition"
-                  >
-                    {pick('Weekdays', 'จ.–ศ.')}
-                  </button>
-                  <span className="text-purple-300">•</span>
-                  <button
-                    type="button"
-                    onClick={() => setScheduledDays([])}
-                    className="text-gray-500 hover:text-rose-600 hover:underline transition"
-                  >
-                    {t.common.clear}
-                  </button>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
-                {weekdayShort.map((day, index) => (
-                  <label key={index} className="cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={scheduledDays.includes(index)}
-                      onChange={(e) => {
-                        if (e.target.checked) {
-                          setScheduledDays((prev) => [...prev, index].sort((a, b) => a - b));
-                        } else {
-                          setScheduledDays((prev) => prev.filter((d) => d !== index));
-                        }
-                      }}
-                      className="peer sr-only"
-                    />
-                    <span className="flex min-h-[32px] sm:min-h-[38px] items-center justify-center rounded-xl border border-purple-200/90 bg-white text-[10px] sm:text-xs font-medium text-purple-900 shadow-2xs transition-all hover:bg-purple-50/80 hover:border-purple-300 peer-checked:border-transparent peer-checked:bg-gradient-to-r peer-checked:from-purple-600 peer-checked:to-pink-500 peer-checked:bg-purple-600 peer-checked:text-white peer-checked:font-bold peer-checked:shadow-md">
-                      {day}
-                    </span>
-                  </label>
-                ))}
-              </div>
-            </div>
-
-            {/* Time & Schedule Section */}
-            <div className="p-3.5 sm:p-4 rounded-2xl bg-purple-50/60 border border-purple-100/90 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <span className="text-xs font-bold text-purple-900 flex items-center gap-1.5">
-                    <Clock className="w-4 h-4 text-purple-700" />
-                    {pick('Time & Slots', 'ช่วงเวลา')}
-                  </span>
-                  <p className="text-[11px] text-gray-500 font-medium">{pick('Single or per-day custom times', 'ตั้งเวลาเดียว หรือกำหนดแยกแต่ละวัน')}</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const next = !isAdvancedSchedule;
-                    setIsAdvancedSchedule(next);
-                    if (next && Object.keys(customSchedule).length === 0) {
-                      const initSchedule: Record<number, TimeSlot[]> = {};
-                      scheduledDays.forEach((dayId) => {
-                        initSchedule[dayId] = [{ startTime, endTime }];
-                      });
-                      setCustomSchedule(initSchedule);
-                    }
-                  }}
-                  className={`px-2 py-1 sm:px-2.5 rounded-lg text-[11px] font-extrabold transition-all border ${
-                    isAdvancedSchedule
-                      ? 'bg-purple-600 text-white border-transparent shadow-xs'
-                      : 'bg-white text-purple-700 border-purple-200 hover:bg-purple-50'
-                  }`}
-                >
-                  {isAdvancedSchedule ? (
-                    <>
-                      <span className="hidden sm:inline">{pick('✓ Custom Per-Day', '✓ กำหนดแยกรายวัน')}</span>
-                      <span className="sm:hidden">{pick('✓ Custom', '✓ แยกรายวัน')}</span>
-                    </>
-                  ) : (
-                    <>
-                      <span className="hidden sm:inline">{pick('+ Custom Per-Day', '+ กำหนดแยกรายวัน')}</span>
-                      <span className="sm:hidden">{pick('+ Custom', '+ แยกรายวัน')}</span>
-                    </>
-                  )}
-                </button>
-              </div>
-
-              {!isAdvancedSchedule ? (
-                <div className="grid grid-cols-2 gap-3 pt-0.5">
-                  <TimePickerInput
-                    value={startTime}
-                    onChange={setStartTime}
-                    label={pick('Start Time', 'เวลาเริ่ม')}
-                    popoverPosition="top"
-                    align="left"
-                    required
-                    disabled={isSubmitting}
-                  />
-                  <TimePickerInput
-                    value={endTime}
-                    onChange={setEndTime}
-                    label={pick('End Time', 'เวลาจบ')}
-                    popoverPosition="top"
-                    align="right"
-                    required
-                    disabled={isSubmitting}
-                  />
-                </div>
-              ) : (
-                <div className="space-y-3 pt-1">
-                  {scheduledDays.length === 0 ? (
-                    <p className="text-xs text-amber-700 font-medium bg-amber-50 p-2.5 rounded-xl border border-amber-200">
-                      {pick('Please select at least one day in Schedule above to add custom times.', 'กรุณาเลือกอย่างน้อย 1 วันด้านบนก่อนตั้งเวลาแยกรายวัน')}
-                    </p>
-                  ) : (
-                    ORDERED_DAYS_MON_FIRST.filter((dayId) => scheduledDays.includes(dayId)).map(
-                      (dayId) => {
-                        const daySlots =
-                          customSchedule[dayId] && customSchedule[dayId].length > 0
-                            ? customSchedule[dayId]
-                            : [{ startTime, endTime }];
-
-                        return (
-                          <div
-                            key={dayId}
-                            className="p-3 rounded-xl bg-white border border-purple-200/80 space-y-2 shadow-2xs"
-                          >
-                            <div className="flex items-center justify-between">
-                              <span className="text-xs font-extrabold text-purple-900">
-                                {lang === 'th' ? `วัน${weekdayFull[dayId]}` : weekdayFull[dayId]}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => addSlot(dayId)}
-                                className="inline-flex items-center gap-1 text-[11px] font-bold text-purple-600 hover:text-purple-800 transition"
+                            return (
+                              <div
+                                key={dayId}
+                                className="p-3 rounded-xl bg-slate-50/80 border border-purple-200/75 space-y-2"
                               >
-                                <Plus className="w-3.5 h-3.5" />
-                                {pick('Add Slot', 'เพิ่มช่วงเวลา')}
-                              </button>
-                            </div>
-
-                            <div className="space-y-2">
-                              {daySlots.map((slot, sIdx) => (
-                                <div key={sIdx} className="flex items-center gap-2">
-                                  <div className="flex-1 grid grid-cols-2 gap-2">
-                                    <TimePickerInput
-                                      value={slot.startTime}
-                                      onChange={(val) => updateSlot(dayId, sIdx, 'startTime', val)}
-                                      label={`${pick('Start', 'เริ่ม')} ${sIdx > 0 ? `#${sIdx + 1}` : ''}`}
-                                      popoverPosition="top"
-                                      align="left"
-                                    />
-                                    <TimePickerInput
-                                      value={slot.endTime}
-                                      onChange={(val) => updateSlot(dayId, sIdx, 'endTime', val)}
-                                      label={`${pick('End', 'จบ')} ${sIdx > 0 ? `#${sIdx + 1}` : ''}`}
-                                      popoverPosition="top"
-                                      align="right"
-                                    />
-                                  </div>
-                                  {daySlots.length > 1 && (
-                                    <button
-                                      type="button"
-                                      onClick={() => removeSlot(dayId, sIdx)}
-                                      className="p-1.5 rounded-lg text-gray-400 hover:text-rose-600 hover:bg-rose-50 transition shrink-0 mt-4"
-                                      title="Remove time slot"
-                                    >
-                                      <X className="w-4 h-4" />
-                                    </button>
-                                  )}
+                                <div className="flex items-center justify-between">
+                                  <span className="text-xs font-extrabold text-purple-800">
+                                    {lang === 'th' ? `วัน${weekdayFull[dayId]}` : weekdayFull[dayId]}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => addSlot(dayId)}
+                                    className="inline-flex items-center gap-1 text-[11px] font-bold text-purple-600 hover:text-purple-800 transition"
+                                  >
+                                    <Plus className="w-3.5 h-3.5" />
+                                    {pick('Add Slot', 'เพิ่มช่วงเวลา')}
+                                  </button>
                                 </div>
-                              ))}
+
+                                <div className="space-y-2">
+                                  {daySlots.map((slot, sIdx) => (
+                                    <div key={sIdx} className="flex items-center gap-2">
+                                      <div className="flex-1 grid grid-cols-2 gap-2">
+                                        <TimePickerInput
+                                          value={slot.startTime}
+                                          onChange={(val) =>
+                                            updateSlot(dayId, sIdx, 'startTime', val)
+                                          }
+                                          label={`${pick('Start', 'เริ่ม')} ${
+                                            sIdx > 0 ? `#${sIdx + 1}` : ''
+                                          }`}
+                                          popoverPosition="top"
+                                          align="left"
+                                        />
+                                        <TimePickerInput
+                                          value={slot.endTime}
+                                          onChange={(val) =>
+                                            updateSlot(dayId, sIdx, 'endTime', val)
+                                          }
+                                          label={`${pick('End', 'จบ')} ${
+                                            sIdx > 0 ? `#${sIdx + 1}` : ''
+                                          }`}
+                                          popoverPosition="top"
+                                          align="right"
+                                        />
+                                      </div>
+                                      {daySlots.length > 1 && (
+                                        <button
+                                          type="button"
+                                          onClick={() => removeSlot(dayId, sIdx)}
+                                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition shrink-0 mt-4"
+                                          title="Remove time slot"
+                                        >
+                                          <X className="w-4 h-4" />
+                                        </button>
+                                      )}
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            );
+                          })
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* 2. Color & Routines Card */}
+                <div className="p-3.5 sm:p-4 rounded-2xl bg-white border border-purple-200/80 shadow-xs space-y-4">
+                  {/* Habit Color with Custom Picker */}
+                  <div className="space-y-2">
+                    <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                      <Palette className="w-3.5 h-3.5 text-purple-600" />
+                      <span>{pick('Habit Color', 'สีประจำกิจวัตร')}</span>
+                    </label>
+                    <div className="flex items-center flex-wrap gap-2">
+                      {PASTEL_HABIT_COLORS.map((c) => {
+                        const isSelected = habitColor.toUpperCase() === c.toUpperCase();
+                        return (
+                          <button
+                            key={c}
+                            type="button"
+                            data-sound="switch"
+                            onClick={() => setHabitColor(c)}
+                            className={`h-7 w-7 rounded-full flex items-center justify-center transition-transform shrink-0 ${
+                              isSelected
+                                ? 'ring-2 ring-purple-600 ring-offset-2 scale-105'
+                                : 'hover:scale-110 border border-black/10'
+                            }`}
+                            style={{ backgroundColor: c }}
+                            aria-label={`Select color ${c}`}
+                            disabled={isSubmitting}
+                          >
+                            {isSelected && (
+                              <Check
+                                className="w-3.5 h-3.5 stroke-[3]"
+                                style={{ color: getSwatchIconColor(c) }}
+                              />
+                            )}
+                          </button>
+                        );
+                      })}
+
+                      {/* Custom Color Picker */}
+                      <label
+                        title={pick('Custom color', 'เลือกสีเอง')}
+                        className={`h-7 w-7 rounded-full flex items-center justify-center cursor-pointer transition-transform shrink-0 border ${
+                          isCustomHabitColor
+                            ? 'ring-2 ring-purple-600 ring-offset-2 scale-105 border-transparent'
+                            : 'bg-slate-100 border-purple-200 text-slate-600 hover:scale-110'
+                        }`}
+                        style={isCustomHabitColor ? { backgroundColor: habitColor } : undefined}
+                      >
+                        <Pipette
+                          className="w-3.5 h-3.5"
+                          style={
+                            isCustomHabitColor
+                              ? { color: getSwatchIconColor(habitColor) }
+                              : undefined
+                          }
+                        />
+                        <input
+                          type="color"
+                          value={habitColor}
+                          onChange={(e) => setHabitColor(e.target.value.toUpperCase())}
+                          disabled={isSubmitting}
+                          className="sr-only"
+                          aria-label={pick('Custom habit color', 'เลือกสีกิจวัตรเอง')}
+                        />
+                      </label>
+                    </div>
+                  </div>
+
+                  {/* Routines Multi-Select */}
+                  <div className="pt-3 border-t border-purple-100/80 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5 shrink-0">
+                        <Layers className="w-3.5 h-3.5 text-purple-600" />
+                        <span>{pick('Routines', 'Routine ที่ใช้งาน')}</span>
+                      </label>
+                      <div className="flex items-center gap-1.5 text-[11px] font-semibold">
+                        <button
+                          type="button"
+                          data-sound="switch"
+                          onClick={() => setHabitSetIds(sortedHabitSets.map((s) => s.id))}
+                          className="text-purple-700 hover:underline transition"
+                        >
+                          {t.common.all}
+                        </button>
+                        <span className="text-purple-300">•</span>
+                        <button
+                          type="button"
+                          data-sound="switch"
+                          onClick={() => setHabitSetIds(activeSetId ? [activeSetId] : [])}
+                          className="text-purple-700 hover:underline transition"
+                        >
+                          {pick('Active Only', 'เฉพาะปัจจุบัน')}
+                        </button>
+                        <span className="text-purple-300">•</span>
+                        <span className="text-purple-600 font-bold tabular-nums">
+                          {pick(
+                            `${habitSetIds.length > 0 ? habitSetIds.length : 1} selected`,
+                            `เลือก ${habitSetIds.length > 0 ? habitSetIds.length : 1}`
+                          )}
+                        </span>
+                      </div>
+                    </div>
+
+                    {sortedHabitSets.length > 6 && (
+                      <input
+                        type="text"
+                        value={routineSearchQuery}
+                        onChange={(e) => setRoutineSearchQuery(e.target.value)}
+                        placeholder={pick('Search routines...', 'ค้นหา Routine...')}
+                        className="w-full h-8 px-2.5 bg-slate-50/70 border border-purple-200/90 rounded-lg text-xs font-medium text-slate-800 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-1 focus:ring-purple-400"
+                      />
+                    )}
+
+                    <div className="max-h-28 overflow-y-auto overscroll-contain touch-pan-y p-1.5 bg-slate-50/70 rounded-xl border border-purple-200/75 flex flex-wrap gap-1.5">
+                      {sortedHabitSets
+                        .filter((s) =>
+                          s.name.toLowerCase().includes(routineSearchQuery.toLowerCase())
+                        )
+                        .map((s) => {
+                          const isChecked =
+                            habitSetIds.length > 0
+                              ? habitSetIds.includes(s.id)
+                              : s.id === activeSetId;
+                          return (
+                            <button
+                              key={s.id}
+                              type="button"
+                              data-sound="switch"
+                              onClick={() => {
+                                setHabitSetIds((prev) => {
+                                  const effective = prev.length === 0 ? [activeSetId] : prev;
+                                  if (effective.includes(s.id)) {
+                                    const next = effective.filter((id) => id !== s.id);
+                                    return next.length > 0 ? next : [activeSetId];
+                                  }
+                                  return [...effective, s.id];
+                                });
+                              }}
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition-colors border ${
+                                isChecked
+                                  ? 'bg-gradient-to-r from-purple-600 via-fuchsia-600 to-pink-500 text-white border-transparent shadow-2xs'
+                                  : 'bg-white text-slate-700 border-purple-200 hover:border-purple-300'
+                              }`}
+                            >
+                              <div
+                                className={`w-2 h-2 rounded-full ${isChecked ? 'bg-white' : ''}`}
+                                style={{
+                                  backgroundColor: isChecked ? undefined : s.color || '#A78BFA',
+                                }}
+                              />
+                              <span className="truncate max-w-[125px]">{s.name}</span>
+                              {isChecked && <Check className="w-3 h-3 text-white shrink-0" />}
+                            </button>
+                          );
+                        })}
+                    </div>
+                  </div>
+                </div>
+
+                {/* 3. Collapsible Target Goal Card */}
+                <div className="rounded-2xl bg-white border border-purple-200/80 shadow-xs overflow-hidden">
+                  <button
+                    type="button"
+                    data-sound="switch"
+                    onClick={() => setIsGoalExpanded((prev) => !prev)}
+                    className="w-full px-3.5 sm:px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-purple-50/40 transition-colors"
+                  >
+                    <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5 min-w-0">
+                      <Target className="w-4 h-4 text-purple-600 shrink-0" />
+                      <span className="truncate">
+                        {pick('Quantitative Goal', 'เป้าหมายเชิงปริมาณ')}
+                      </span>
+                      <span className="font-normal text-slate-400 shrink-0">
+                        ({t.common.optional})
+                      </span>
+                    </span>
+                    <div className="flex items-center gap-2 shrink-0">
+                      {targetValue && targetValue > 0 && !isGoalExpanded && (
+                        <span className="px-2 py-0.5 rounded-full bg-purple-100 text-purple-700 text-[10px] font-bold tabular-nums">
+                          {targetValue} {targetUnit?.trim() || ''}
+                        </span>
+                      )}
+                      <ChevronDown
+                        className={`w-4 h-4 text-slate-400 transition-transform ${
+                          isGoalExpanded ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </div>
+                  </button>
+
+                  {isGoalExpanded && (
+                    <div className="px-3.5 sm:px-4 pb-3.5 sm:pb-4 pt-2 border-t border-purple-100/80 space-y-2.5">
+                      <div className="grid grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                            {pick('Target Value', 'จำนวนเป้าหมาย')}
+                          </label>
+                          <input
+                            type="number"
+                            min="1"
+                            value={targetValue ?? ''}
+                            onChange={(e) =>
+                              setTargetValue(
+                                e.target.value
+                                  ? Math.max(1, parseInt(e.target.value, 10))
+                                  : undefined
+                              )
+                            }
+                            placeholder={pick('e.g. 5', 'เช่น 5')}
+                            className="w-full h-9 rounded-xl border border-purple-200/90 bg-slate-50/70 px-3 text-xs sm:text-sm text-slate-900 focus:bg-white focus:border-purple-500 focus:ring-2 focus:ring-purple-400/30 focus:outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                            {pick('Unit', 'หน่วย')}
+                          </label>
+                          <input
+                            type="text"
+                            value={targetUnit ?? ''}
+                            onChange={(e) => setTargetUnit(e.target.value)}
+                            placeholder={pick('e.g. videos, pages', 'เช่น คลิป, หน้า')}
+                            className="w-full h-9 rounded-xl border border-purple-200/90 bg-slate-50/70 px-3 text-xs sm:text-sm text-slate-900 focus:bg-white focus:border-purple-500 focus:ring-2 focus:ring-purple-400/30 focus:outline-none"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* 4. Collapsible Link Smart Chip Card */}
+                <div className="rounded-2xl bg-white border border-purple-200/80 shadow-xs overflow-hidden">
+                  <button
+                    type="button"
+                    data-sound="switch"
+                    onClick={() => setIsLinkExpanded((prev) => !prev)}
+                    className="w-full px-3.5 sm:px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-purple-50/40 transition-colors"
+                  >
+                    <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5 min-w-0">
+                      <Sparkles className="w-4 h-4 text-purple-600 shrink-0" />
+                      <span className="truncate">
+                        {pick('Link Smart Chip', 'แนบลิงก์ Smart Chip')}
+                      </span>
+                      <span className="font-normal text-slate-400 shrink-0">
+                        ({t.common.optional})
+                      </span>
+                    </span>
+                    <div className="flex items-center gap-2 shrink-0">
+                      {linkUrl.trim() && !isLinkExpanded && (
+                        <span className="px-2 py-0.5 rounded-full bg-purple-100 text-purple-700 text-[10px] font-bold max-w-[120px] truncate">
+                          {linkLabel || pick('Attached', 'แนบแล้ว')}
+                        </span>
+                      )}
+                      <ChevronDown
+                        className={`w-4 h-4 text-slate-400 transition-transform ${
+                          isLinkExpanded ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </div>
+                  </button>
+
+                  {isLinkExpanded && (
+                    <div className="px-3.5 sm:px-4 pb-3.5 sm:pb-4 pt-2 border-t border-purple-100/80 space-y-3">
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="url"
+                          value={linkUrl}
+                          onChange={(e) => handleLinkUrlChange(e.target.value)}
+                          placeholder={pick(
+                            'Paste URL (YouTube, Notion, study course...)',
+                            'วางลิงก์ URL (เช่น YouTube, Notion, ชีทเรียน...)'
+                          )}
+                          className="flex-1 min-w-0 h-9 rounded-xl border border-purple-200/90 bg-slate-50/70 px-3 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-purple-500 focus:ring-2 focus:ring-purple-400/30 focus:outline-none"
+                          disabled={isSubmitting}
+                        />
+                        {linkUrl && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setLinkUrl('');
+                              setLinkLabel('');
+                              setLinkIcon('link');
+                            }}
+                            className="text-xs font-bold text-rose-600 hover:underline shrink-0"
+                          >
+                            {t.common.clear}
+                          </button>
+                        )}
+                      </div>
+
+                      {linkUrl.trim() !== '' && (
+                        <div className="space-y-2.5 pt-2 border-t border-purple-100/70">
+                          <div>
+                            <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                              {pick('Display Text (Label)', 'ข้อความที่แสดง')}
+                            </label>
+                            <input
+                              type="text"
+                              value={linkLabel}
+                              onChange={(e) => setLinkLabel(e.target.value)}
+                              placeholder={pick(
+                                'Display text (e.g. Workout Video)',
+                                'ชื่อเรียกสั้น ๆ ของลิงก์ (เช่น คลิปออกกำลังกาย)'
+                              )}
+                              className="w-full h-9 rounded-xl border border-purple-200/90 bg-slate-50/70 px-3 text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-purple-500 focus:outline-none"
+                              disabled={isSubmitting}
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-[11px] font-semibold text-slate-500 mb-1.5">
+                              {pick('Chip Icon', 'ไอคอน')}
+                            </label>
+                            <div className="grid grid-cols-3 gap-1.5">
+                              {CHIP_ICON_OPTIONS.map((opt) => {
+                                const IconComp = opt.icon;
+                                const isSelected = (linkIcon || 'link') === opt.id;
+                                return (
+                                  <button
+                                    key={opt.id}
+                                    type="button"
+                                    data-sound="switch"
+                                    onClick={() => setLinkIcon(opt.id)}
+                                    className={`flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-xl text-xs transition-colors ${
+                                      isSelected
+                                        ? 'bg-purple-600 text-white shadow-xs font-bold'
+                                        : 'bg-slate-50/80 text-slate-700 hover:bg-purple-50 border border-purple-200/80 font-medium'
+                                    }`}
+                                  >
+                                    <IconComp className="w-3.5 h-3.5 shrink-0" />
+                                    <span className="truncate text-center">{opt.label}</span>
+                                  </button>
+                                );
+                              })}
                             </div>
                           </div>
-                        );
-                      }
-                    )
+
+                          <div className="pt-1 flex items-center gap-2">
+                            <span className="text-[11px] font-semibold text-slate-500">
+                              {t.common.preview}:
+                            </span>
+                            <TaskSmartChip
+                              chip={{
+                                url: linkUrl,
+                                label: linkLabel,
+                                icon: linkIcon,
+                              }}
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   )}
                 </div>
-              )}
-            </div>
-
-            {/* Color Selection */}
-            <div className="p-3.5 sm:p-4 rounded-2xl bg-purple-50/60 border border-purple-100/90 space-y-2">
-              <label className="text-xs font-bold text-purple-900 flex items-center gap-1.5">
-                <Palette className="w-4 h-4 text-purple-700" />
-                {pick('Habit Color', 'สีประจำกิจวัตร')}
-              </label>
-              <div className="grid grid-cols-9 gap-1 sm:gap-2.5 justify-items-center pt-0.5">
-                {PASTEL_HABIT_COLORS.map((c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    onClick={() => setHabitColor(c)}
-                    className={`h-6 w-6 sm:h-8 sm:w-8 rounded-full border-2 transition-all flex items-center justify-center shrink-0 ${
-                      habitColor === c
-                        ? 'border-purple-600 scale-110 shadow-md ring-2 ring-purple-400/40'
-                        : 'border-white/80 hover:scale-105'
-                    }`}
-                    style={{ backgroundColor: c }}
-                    aria-label={`Select color ${c}`}
-                    disabled={isSubmitting}
-                  >
-                    {habitColor === c && (
-                      <Check className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white drop-shadow-xs" />
-                    )}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Target Goal (Optional) */}
-            <div className="p-3.5 sm:p-4 rounded-2xl bg-purple-50/60 border border-purple-100/90 space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <label className="text-xs font-bold text-purple-900 flex items-center gap-1.5 shrink-0">
-                  <Target className="w-4 h-4 text-purple-700" />
-                  {pick('Quantitative Target Goal', 'เป้าหมายเชิงปริมาณ')} <span className="font-normal text-purple-600">({t.common.optional})</span>
-                </label>
-                <span className="text-[11px] font-medium text-purple-600 truncate text-right">
-                  {pick('e.g. 5 videos, 10 pages', 'เช่น 5 คลิป, 10 หน้า')}
-                </span>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-semibold text-gray-600 mb-1">
-                    {pick('Target Value', 'จำนวนเป้าหมาย')}
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    value={targetValue ?? ''}
-                    onChange={(e) =>
-                      setTargetValue(e.target.value ? Math.max(1, parseInt(e.target.value, 10)) : undefined)
-                    }
-                    placeholder={pick('e.g. 5', 'เช่น 5')}
-                    className="w-full min-h-[38px] rounded-xl border border-purple-200 bg-white px-3 py-1.5 text-xs sm:text-sm text-gray-800 focus:border-purple-500 focus:ring-2 focus:ring-purple-400/30 focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-gray-600 mb-1">{pick('Unit', 'หน่วย')}</label>
-                  <input
-                    type="text"
-                    value={targetUnit ?? ''}
-                    onChange={(e) => setTargetUnit(e.target.value)}
-                    placeholder={pick('e.g. videos, pages', 'เช่น คลิป, หน้า')}
-                    className="w-full min-h-[38px] rounded-xl border border-purple-200 bg-white px-3 py-1.5 text-xs sm:text-sm text-gray-800 focus:border-purple-500 focus:ring-2 focus:ring-purple-400/30 focus:outline-none"
-                  />
-                </div>
-              </div>
-            </div>
               </>
             )}
           </div>
 
-          {/* Footer Actions */}
-          <div className="flex flex-col-reverse sm:flex-row gap-2 sm:gap-3 p-4 sm:p-5 bg-purple-50/50 border-t border-purple-100/80 shrink-0">
+          {/* Compact Side-by-Side Footer */}
+          <div className="grid grid-cols-2 gap-2.5 px-4 py-3 sm:px-5 sm:py-3.5 bg-white border-t border-purple-100 shrink-0">
             <button
               type="button"
               onClick={onClose}
-              className="w-full sm:w-1/2 min-h-[42px] px-4 py-2.5 rounded-xl border border-purple-200 bg-white text-xs sm:text-sm font-semibold text-purple-700 hover:bg-purple-50 transition"
+              className="h-10 sm:h-11 px-4 rounded-xl border border-slate-200 bg-slate-100 text-xs sm:text-sm font-bold text-slate-700 hover:bg-slate-200 transition-colors"
               disabled={isSubmitting}
             >
               {t.common.cancel}
@@ -1214,7 +1400,7 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
                 type="button"
                 onClick={handleAddExistingSubmit}
                 disabled={isSubmitting || selectedExistingIds.length === 0}
-                className="w-full sm:w-1/2 min-h-[42px] px-4 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-pink-500 text-white text-xs sm:text-sm font-semibold hover:from-purple-700 hover:to-pink-600 transition shadow-md shadow-purple-500/20 disabled:opacity-50"
+                className="h-10 sm:h-11 px-4 rounded-xl bg-gradient-to-r from-purple-600 via-fuchsia-600 to-pink-500 text-white text-xs sm:text-sm font-bold hover:brightness-105 transition shadow-md shadow-purple-500/25 disabled:opacity-50"
               >
                 {isSubmitting
                   ? t.common.adding
@@ -1229,9 +1415,15 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full sm:w-1/2 min-h-[42px] px-4 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-pink-500 text-white text-xs sm:text-sm font-semibold hover:from-purple-700 hover:to-pink-600 transition shadow-md shadow-purple-500/20 disabled:opacity-50"
+                className="h-10 sm:h-11 px-4 rounded-xl bg-gradient-to-r from-purple-600 via-fuchsia-600 to-pink-500 text-white text-xs sm:text-sm font-bold hover:brightness-105 transition shadow-md shadow-purple-500/25 disabled:opacity-50"
               >
-                {isSubmitting ? (isEdit ? t.common.saving : t.common.creating) : isEdit ? t.common.saveChanges : pick('Create Habit', 'สร้างกิจวัตร')}
+                {isSubmitting
+                  ? isEdit
+                    ? t.common.saving
+                    : t.common.creating
+                  : isEdit
+                  ? t.common.saveChanges
+                  : pick('Create Habit', 'สร้างกิจวัตร')}
               </button>
             )}
           </div>

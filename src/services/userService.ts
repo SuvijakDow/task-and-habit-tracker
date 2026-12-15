@@ -9,43 +9,11 @@ import { db } from '@/config/firebase';
 import { normalizeThemeMode } from '@/utils/gradientUtils';
 import { UserProfile } from '@/types';
 import { ensureDefaultCategories } from '@/services/categoryService';
+import { DEFAULT_AVATARS } from '@/constants/avatars';
+
+export { AVATAR_PACKS, DEFAULT_AVATARS } from '@/constants/avatars';
 
 const USERS_COLLECTION = 'users';
-
-/**
- * 23 cute minimal avatars using DiceBear styles
- * Focus on colorful, minimal designs with soft outlines, similar to the provided image examples.
- * Uses avataaars (cute cartoon), fun-emoji (expressive), thumbs (simple, expressive), and personas (diverse, minimal) styles.
- */
-export const DEFAULT_AVATARS = [
-  // Avataaars - cute cartoon style (6 avatars)
-  'https://api.dicebear.com/9.x/avataaars/svg?seed=Felix',
-  'https://api.dicebear.com/9.x/avataaars/svg?seed=Lily',
-  'https://api.dicebear.com/9.x/avataaars/svg?seed=Mochi',
-  'https://api.dicebear.com/9.x/avataaars/svg?seed=Panda',
-  'https://api.dicebear.com/9.x/avataaars/svg?seed=Bella',
-  'https://api.dicebear.com/9.x/avataaars/svg?seed=Cookie',
-  // Fun-emoji - expressive cute faces (6 avatars)
-  'https://api.dicebear.com/9.x/fun-emoji/svg?seed=Sunny&mouth=cute,kissHeart,lilSmile,smileLol,wideSmile',
-  'https://api.dicebear.com/9.x/fun-emoji/svg?seed=Cheery&mouth=cute,kissHeart,lilSmile,smileLol,wideSmile',
-  'https://api.dicebear.com/9.x/fun-emoji/svg?seed=Sparky&mouth=cute,kissHeart,lilSmile,smileLol,wideSmile',
-  'https://api.dicebear.com/9.x/fun-emoji/svg?seed=Pixel&mouth=cute,kissHeart,lilSmile,smileLol,wideSmile',
-  'https://api.dicebear.com/9.x/fun-emoji/svg?seed=Peanut&mouth=cute,kissHeart,lilSmile,smileLol,wideSmile',
-  'https://api.dicebear.com/9.x/fun-emoji/svg?seed=Muffin&mouth=cute,kissHeart,lilSmile,smileLol,wideSmile',
-  // Thumbs - simple, expressive, colorful (6 avatars)
-  'https://api.dicebear.com/9.x/thumbs/svg?seed=Aria',
-  'https://api.dicebear.com/9.x/thumbs/svg?seed=Leo',
-  'https://api.dicebear.com/9.x/thumbs/svg?seed=Luna',
-  'https://api.dicebear.com/9.x/thumbs/svg?seed=Max',
-  'https://api.dicebear.com/9.x/thumbs/svg?seed=Zoe',
-  'https://api.dicebear.com/9.x/thumbs/svg?seed=Finn',
-  // Personas - diverse, minimal (5 avatars)
-  'https://api.dicebear.com/9.x/personas/svg?seed=Ruby',
-  'https://api.dicebear.com/9.x/personas/svg?seed=Oliver',
-  'https://api.dicebear.com/9.x/personas/svg?seed=Ivy',
-  'https://api.dicebear.com/9.x/personas/svg?seed=Jasper',
-  'https://api.dicebear.com/9.x/personas/svg?seed=Willow',
-];
 
 /**
  * Normalize avatar URL so provider images (especially Google) are more reliable.

@@ -46,7 +46,7 @@ interface AppearanceSoundSectionProps {
   disabled: boolean;
 }
 
-export const AppearanceSoundSection: React.FC<AppearanceSoundSectionProps> = ({
+export const AppearanceSoundSection: React.FC<AppearanceSoundSectionProps> = React.memo(({
   selectedLanguage,
   onSelectLanguage,
   selectedFont,
@@ -147,19 +147,19 @@ export const AppearanceSoundSection: React.FC<AppearanceSoundSectionProps> = ({
                 }
           }
         >
-          {/* Mini Inverted Header Strip (Light -> #1E1B3A dark header | Dark -> #D4CAF6 muted lavender header) */}
+          {/* Mini Header Strip (Light -> #1E1B3A deep violet | Dark -> #241F36 muted slate-violet) */}
           <div
             className="theme-preview-locked px-2.5 py-1.5 flex items-center justify-between gap-2 border-b"
             style={
               colorScheme === 'dark'
                 ? gradientEnabled
                   ? {
-                      backgroundImage: 'linear-gradient(90deg, #d4caf6, #e2d6fc, #cec2f4)',
-                      borderBottomColor: 'rgba(167, 139, 250, 0.48)',
+                      backgroundImage: 'linear-gradient(90deg, #241f36, #31294d, #241f36)',
+                      borderBottomColor: 'rgba(196, 181, 253, 0.22)',
                     }
                   : {
-                      backgroundColor: '#d4caf6',
-                      borderBottomColor: 'rgba(167, 139, 250, 0.45)',
+                      backgroundColor: '#241f36',
+                      borderBottomColor: 'rgba(196, 181, 253, 0.18)',
                     }
                 : gradientEnabled
                 ? {
@@ -186,7 +186,7 @@ export const AppearanceSoundSection: React.FC<AppearanceSoundSectionProps> = ({
               <span
                 className="text-[9.5px] font-bold px-1.5 py-0.5 rounded-md"
                 style={{
-                  color: colorScheme === 'dark' ? '#1e1b4b' : 'rgba(221, 214, 254, 0.9)',
+                  color: colorScheme === 'dark' ? '#ddd6fe' : 'rgba(221, 214, 254, 0.9)',
                 }}
               >
                 {t.nav.habitsShort}
@@ -486,7 +486,7 @@ export const AppearanceSoundSection: React.FC<AppearanceSoundSectionProps> = ({
             data-sound="switch"
             onClick={() => onSelectGradientMode(composeThemeMode('light', gradientEnabled))}
             disabled={disabled}
-            className={`flex flex-col text-left p-2.5 rounded-xl border transition-all cursor-pointer gap-2 ${
+            className={`flex flex-col text-left p-2.5 rounded-xl border transition-colors cursor-pointer gap-2 ${
               colorScheme === 'light'
                 ? 'bg-purple-50/80 border-purple-500 ring-2 ring-purple-500/20 shadow-sm'
                 : 'bg-slate-50/50 border-purple-100/90 hover:border-purple-300 hover:bg-white'
@@ -560,7 +560,7 @@ export const AppearanceSoundSection: React.FC<AppearanceSoundSectionProps> = ({
             data-sound="switch"
             onClick={() => onSelectGradientMode(composeThemeMode('dark', gradientEnabled))}
             disabled={disabled}
-            className={`flex flex-col text-left p-2.5 rounded-xl border transition-all cursor-pointer gap-2 ${
+            className={`flex flex-col text-left p-2.5 rounded-xl border transition-colors cursor-pointer gap-2 ${
               colorScheme === 'dark'
                 ? 'bg-purple-50/80 border-purple-500 ring-2 ring-purple-500/20 shadow-sm'
                 : 'bg-slate-50/50 border-purple-100/90 hover:border-purple-300 hover:bg-white'
@@ -635,7 +635,7 @@ export const AppearanceSoundSection: React.FC<AppearanceSoundSectionProps> = ({
           data-sound="switch"
           disabled={disabled}
           onClick={() => onSelectGradientMode(composeThemeMode(colorScheme, !gradientEnabled))}
-          className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl border transition-all text-left cursor-pointer ${
+          className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl border transition-colors text-left cursor-pointer ${
             gradientEnabled
               ? 'bg-purple-50/80 border-purple-400/80'
               : 'bg-slate-50/70 border-purple-100/90 hover:border-purple-300'
@@ -802,4 +802,4 @@ export const AppearanceSoundSection: React.FC<AppearanceSoundSectionProps> = ({
       </div>
     </div>
   );
-};
+});

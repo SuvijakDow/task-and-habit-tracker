@@ -175,7 +175,34 @@ body {
   @apply antialiased;
   background-color: var(--bg-canvas);
   overflow-x: hidden;
-  transition: background-color 180ms ease, color 180ms ease;
+}
+
+/* Freeze per-element CSS transitions during theme switches to prevent 100+ simultaneous transition-all / backdrop-blur frame drops */
+html.theme-switching,
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition: none !important;
+}
+
+/* GPU-composited View Transition cross-fade for buttery-smooth Light/Dark & Gradient toggles */
+::view-transition-group(root),
+::view-transition-old(root),
+::view-transition-new(root) {
+  pointer-events: none;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 180ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 1ms !important;
+  }
 }
 
 /* GPU-composited stationary ambient background (Light + Gradient: rich soft lavender-pink pastel aurora matching #E6D7F5) */
@@ -1298,82 +1325,82 @@ body::before {
   background-image: linear-gradient(135deg, rgba(16, 185, 129, 0.18), rgba(38, 34, 56, 0.96)) !important;
 }
 
-/* Dark Mode — Inverted Hierarchy: Soft Muted Lavender Header & Hero Banner (Zero Pure #FFFFFF Glare!) */
+/* Dark Mode — Sleek Linear-Style Muted Slate-Violet Header (#241F36) & Elevated Hero (#2A2440) */
 [data-theme="dark"] .app-top-navbar {
   background-image: linear-gradient(
     90deg,
-    rgba(212, 202, 246, 0.95) 0%,
-    rgba(226, 214, 252, 0.95) 50%,
-    rgba(206, 194, 244, 0.95) 100%
+    rgba(36, 31, 54, 0.96) 0%,
+    rgba(46, 39, 70, 0.96) 50%,
+    rgba(36, 31, 54, 0.96) 100%
   ) !important;
-  background-color: #d4caf6 !important;
-  border-bottom-color: rgba(167, 139, 250, 0.5) !important;
+  background-color: #241f36 !important;
+  border-bottom-color: rgba(196, 181, 253, 0.18) !important;
   box-shadow: 0 6px 22px rgba(8, 6, 18, 0.34) !important;
 }
 
 [data-theme="dark"] .app-top-navbar .app-nav-profile-btn:hover {
-  background-color: rgba(30, 27, 75, 0.08) !important;
+  background-color: rgba(255, 255, 255, 0.06) !important;
 }
 
 [data-theme="dark"] .app-top-navbar .app-nav-avatar {
-  border-color: #d4caf6 !important;
+  border-color: #241f36 !important;
 }
 
 [data-theme="dark"] .app-top-navbar .app-nav-name {
-  color: #1e1b4b !important;
+  color: #f5f2ff !important;
 }
 
 [data-theme="dark"] .app-top-navbar .app-nav-profile-btn:hover .app-nav-name {
-  color: #5b21b6 !important;
+  color: #f9a8d4 !important;
 }
 
 [data-theme="dark"] .app-top-navbar .app-nav-email {
-  color: #4c3f78 !important;
+  color: #c8bceb !important;
 }
 
 [data-theme="dark"] .app-top-navbar .app-nav-tabs {
-  background-color: rgba(30, 27, 75, 0.1) !important;
-  border-color: rgba(30, 27, 75, 0.16) !important;
-  box-shadow: inset 0 1px 2px rgba(30, 27, 75, 0.08) !important;
+  background-color: rgba(18, 13, 36, 0.34) !important;
+  border-color: rgba(196, 181, 253, 0.18) !important;
+  box-shadow: inset 0 1px 2px rgba(8, 6, 18, 0.28) !important;
 }
 
 [data-theme="dark"] .app-top-navbar .app-nav-tab {
-  color: #312566 !important;
+  color: #ddd6fe !important;
 }
 
 [data-theme="dark"] .app-top-navbar .app-nav-tab .app-nav-tab-icon {
-  color: #4c1d95 !important;
+  color: #c4b5fd !important;
 }
 
 [data-theme="dark"] .app-top-navbar .app-nav-tab:hover {
-  color: #1e1b4b !important;
-  background-color: rgba(76, 29, 149, 0.12) !important;
+  color: #ffffff !important;
+  background-color: rgba(255, 255, 255, 0.1) !important;
 }
 
 [data-theme="dark"] .app-top-navbar .app-nav-tab-active,
 [data-theme="dark"] .mobile-bottom-nav .app-nav-tab-active {
-  color: #f8f7ff !important;
+  color: #ffffff !important;
   border-color: rgba(248, 247, 255, 0.24) !important;
 }
 
 [data-theme="dark"] .app-top-navbar .app-nav-action {
-  background-color: rgba(30, 27, 75, 0.1) !important;
-  border-color: rgba(30, 27, 75, 0.18) !important;
-  color: #1e1b4b !important;
+  background-color: rgba(255, 255, 255, 0.1) !important;
+  border-color: rgba(196, 181, 253, 0.22) !important;
+  color: #ede9fe !important;
 }
 
 [data-theme="dark"] .app-top-navbar .app-nav-action:hover {
-  background-color: rgba(76, 29, 149, 0.18) !important;
-  color: #1e1b4b !important;
+  background-color: rgba(255, 255, 255, 0.18) !important;
+  color: #ffffff !important;
 }
 
 [data-theme="dark"] .app-top-navbar .app-nav-signout:hover {
-  background-color: rgba(225, 29, 72, 0.16) !important;
-  border-color: rgba(190, 18, 60, 0.4) !important;
-  color: #9f1239 !important;
+  background-color: rgba(244, 63, 94, 0.24) !important;
+  border-color: rgba(251, 113, 133, 0.45) !important;
+  color: #fecdd3 !important;
 }
 
-/* Dark Mode — Mobile Floating Bottom Dock: Harmonious Deep Slate Violet (avoids sandwiching dark content between bright top & bottom bars) */
+/* Dark Mode — Mobile Floating Bottom Dock: Harmonious Deep Slate Violet */
 [data-theme="dark"] .mobile-bottom-nav {
   background-image: linear-gradient(
     90deg,
@@ -1399,198 +1426,77 @@ body::before {
   background-color: rgba(196, 181, 253, 0.12) !important;
 }
 
-/* Dark Mode — Muted Soft Lavender Hero Banner & Modal Headers (#DDD6FE / #CFC4FA) with Deep Indigo Ink (#1E1B4B) */
+/* Dark Mode — Sleek Elevated Muted Slate-Violet Hero Banner & Modal Headers (#2A2440) + Recessed KPI Tray (#1B172B) */
 [data-theme="dark"] .modal-hero-shell {
-  background-color: #ddd6fe !important;
+  background-color: #2a2440 !important;
 }
 
 [data-theme="dark"] .hero-banner-compact.from-\[\#3b0764\],
 [data-theme="dark"] .modal-hero-header.from-\[\#3b0764\] {
-  background-image: linear-gradient(135deg, #ddd6fe 0%, #cfc4fa 54%, #e5ccf0 100%) !important;
-  background-color: #ddd6fe !important;
-  border-color: rgba(167, 139, 250, 0.55) !important;
-  color: #1e1b4b !important;
+  background-image: linear-gradient(135deg, #2b2442 0%, #342a52 54%, #36254a 100%) !important;
+  background-color: #2a2440 !important;
+  border-color: rgba(196, 181, 253, 0.24) !important;
+  color: #f5f2ff !important;
 }
 
 [data-theme="dark"] .hero-banner-compact.from-\[\#3b0764\] {
-  box-shadow: 0 12px 30px rgba(8, 6, 18, 0.36) !important;
+  box-shadow:
+    0 12px 30px rgba(8, 6, 18, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
 }
 
-/* Modal Hero Header Inner Elements in Dark Mode (SettingsModal & TaskCalendarModal) */
-[data-theme="dark"] .modal-hero-header h2,
-[data-theme="dark"] .modal-hero-header .text-white:not(.bg-pink-500):not(.bg-rose-500):not(.from-pink-500):not(.from-purple-500) {
-  color: #1e1b4b !important;
+[data-theme="dark"] .hero-banner-compact .hero-banner-title,
+[data-theme="dark"] .modal-hero-header h2 {
+  color: #f5f2ff !important;
 }
 
-[data-theme="dark"] .modal-hero-header .text-purple-200,
-[data-theme="dark"] .modal-hero-header .text-purple-200\/85 {
-  color: #433878 !important;
-}
-
-[data-theme="dark"] .modal-hero-header .text-purple-100 {
-  color: #312566 !important;
-}
-
-[data-theme="dark"] .modal-hero-header .text-purple-100:hover {
-  color: #1e1b4b !important;
-}
-
-[data-theme="dark"] .modal-hero-header .text-amber-300,
-[data-theme="dark"] .modal-hero-header .text-amber-200 {
-  color: #92400e !important;
-}
-
-[data-theme="dark"] .modal-hero-header .bg-amber-400\/25 {
-  background-color: rgba(217, 119, 6, 0.18) !important;
-  border-color: rgba(180, 83, 9, 0.42) !important;
-}
-
-[data-theme="dark"] .modal-hero-header .text-pink-200 {
-  color: #be185d !important;
-}
-
-[data-theme="dark"] .modal-hero-header .text-emerald-300 {
-  color: #065f46 !important;
-}
-
-[data-theme="dark"] .modal-hero-header .bg-white\/15,
-[data-theme="dark"] .modal-hero-header .bg-white\/10 {
-  background-color: rgba(30, 27, 75, 0.09) !important;
-  border-color: rgba(76, 29, 149, 0.22) !important;
-  color: #1e1b4b !important;
-}
-
-[data-theme="dark"] .modal-hero-header button.bg-white\/15,
-[data-theme="dark"] .modal-hero-header button.bg-white\/10 {
-  background-color: #ebe5fe !important;
-  border-color: rgba(76, 29, 149, 0.24) !important;
-  color: #1e1b4b !important;
-}
-
-[data-theme="dark"] .modal-hero-header button.bg-white\/15:hover,
-[data-theme="dark"] .modal-hero-header button.bg-white\/10:hover,
-[data-theme="dark"] .modal-hero-header .hover\:bg-white\/20:hover,
-[data-theme="dark"] .modal-hero-header .hover\:bg-white\/25:hover,
-[data-theme="dark"] .modal-hero-header .bg-white\/25 {
-  background-color: rgba(76, 29, 149, 0.14) !important;
-  color: #1e1b4b !important;
-}
-
-[data-theme="dark"] .modal-hero-header .bg-black\/25,
-[data-theme="dark"] .modal-hero-header .bg-black\/20 {
-  background-color: rgba(30, 27, 75, 0.11) !important;
-  border-color: rgba(76, 29, 149, 0.2) !important;
-}
-
-[data-theme="dark"] .modal-hero-header .bg-pink-500,
-[data-theme="dark"] .modal-hero-header .bg-rose-500,
-[data-theme="dark"] .modal-hero-header .from-pink-500,
-[data-theme="dark"] .modal-hero-header .from-purple-500 {
-  color: #f8f7ff !important;
-}
-
-[data-theme="dark"] .modal-hero-header .bg-pink-500 .text-white,
-[data-theme="dark"] .modal-hero-header .bg-rose-500 .text-white,
-[data-theme="dark"] .modal-hero-header .from-pink-500 .text-white,
-[data-theme="dark"] .modal-hero-header .from-purple-500 .text-white {
-  color: #f8f7ff !important;
-}
-
-[data-theme="dark"] .hero-banner-compact .hero-banner-title {
-  color: #1e1b4b !important;
-}
-
-[data-theme="dark"] .hero-banner-compact .bg-white\/15,
-[data-theme="dark"] .hero-banner-compact .bg-white\/10 {
-  background-color: rgba(30, 27, 75, 0.09) !important;
-  border-color: rgba(76, 29, 149, 0.22) !important;
-  color: #1e1b4b !important;
-}
-
-[data-theme="dark"] .hero-banner-compact button.bg-white\/15,
-[data-theme="dark"] .hero-banner-compact button.bg-white\/10 {
-  background-color: #ebe5fe !important;
-  border-color: rgba(76, 29, 149, 0.24) !important;
-  color: #1e1b4b !important;
-}
-
-[data-theme="dark"] .hero-banner-compact button.bg-white\/15:hover,
-[data-theme="dark"] .hero-banner-compact button.bg-white\/10:hover {
-  background-color: #e2d9fd !important;
-  border-color: rgba(76, 29, 149, 0.38) !important;
-  color: #1e1b4b !important;
-}
-
-[data-theme="dark"] .hero-banner-compact .text-purple-200 {
-  color: #433878 !important;
-}
-
-[data-theme="dark"] .hero-banner-compact .text-pink-200 {
-  color: #be185d !important;
-}
-
-[data-theme="dark"] .hero-banner-compact .text-amber-300 {
-  color: #92400e !important;
-}
-
-[data-theme="dark"] .hero-banner-compact .text-emerald-300,
-[data-theme="dark"] .hero-banner-compact .text-emerald-200 {
-  color: #065f46 !important;
-}
-
-[data-theme="dark"] .hero-banner-compact .bg-emerald-400\/25 {
-  background-color: rgba(16, 185, 129, 0.18) !important;
-  border-color: rgba(6, 95, 70, 0.38) !important;
-}
-
-[data-theme="dark"] .hero-banner-compact .text-rose-300 {
-  color: #9f1239 !important;
-}
-
-[data-theme="dark"] .hero-banner-compact .text-pink-300 {
-  color: #9d174d !important;
-}
-
-/* Muted Lilac Inset KPI Strip (NEVER pure #FFFFFF!) */
 [data-theme="dark"] .hero-banner-compact .hero-banner-stats {
-  background-color: #eae4fe !important;
-  border-color: rgba(76, 29, 149, 0.18) !important;
+  background-color: rgba(24, 20, 40, 0.76) !important;
+  border-color: rgba(196, 181, 253, 0.16) !important;
 }
 
 [data-theme="dark"] .hero-banner-compact .hero-banner-stats .border-white\/15 {
-  border-color: rgba(76, 29, 149, 0.18) !important;
-}
-
-[data-theme="dark"] .hero-banner-compact .hero-banner-stats .text-white {
-  color: #1e1b4b !important;
+  border-color: rgba(196, 181, 253, 0.15) !important;
 }
 
 [data-theme="dark"] .hero-banner-compact .hero-banner-stats .bg-black\/25 {
-  background-color: rgba(30, 27, 75, 0.14) !important;
+  background-color: rgba(16, 13, 28, 0.72) !important;
 }
 
-/* Analytics Dual-Mode Segmented Capsule inside Dark-Theme Soft Lavender Hero */
+[data-theme="dark"] .hero-banner-compact button.bg-white\/15,
+[data-theme="dark"] .hero-banner-compact button.bg-white\/10,
+[data-theme="dark"] .modal-hero-header button.bg-white\/15,
+[data-theme="dark"] .modal-hero-header button.bg-white\/10 {
+  background-color: rgba(255, 255, 255, 0.08) !important;
+  border-color: rgba(196, 181, 253, 0.2) !important;
+  color: #ede9fe !important;
+}
+
+[data-theme="dark"] .hero-banner-compact button.bg-white\/15:hover,
+[data-theme="dark"] .hero-banner-compact button.bg-white\/10:hover,
+[data-theme="dark"] .modal-hero-header button.bg-white\/15:hover,
+[data-theme="dark"] .modal-hero-header button.bg-white\/10:hover {
+  background-color: rgba(255, 255, 255, 0.15) !important;
+  border-color: rgba(196, 181, 253, 0.32) !important;
+  color: #ffffff !important;
+}
+
 [data-theme="dark"] .hero-banner-compact [role="tablist"] {
-  background-color: rgba(30, 27, 75, 0.11) !important;
-  border-color: rgba(76, 29, 149, 0.2) !important;
+  background-color: rgba(24, 20, 40, 0.72) !important;
+  border-color: rgba(196, 181, 253, 0.18) !important;
 }
 
 [data-theme="dark"] .hero-banner-compact [role="tab"][aria-selected="false"] {
-  color: #312566 !important;
+  color: #ddd6fe !important;
 }
 
 [data-theme="dark"] .hero-banner-compact [role="tab"][aria-selected="false"]:hover {
-  color: #1e1b4b !important;
-  background-color: rgba(76, 29, 149, 0.12) !important;
-}
-
-[data-theme="dark"] .hero-banner-compact [role="tab"][aria-selected="false"] .bg-black\/20 {
-  background-color: rgba(30, 27, 75, 0.14) !important;
-  color: #1e1b4b !important;
+  color: #ffffff !important;
+  background-color: rgba(255, 255, 255, 0.1) !important;
 }
 
 [data-theme="dark"] .hero-banner-compact [role="tab"][aria-selected="true"] {
-  color: #f8f7ff !important;
+  color: #ffffff !important;
 }
 
 /* Text Gradient Clips in Dark Mode -> Luminous Lavender-Pink */
@@ -1830,24 +1736,29 @@ body::before {
   background-color: #ecfdf5 !important;
 }
 
-/* Dark + Solid: Strict Flat Solid Header (#D4CAF6), Hero & Modal Headers (#DDD6FE) & Deep Charcoal-Violet Surfaces */
+/* Dark + Solid: Strict Flat Solid Header (#241F36), Elevated Hero & Modal Headers (#2A2440) & Slate-Violet Surfaces */
 [data-theme="dark"][data-gradient="off"] .hero-banner-compact.from-\[\#3b0764\]:not(.bg-clip-text),
 [data-theme="dark"][data-gradient="off"] .modal-hero-header.from-\[\#3b0764\]:not(.bg-clip-text) {
   background-image: none !important;
-  background-color: #ddd6fe !important;
-  border-color: rgba(167, 139, 250, 0.55) !important;
+  background-color: #2a2440 !important;
+  border-color: rgba(196, 181, 253, 0.24) !important;
 }
 [data-theme="dark"][data-gradient="off"] .hero-banner-compact.from-\[\#3b0764\]:not(.bg-clip-text) {
-  box-shadow: 0 10px 26px rgba(8, 6, 18, 0.34) !important;
+  box-shadow:
+    0 10px 26px rgba(8, 6, 18, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07) !important;
+}
+[data-theme="dark"][data-gradient="off"] .hero-banner-compact .hero-banner-stats {
+  background-color: #1b172b !important;
 }
 [data-theme="dark"][data-gradient="off"] .from-\[\#3b0764\]:not(.hero-banner-compact):not(.modal-hero-header):not(.bg-clip-text) {
   background-image: none !important;
-  background-color: #2a2146 !important;
+  background-color: #2a2440 !important;
 }
 [data-theme="dark"][data-gradient="off"] .app-top-navbar,
 [data-theme="dark"][data-gradient="off"] .app-top-navbar.from-\[\#14082e\]\/95:not(.bg-clip-text) {
   background-image: none !important;
-  background-color: #d4caf6 !important;
+  background-color: #241f36 !important;
 }
 [data-theme="dark"][data-gradient="off"] .from-\[\#14082e\]\/95:not(.app-top-navbar):not(.bg-clip-text) {
   background-image: none !important;
