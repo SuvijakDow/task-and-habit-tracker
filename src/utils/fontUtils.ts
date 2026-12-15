@@ -134,9 +134,9 @@ export const APP_FONTS: FontOption[] = [
   },
 ];
 
-export const DEFAULT_FONT_ID = 'bai_jamjuree';
-export const DEFAULT_FONT_WEIGHT_MODE: FontWeightMode = 'balanced';
-export const DEFAULT_LETTER_SPACING_MODE: LetterSpacingMode = 'normal';
+export const DEFAULT_FONT_ID = 'ibm_plex_sans_thai';
+export const DEFAULT_FONT_WEIGHT_MODE: FontWeightMode = 'light';
+export const DEFAULT_LETTER_SPACING_MODE: LetterSpacingMode = 'tight';
 
 const FONT_WEIGHT_STORAGE_KEY = 'app_font_weight_mode';
 const LETTER_SPACING_STORAGE_KEY = 'app_letter_spacing_mode';

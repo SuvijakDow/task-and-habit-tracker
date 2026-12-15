@@ -64,6 +64,8 @@ export const MONTH_FULL_BY_LANG: Record<AppLanguage, readonly string[]> = {
 export const isValidLanguage = (value: unknown): value is AppLanguage =>
   value === 'en' || value === 'th';
 
+export const DEFAULT_LANGUAGE: AppLanguage = 'th';
+
 export const getStoredLanguage = (): AppLanguage => {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -71,11 +73,11 @@ export const getStoredLanguage = (): AppLanguage => {
   } catch {
     // Ignore storage access errors
   }
-  return 'en';
+  return DEFAULT_LANGUAGE;
 };
 
 export const applyAppLanguage = (lang: AppLanguage, persist = true): void => {
-  const valid: AppLanguage = isValidLanguage(lang) ? lang : 'en';
+  const valid: AppLanguage = isValidLanguage(lang) ? lang : DEFAULT_LANGUAGE;
   if (typeof document !== 'undefined') {
     document.documentElement.lang = valid;
   }

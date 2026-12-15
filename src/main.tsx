@@ -12,12 +12,14 @@ import {
 } from './utils/fontUtils'
 import { applyGradientMode, getStoredGradientMode } from './utils/gradientUtils'
 import { applySoundTheme, applySoundVolume, getStoredSoundTheme, getStoredSoundVolume } from './utils/audio'
+import { applyAppLanguage, getStoredLanguage } from './i18n'
 
-// Apply cached master font, typography, gradient mode, and sound preferences immediately before initial render
-applyAppFont(getStoredFontId());
+// Apply cached (or first-visit default) language, font, typography, theme, and sound preferences before initial render
+applyAppLanguage(getStoredLanguage(), false);
+applyAppFont(getStoredFontId(), false);
 applyFontWeightMode(getStoredFontWeightMode(), false);
 applyLetterSpacingMode(getStoredLetterSpacingMode(), false);
-applyGradientMode(getStoredGradientMode());
+applyGradientMode(getStoredGradientMode(), false);
 applySoundTheme(getStoredSoundTheme(), false);
 applySoundVolume(getStoredSoundVolume(), false);
 

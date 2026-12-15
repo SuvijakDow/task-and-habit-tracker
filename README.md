@@ -172,7 +172,7 @@ src/
 │   ├── settings/                       # SettingsModal, ProfileSection, AppearanceSoundSection, DataDangerZoneTab, ImportBackupDialog, DeleteAccountDialog
 │   └── modals/                         # CategoriesModal, TaskFormModal, ManageTaskPresetsModal, ManageHabitSetsModal, WeeklyScheduleModal, EditHabitHistoryModal
 ├── pages/
-│   ├── AuthPage.tsx                    # Minimal split-panel login with live product visual preview & EN/ไทย toggle
+│   ├── AuthPage.tsx                    # 4-theme adaptive split-panel login with stylized TaskTracker brand, EN/ไทย toggle & first-visit defaults
 │   ├── MainPage.tsx                    # Unified Sticky Top Bar, Mobile Floating Dock & lazy-loaded tab router
 │   ├── TasksPage.tsx                   # Task Hub Split Focus orchestrator with progressive rendering
 │   ├── HabitsPage.tsx                  # Daily Habits Split Workspace (Checklist, Sticky Timeline & Table)

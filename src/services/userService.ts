@@ -6,7 +6,14 @@ import {
 } from 'firebase/firestore';
 import { User as FirebaseUser } from 'firebase/auth';
 import { db } from '@/config/firebase';
-import { normalizeThemeMode } from '@/utils/gradientUtils';
+import {
+  getStoredFontId,
+  getStoredFontWeightMode,
+  getStoredLetterSpacingMode,
+} from '@/utils/fontUtils';
+import { getStoredGradientMode, normalizeThemeMode } from '@/utils/gradientUtils';
+import { getStoredSoundTheme, getStoredSoundVolume } from '@/utils/audio';
+import { getStoredLanguage } from '@/i18n';
 import { UserProfile } from '@/types';
 import { ensureDefaultCategories } from '@/services/categoryService';
 import { DEFAULT_AVATARS } from '@/constants/avatars';
@@ -88,13 +95,25 @@ export const createUserProfile = async (
   try {
     const docRef = doc(db, USERS_COLLECTION, uid);
     const now = Timestamp.now();
+    const language = getStoredLanguage();
+    const selectedFont = data.selectedFont || getStoredFontId();
+    const fontWeightMode = getStoredFontWeightMode();
+    const letterSpacingMode = getStoredLetterSpacingMode();
+    const gradientMode = normalizeThemeMode(data.gradientMode || getStoredGradientMode());
+    const soundTheme = getStoredSoundTheme();
+    const soundVolume = getStoredSoundVolume();
 
     await setDoc(docRef, {
       email: data.email,
       displayName: data.displayName,
       photoURL: data.photoURL,
-      selectedFont: data.selectedFont || 'bai_jamjuree',
-      gradientMode: normalizeThemeMode(data.gradientMode),
+      language,
+      selectedFont,
+      fontWeightMode,
+      letterSpacingMode,
+      gradientMode,
+      soundTheme,
+      soundVolume,
       createdAt: now,
       updatedAt: now,
     });
@@ -104,8 +123,13 @@ export const createUserProfile = async (
       email: data.email,
       displayName: data.displayName,
       photoURL: data.photoURL,
-      selectedFont: data.selectedFont || 'bai_jamjuree',
-      gradientMode: normalizeThemeMode(data.gradientMode),
+      language,
+      selectedFont,
+      fontWeightMode,
+      letterSpacingMode,
+      gradientMode,
+      soundTheme,
+      soundVolume,
       createdAt: now.toDate(),
       updatedAt: now.toDate(),
     };

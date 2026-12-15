@@ -10,6 +10,7 @@ import {
   EyeOff,
   Flame,
   ArrowRight,
+  Sparkles,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
@@ -268,8 +269,8 @@ export function AuthPage() {
 
   return (
     <div className="min-h-dvh w-full flex items-center justify-center p-3 sm:p-5 lg:p-6 relative overflow-hidden">
-      {/* Subtle ambient decorative glow behind card */}
-      <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
+      {/* Subtle ambient decorative glow behind card (hidden cleanly in Solid Mode) */}
+      <div className="auth-ambient-glow pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
         <div className="absolute -top-24 -left-24 w-72 h-72 sm:w-96 sm:h-96 rounded-full bg-purple-400/20 blur-3xl" />
         <div className="absolute -bottom-24 -right-24 w-72 h-72 sm:w-96 sm:h-96 rounded-full bg-pink-400/20 blur-3xl" />
       </div>
@@ -300,8 +301,8 @@ export function AuthPage() {
 
       {/* Main Split Card — visual-first, minimal copy, single viewport */}
       <div className="page-enter relative z-10 w-full max-w-[420px] lg:max-w-[880px] grid grid-cols-1 lg:grid-cols-12 rounded-3xl overflow-hidden bg-white border border-purple-200/80 shadow-[0_24px_64px_rgba(88,28,135,0.18)]">
-        {/* Left Visual Showcase Panel (Desktop / iPad Landscape lg+) */}
-        <div className="hidden lg:flex lg:col-span-5 flex-col justify-between p-7 bg-gradient-to-br from-[#230942] via-[#3a1068] to-[#52156b] text-white relative overflow-hidden select-none">
+        {/* Left Visual Showcase Panel (Desktop / iPad Landscape lg+, adapts to all 4 themes) */}
+        <div className="auth-showcase-panel hidden lg:flex lg:col-span-5 flex-col justify-between p-7 bg-gradient-to-br from-[#230942] via-[#3a1068] to-[#52156b] text-white relative overflow-hidden select-none">
           {/* Subtle architectural dot pattern & soft light */}
           <div
             className="absolute inset-0 opacity-[0.07] pointer-events-none"
@@ -310,27 +311,42 @@ export function AuthPage() {
               backgroundSize: '18px 18px',
             }}
           />
-          <div className="absolute -right-16 -top-16 w-52 h-52 rounded-full bg-fuchsia-500/20 blur-3xl pointer-events-none" />
-          <div className="absolute -left-16 -bottom-16 w-56 h-56 rounded-full bg-purple-400/15 blur-3xl pointer-events-none" />
+          <div className="auth-showcase-glow absolute -right-16 -top-16 w-52 h-52 rounded-full bg-fuchsia-500/20 blur-3xl pointer-events-none" />
+          <div className="auth-showcase-glow absolute -left-16 -bottom-16 w-56 h-56 rounded-full bg-purple-400/15 blur-3xl pointer-events-none" />
 
-          {/* Top Minimal Brand */}
-          <div className="relative z-10 flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/15 border border-white/20 backdrop-blur-md">
-              <CheckSquare className="w-5 h-5 text-amber-300" />
+          {/* Top Signature Brand Lockup */}
+          <div className="relative z-10 flex items-center gap-3 group">
+            <div className="relative shrink-0">
+              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-purple-500 via-fuchsia-500 to-pink-500 border border-white/25 shadow-[0_8px_22px_rgba(217,70,239,0.35)] transition-transform duration-300 group-hover:scale-105 group-hover:-rotate-3">
+                <CheckSquare className="w-5 h-5 text-white stroke-[2.4]" />
+              </div>
+              <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-amber-300 text-purple-950 theme-preview-locked shadow-sm ring-2 ring-[#261e4a]">
+                <Sparkles className="w-2.5 h-2.5 stroke-[2.6]" />
+              </span>
             </div>
-            <span className="text-lg font-extrabold tracking-tight text-white">TaskTracker</span>
+            <div className="min-w-0">
+              <div className="flex items-baseline text-[23px] font-black tracking-tight leading-none">
+                <span className="text-white">Task</span>
+                <span className="auth-brand-accent bg-gradient-to-r from-amber-200 via-pink-300 to-purple-200 bg-clip-text text-transparent">
+                  Tracker
+                </span>
+              </div>
+              <p className="text-[9.5px] font-bold uppercase tracking-[0.2em] text-purple-200/75 mt-1">
+                Tasks · Habits · Flow
+              </p>
+            </div>
           </div>
 
           {/* Center Product Visual Collage (Show, Don't Tell) */}
           <div className="relative z-10 my-6 space-y-3">
             {/* Mini Workspace Preview Card */}
-            <div className="rounded-2xl bg-white/[0.08] border border-white/15 backdrop-blur-md p-3.5 shadow-[0_12px_32px_rgba(15,5,30,0.3)] space-y-2.5">
+            <div className="auth-showcase-card rounded-2xl bg-white/[0.08] border border-white/15 backdrop-blur-md p-3.5 shadow-[0_12px_32px_rgba(15,5,30,0.3)] space-y-2.5">
               {/* Signature 7-Day Color Dots + Live Pill */}
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-1">
                   {[
                     { l: 'S', bg: 'bg-rose-400/90' },
-                    { l: 'M', bg: 'bg-amber-300/95 text-purple-950' },
+                    { l: 'M', bg: 'bg-amber-300/95 text-purple-950 theme-preview-locked' },
                     { l: 'T', bg: 'bg-pink-400/90' },
                     { l: 'W', bg: 'bg-emerald-400/90' },
                     { l: 'T', bg: 'bg-orange-400/90' },
@@ -356,7 +372,7 @@ export function AuthPage() {
               <div className="space-y-1.5 pt-0.5">
                 <div className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-white/[0.07]">
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="w-4 h-4 rounded-md bg-emerald-400 text-purple-950 flex items-center justify-center shrink-0">
+                    <span className="w-4 h-4 rounded-md bg-emerald-400 text-purple-950 theme-preview-locked flex items-center justify-center shrink-0">
                       <Check className="w-2.5 h-2.5 stroke-[3.5]" />
                     </span>
                     <span className="text-[11.5px] font-semibold text-white/60 line-through truncate">
@@ -383,7 +399,7 @@ export function AuthPage() {
 
                 <div className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-white/[0.06]">
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="w-4 h-4 rounded-md bg-emerald-400 text-purple-950 flex items-center justify-center shrink-0">
+                    <span className="w-4 h-4 rounded-md bg-emerald-400 text-purple-950 theme-preview-locked flex items-center justify-center shrink-0">
                       <Check className="w-2.5 h-2.5 stroke-[3.5]" />
                     </span>
                     <span className="text-[11.5px] font-semibold text-white/60 line-through truncate">
@@ -398,7 +414,7 @@ export function AuthPage() {
             </div>
 
             {/* Mini Contribution Heatmap Card */}
-            <div className="rounded-2xl bg-white/[0.07] border border-white/15 backdrop-blur-md p-3.5 shadow-[0_10px_28px_rgba(15,5,30,0.25)]">
+            <div className="auth-showcase-card rounded-2xl bg-white/[0.07] border border-white/15 backdrop-blur-md p-3.5 shadow-[0_10px_28px_rgba(15,5,30,0.25)]">
               <div className="flex items-center justify-between mb-2">
                 <span className="text-[10.5px] font-bold text-purple-200/90">
                   {t.auth.consistency}
@@ -435,15 +451,28 @@ export function AuthPage() {
           </p>
         </div>
 
-        {/* Mobile / Tablet Minimal Header Strip (< lg) */}
-        <div className="lg:hidden px-5 pt-5 pb-3 bg-white border-b border-purple-100/80 flex items-center justify-between gap-3">
+        {/* Mobile / Tablet Brand Header Strip (< lg) */}
+        <div className="lg:hidden px-5 pt-5 pb-3.5 bg-white border-b border-purple-100/80 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#3b0764] to-[#701a75] text-white shadow-sm shrink-0">
-              <CheckSquare className="w-5 h-5 text-amber-300" />
+            <div className="relative shrink-0">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-purple-600 via-fuchsia-600 to-pink-500 text-white shadow-md shadow-purple-500/25">
+                <CheckSquare className="w-5 h-5 text-white stroke-[2.4]" />
+              </div>
+              <span className="absolute -top-1 -right-1 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-amber-300 text-purple-950 theme-preview-locked shadow-xs ring-2 ring-white">
+                <Sparkles className="w-2 h-2 stroke-[2.8]" />
+              </span>
             </div>
-            <span className="text-base font-black tracking-tight text-slate-900">
-              TaskTracker
-            </span>
+            <div>
+              <div className="flex items-baseline text-lg font-black tracking-tight leading-none">
+                <span className="text-slate-900">Task</span>
+                <span className="bg-gradient-to-r from-purple-600 to-pink-500 bg-clip-text text-transparent">
+                  Tracker
+                </span>
+              </div>
+              <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-slate-400 mt-0.5">
+                Tasks · Habits · Flow
+              </p>
+            </div>
           </div>
           <div className="flex items-center gap-1" aria-hidden="true">
             {[

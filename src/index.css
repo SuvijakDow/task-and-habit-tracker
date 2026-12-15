@@ -1,5 +1,5 @@
 :root {
-  --font-master: 'Bai Jamjuree', system-ui, -apple-system, sans-serif;
+  --font-master: 'IBM Plex Sans Thai', system-ui, -apple-system, sans-serif;
   /* Balanced Thai-friendly weight scale (prevents bloated 800/900 & synthetic faux-bold) */
   --fw-medium: 400;
   --fw-semibold: 500;
@@ -670,6 +670,28 @@ body::before {
 
 [data-theme="light"] .modal-hero-shell {
   background-color: #261e4a !important;
+}
+
+/* AuthPage Showcase Panel — 4-Theme Harmonious Styling */
+[data-theme="light"] .auth-showcase-panel {
+  background-image: linear-gradient(145deg, #261e4a 0%, #342463 54%, #3d1f5e 100%) !important;
+  background-color: #261e4a !important;
+}
+
+[data-theme="dark"] .auth-showcase-panel {
+  background-image: linear-gradient(145deg, #2b2442 0%, #342a52 54%, #36254a 100%) !important;
+  background-color: #2a2440 !important;
+  border-right: 1px solid rgba(196, 181, 253, 0.16);
+}
+
+[data-theme="dark"] .auth-showcase-panel .auth-showcase-card {
+  background-color: rgba(24, 20, 40, 0.72) !important;
+  border-color: rgba(196, 181, 253, 0.16) !important;
+}
+
+.auth-brand-accent {
+  background-size: 200% 200%;
+  animation: consistency-gradient-shift 5.5s ease infinite;
 }
 
 /* Light + Gradient: Frosted white glass over soft lavender-pink pastel aurora */
@@ -1666,11 +1688,27 @@ body::before {
   background-color: #94a3b8 !important;
 }
 
-/* Strict Solid Mode: Hide decorative ambient glow blobs inside Hero Banners & Modal Headers so zero gradient haze remains */
+/* Strict Solid Mode: Hide decorative ambient glow blobs inside Hero Banners, Modal Headers & Auth Page so zero gradient haze remains */
 [data-gradient="off"] .hero-banner-compact > .blur-3xl,
 [data-gradient="off"] .modal-hero-header > .blur-2xl,
-[data-gradient="off"] .modal-hero-header > .blur-3xl {
+[data-gradient="off"] .modal-hero-header > .blur-3xl,
+[data-gradient="off"] .auth-ambient-glow,
+[data-gradient="off"] .auth-showcase-glow {
   display: none !important;
+}
+
+[data-theme="light"][data-gradient="off"] .auth-showcase-panel {
+  background-image: none !important;
+  background-color: #261e4a !important;
+}
+
+[data-theme="dark"][data-gradient="off"] .auth-showcase-panel {
+  background-image: none !important;
+  background-color: #2a2440 !important;
+}
+
+[data-theme="dark"][data-gradient="off"] .auth-showcase-panel .auth-showcase-card {
+  background-color: #1b172b !important;
 }
 
 /* Light + Solid: Strict Flat Solid Header (#1E1B3A), Hero & Modal Headers (#261E4A) & Soft Tinted Cards */
@@ -1827,6 +1865,16 @@ body::before {
 
 [data-theme="dark"][data-gradient="off"] [class*="text-transparent"][class*="bg-gradient-"] {
   color: #c4b5fd !important;
+}
+
+/* Keep AuthPage Showcase Brand Wordmark luminous on dark showcase panel in both Light+Solid & Dark+Solid */
+[data-gradient="off"] .auth-showcase-panel .auth-brand-accent {
+  animation: none !important;
+  background-image: none !important;
+  background-color: transparent !important;
+  -webkit-background-clip: unset !important;
+  background-clip: unset !important;
+  color: #d8b4fe !important;
 }
 
 /* Modal Overlays in Solid Mode */

@@ -2,7 +2,7 @@ export type ColorSchemeMode = 'light' | 'dark';
 export type ThemeMode = 'light-solid' | 'light-gradient' | 'dark-solid' | 'dark-gradient';
 export type GradientMode = ThemeMode;
 
-export const DEFAULT_THEME_MODE: ThemeMode = 'light-gradient';
+export const DEFAULT_THEME_MODE: ThemeMode = 'light-solid';
 export const DEFAULT_GRADIENT_MODE: GradientMode = DEFAULT_THEME_MODE;
 
 const THEME_STORAGE_KEY = 'app_gradient_mode';
