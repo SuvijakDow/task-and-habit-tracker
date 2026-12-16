@@ -20,7 +20,7 @@ import {
   Unlink,
   X,
 } from 'lucide-react';
-import { DailyHabit, HabitSet, RoutineHabitConfig, getHabitSetIds, getTaskLinkChips } from '@/types';
+import { DailyHabit, HabitSet, RoutineHabitConfig, getHabitSetIds, getTaskLinkChips, sortByCreationAndOrder } from '@/types';
 import { useAuth } from '@/context/AuthContext';
 import { useDataRefresh } from '@/context/DataRefreshContext';
 import { useLanguage } from '@/context/LanguageContext';
@@ -41,6 +41,7 @@ import {
 import {
   getUserHabitSets,
   createHabitSet,
+  reorderHabitSets,
   setActiveHabitSet,
   updateHabitSet,
   deleteHabitSet,
@@ -210,11 +211,7 @@ export function HabitsPage() {
     });
   }, [registerRefreshHabitSets, loadHabits]);
 
-  const sortedHabitSets = useMemo(() => {
-    return [...habitSets].sort((a, b) =>
-      a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })
-    );
-  }, [habitSets]);
+  const sortedHabitSets = useMemo(() => sortByCreationAndOrder(habitSets), [habitSets]);
 
   const activeSet = useMemo(() => {
     return habitSets.find((s) => s.id === activeSetId) || habitSets[0];
@@ -372,8 +369,19 @@ export function HabitsPage() {
 
   const handleCreateSet = async (name: string, color?: string, copyFromSetId?: string) => {
     if (!user) return;
-    const newSet = await createHabitSet(user.uid, { name, color, isActive: false });
-    setHabitSets((prev) => [...prev, newSet]);
+    const ordered = sortByCreationAndOrder(habitSets);
+    const maxOrder = ordered.reduce(
+      (max, s, idx) => Math.max(max, typeof s.order === 'number' ? s.order : idx),
+      -1
+    );
+    const newSet = await createHabitSet(user.uid, {
+      name,
+      color,
+      isActive: false,
+      order: maxOrder + 1,
+    });
+    setHabitSets((prev) => sortByCreationAndOrder([...prev, newSet]));
+    refreshAnalytics();
 
     if (copyFromSetId) {
       const updatedHabits = await copyHabitsToRoutine(copyFromSetId, newSet.id, habitsRef.current);
@@ -398,7 +406,27 @@ export function HabitsPage() {
     if (!user) return;
     await updateHabitSet(setId, updates);
     setHabitSets((prev) => prev.map((s) => (s.id === setId ? { ...s, ...updates } : s)));
+    refreshAnalytics();
     showToast(pick('Updated routine', 'อัปเดต Routine เรียบร้อย'), 'success');
+  };
+
+  const handleReorderSets = async (orderedIds: string[]) => {
+    if (!user || orderedIds.length <= 1) return;
+    const previousSets = habitSets;
+    const orderMap = new Map(orderedIds.map((id, idx) => [id, idx]));
+    setHabitSets((prev) =>
+      sortByCreationAndOrder(
+        prev.map((s) => (orderMap.has(s.id) ? { ...s, order: orderMap.get(s.id)! } : s))
+      )
+    );
+    try {
+      await reorderHabitSets(orderedIds);
+      refreshAnalytics();
+    } catch (err) {
+      console.error('Error reordering habit sets:', err);
+      setHabitSets(previousSets);
+      showToast(pick('Could not save routine order.', 'บันทึกลำดับ Routine ไม่สำเร็จ'), 'error');
+    }
   };
 
   const handleDeleteSet = async (setId: string) => {
@@ -932,7 +960,7 @@ export function HabitsPage() {
                   <div className="text-[9.5px] sm:text-[11px] text-purple-200 uppercase font-bold tracking-wider truncate">
                     {t.habits.today}
                   </div>
-                  <div className="hero-banner-stats-val text-sm sm:text-lg font-black text-amber-300">
+                  <div className="hero-banner-stats-val mt-0.5 flex items-center justify-center gap-1 leading-tight tabular-nums text-sm sm:text-lg font-black text-amber-300">
                     {scheduledTodayCount}
                   </div>
                 </div>
@@ -940,7 +968,7 @@ export function HabitsPage() {
                   <div className="text-[9.5px] sm:text-[11px] text-purple-200 uppercase font-bold tracking-wider truncate">
                     {t.habits.done}
                   </div>
-                  <div className="hero-banner-stats-val text-sm sm:text-lg font-black text-emerald-300 inline-flex items-center justify-center gap-1">
+                  <div className="hero-banner-stats-val mt-0.5 flex items-center justify-center gap-1 leading-tight tabular-nums text-sm sm:text-lg font-black text-emerald-300">
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-300 hidden sm:inline shrink-0" />
                     <span>{completedTodayCount}</span>
                   </div>
@@ -949,7 +977,7 @@ export function HabitsPage() {
                   <div className="text-[9.5px] sm:text-[11px] text-purple-200 uppercase font-bold tracking-wider truncate">
                     {t.habits.left}
                   </div>
-                  <div className="hero-banner-stats-val text-sm sm:text-lg font-black text-white">
+                  <div className="hero-banner-stats-val mt-0.5 flex items-center justify-center gap-1 leading-tight tabular-nums text-sm sm:text-lg font-black text-white">
                     {remainingTodayCount}
                   </div>
                 </div>
@@ -957,7 +985,7 @@ export function HabitsPage() {
                   <div className="text-[9.5px] sm:text-[11px] text-purple-200 uppercase font-bold tracking-wider truncate">
                     {t.habits.progress}
                   </div>
-                  <div className="hero-banner-stats-val text-sm sm:text-lg font-black text-pink-300">
+                  <div className="hero-banner-stats-val mt-0.5 flex items-center justify-center gap-1 leading-tight tabular-nums text-sm sm:text-lg font-black text-pink-300">
                     {todayPercent}%
                   </div>
                 </div>
@@ -1542,13 +1570,14 @@ export function HabitsPage() {
         <ManageHabitSetsModal
           isOpen={isManageSetsModalOpen}
           onClose={() => setIsManageSetsModalOpen(false)}
-          habitSets={habitSets}
+          habitSets={sortedHabitSets}
           habits={habits}
           activeSetId={activeSetId}
           onSelectActiveSet={handleSelectActiveSet}
           onCreateSet={handleCreateSet}
           onUpdateSet={handleUpdateSet}
           onDeleteSet={handleDeleteSet}
+          onReorderSets={handleReorderSets}
           onMergeDuplicateGroup={handleMergeDuplicateGroup}
         />
       </div>

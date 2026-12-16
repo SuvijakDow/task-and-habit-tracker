@@ -31,7 +31,7 @@ import { getUserHabitSets } from '@/services/habitSetService';
 import { getUserTasks } from '@/services/taskService';
 import { getUserCategories } from '@/services/categoryService';
 import { getUserTaskPresets } from '@/services/taskPresetService';
-import { Category, DailyHabit, getHabitSetIds, HabitSet, Task, TaskPreset } from '@/types';
+import { Category, DailyHabit, getHabitSetIds, HabitSet, sortByCreationAndOrder, Task, TaskPreset } from '@/types';
 import { getHabitColorHex } from '@/utils/colorUtils';
 import { FlipSnapshot, captureFlipSnapshot, playFlipSnapshot } from '@/utils/flipAnimation';
 import { resolveHabitForRoutine } from '@/utils/habitSchedule';
@@ -405,11 +405,7 @@ export function AnalyticsPage() {
     }
   };
 
-  const sortedHabitSets = useMemo(() => {
-    return [...habitSets].sort((a, b) =>
-      a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })
-    );
-  }, [habitSets]);
+  const sortedHabitSets = useMemo(() => sortByCreationAndOrder(habitSets), [habitSets]);
 
   const validHabitSetIds = useMemo(() => new Set(habitSets.map((s) => s.id)), [habitSets]);
 
@@ -826,7 +822,7 @@ export function AnalyticsPage() {
                 <div className="text-[9.5px] sm:text-[11px] text-purple-200 uppercase font-bold tracking-wider truncate">
                   {t.analytics.today}
                 </div>
-                <div className="hero-banner-stats-val text-sm sm:text-lg font-black text-white truncate">
+                <div className="hero-banner-stats-val mt-0.5 flex items-center justify-center gap-1 leading-tight tabular-nums text-sm sm:text-lg font-black text-white truncate">
                   {habitBannerStats.dueToday === 0
                     ? t.analytics.rest
                     : `${habitBannerStats.doneTodayScore}/${habitBannerStats.dueToday}`}
@@ -837,7 +833,7 @@ export function AnalyticsPage() {
                 <div className="text-[9.5px] sm:text-[11px] text-purple-200 uppercase font-bold tracking-wider truncate">
                   {t.analytics.avgRate}
                 </div>
-                <div className="hero-banner-stats-val text-sm sm:text-lg font-black text-pink-300">
+                <div className="hero-banner-stats-val mt-0.5 flex items-center justify-center gap-1 leading-tight tabular-nums text-sm sm:text-lg font-black text-pink-300">
                   {habitBannerStats.avgConsistency}%
                 </div>
               </div>
@@ -846,7 +842,7 @@ export function AnalyticsPage() {
                 <div className="text-[9.5px] sm:text-[11px] text-purple-200 uppercase font-bold tracking-wider truncate">
                   {t.analytics.topStreak}
                 </div>
-                <div className="hero-banner-stats-val text-sm sm:text-lg font-black text-amber-300 inline-flex items-center justify-center gap-1">
+                <div className="hero-banner-stats-val mt-0.5 flex items-center justify-center gap-1 leading-tight tabular-nums text-sm sm:text-lg font-black text-amber-300">
                   <Flame className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-300 shrink-0" />
                   <span className="whitespace-nowrap">
                     {lang === 'th' ? `${habitBannerStats.topCurrentStreak} วัน` : `${habitBannerStats.topCurrentStreak}d`}
@@ -858,7 +854,7 @@ export function AnalyticsPage() {
                 <div className="text-[9.5px] sm:text-[11px] text-purple-200 uppercase font-bold tracking-wider truncate">
                   {t.analytics.completions}
                 </div>
-                <div className="hero-banner-stats-val text-sm sm:text-lg font-black text-emerald-300 inline-flex items-center justify-center gap-1">
+                <div className="hero-banner-stats-val mt-0.5 flex items-center justify-center gap-1 leading-tight tabular-nums text-sm sm:text-lg font-black text-emerald-300">
                   <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-300 shrink-0 hidden sm:inline" />
                   <span>{habitBannerStats.totalCompletions}</span>
                 </div>
@@ -870,7 +866,7 @@ export function AnalyticsPage() {
                 <div className="text-[9.5px] sm:text-[11px] text-purple-200 uppercase font-bold tracking-wider truncate">
                   {t.analytics.doneRate}
                 </div>
-                <div className="hero-banner-stats-val text-sm sm:text-lg font-black text-pink-300">
+                <div className="hero-banner-stats-val mt-0.5 flex items-center justify-center gap-1 leading-tight tabular-nums text-sm sm:text-lg font-black text-pink-300">
                   {taskBannerSummary.completionRate}%
                 </div>
               </div>
@@ -879,7 +875,7 @@ export function AnalyticsPage() {
                 <div className="text-[9.5px] sm:text-[11px] text-purple-200 uppercase font-bold tracking-wider truncate">
                   {t.analytics.pending}
                 </div>
-                <div className="hero-banner-stats-val text-sm sm:text-lg font-black text-white">
+                <div className="hero-banner-stats-val mt-0.5 flex items-center justify-center gap-1 leading-tight tabular-nums text-sm sm:text-lg font-black text-white">
                   {taskBannerSummary.pendingTasks}
                 </div>
               </div>
@@ -888,7 +884,7 @@ export function AnalyticsPage() {
                 <div className="text-[9.5px] sm:text-[11px] text-purple-200 uppercase font-bold tracking-wider truncate">
                   {t.analytics.completed}
                 </div>
-                <div className="hero-banner-stats-val text-sm sm:text-lg font-black text-emerald-300 inline-flex items-center justify-center gap-1">
+                <div className="hero-banner-stats-val mt-0.5 flex items-center justify-center gap-1 leading-tight tabular-nums text-sm sm:text-lg font-black text-emerald-300">
                   <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-300 shrink-0 hidden sm:inline" />
                   <span>{taskBannerSummary.completedTasks}</span>
                 </div>
@@ -899,7 +895,7 @@ export function AnalyticsPage() {
                   {t.analytics.overdue}
                 </div>
                 <div
-                  className={`hero-banner-stats-val text-sm sm:text-lg font-black inline-flex items-center justify-center gap-1 ${taskBannerSummary.overdueCount > 0 ? 'text-rose-300' : 'text-amber-300'
+                  className={`hero-banner-stats-val mt-0.5 flex items-center justify-center gap-1 leading-tight tabular-nums text-sm sm:text-lg font-black ${taskBannerSummary.overdueCount > 0 ? 'text-rose-300' : 'text-amber-300'
                     }`}
                 >
                   {taskBannerSummary.overdueCount > 0 && (

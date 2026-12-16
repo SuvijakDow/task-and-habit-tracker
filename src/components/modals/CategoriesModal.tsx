@@ -16,6 +16,7 @@ import { getCategoryErrorMessage } from '@/utils/categoryUtils';
 import { getReadableCategoryTextColor, hexToRgba } from '@/utils/colorUtils';
 import { playActionSound, playDeleteSound } from '@/utils/audio';
 import { showToast } from '@/components/ui/Toast';
+import { CustomSelect } from '@/components/ui/CustomSelect';
 import { SmoothCollapse } from '@/components/ui/SmoothCollapse';
 import { useLanguage } from '@/context/LanguageContext';
 import { useModalTransition } from '@/hooks/useModalTransition';
@@ -378,16 +379,9 @@ export const CategoriesModal = memo(function CategoriesModal({
                 <Tags className="text-amber-300" size={18} />
               </div>
               <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <h2 className="text-base sm:text-xl font-black text-white leading-tight truncate">
-                    {pick('Manage Categories', 'จัดการหมวดหมู่')}
-                  </h2>
-                  {!loading && (
-                    <span className="px-2 py-0.5 rounded-full bg-white/15 border border-white/25 text-purple-100 text-[10px] font-bold whitespace-nowrap tabular-nums">
-                      {pick(`${categories.length}`, `${categories.length} หมวดหมู่`)}
-                    </span>
-                  )}
-                </div>
+                <h2 className="text-base sm:text-xl font-black text-white leading-tight truncate">
+                  {pick('Manage Categories', 'จัดการหมวดหมู่')}
+                </h2>
                 <p className="text-[11px] sm:text-xs text-purple-200/85 truncate">
                   {pick('Organize tasks into clear color groups', 'จัดกลุ่มงานด้วยสีให้แยกแยะง่ายขึ้น')}
                 </p>
@@ -423,19 +417,15 @@ export const CategoriesModal = memo(function CategoriesModal({
               <span className="text-xs font-bold text-slate-700 uppercase tracking-wider shrink-0">
                 {pick('Add New Category', 'เพิ่มหมวดหมู่ใหม่')}
               </span>
-              {/* Live Category Pill Preview */}
+              {/* True-to-life Task Category Badge Preview (matches TaskItem 1:1) */}
               <span
-                className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border max-w-[180px] transition-colors"
+                className="inline-flex items-center text-[11px] sm:text-xs font-bold px-2 py-0.5 rounded-lg border max-w-[180px] transition-colors"
                 style={{
-                  backgroundColor: hexToRgba(formData.color, 0.2),
-                  borderColor: hexToRgba(formData.color, 0.55),
+                  backgroundColor: hexToRgba(formData.color, 0.24),
+                  borderColor: hexToRgba(formData.color, 0.58),
                   color: getReadableCategoryTextColor(formData.color),
                 }}
               >
-                <span
-                  className="h-2 w-2 rounded-full shrink-0"
-                  style={{ backgroundColor: formData.color }}
-                />
                 <span className="truncate">
                   {formData.name.trim() || pick('Preview', 'ตัวอย่างป้าย')}
                 </span>
@@ -467,8 +457,8 @@ export const CategoriesModal = memo(function CategoriesModal({
               </button>
             </div>
 
-            {/* Swatches + Custom Color Picker */}
-            <div className="flex items-center flex-wrap gap-1.5 sm:gap-2">
+            {/* Swatches + Custom Color Picker (Always 1 crisp row on Mobile & Desktop) */}
+            <div className="grid grid-cols-11 gap-1.5 sm:gap-2 items-center max-w-[390px] py-0.5">
               {CATEGORY_SWATCH_COLORS.map((color) => {
                 const isSelected = formData.color.toUpperCase() === color.toUpperCase();
                 return (
@@ -477,9 +467,9 @@ export const CategoriesModal = memo(function CategoriesModal({
                     type="button"
                     data-sound="switch"
                     onClick={() => setFormData((prev) => ({ ...prev, color }))}
-                    className={`h-7 w-7 rounded-full flex items-center justify-center transition-transform shrink-0 ${
+                    className={`w-full max-w-[28px] aspect-square mx-auto rounded-full flex items-center justify-center transition-transform ${
                       isSelected
-                        ? 'ring-2 ring-purple-600 ring-offset-2 scale-105'
+                        ? 'ring-2 ring-purple-600 ring-offset-1 scale-105'
                         : 'hover:scale-110 border border-black/10'
                     }`}
                     style={{ backgroundColor: color }}
@@ -488,7 +478,7 @@ export const CategoriesModal = memo(function CategoriesModal({
                   >
                     {isSelected && (
                       <Check
-                        className="w-3.5 h-3.5 stroke-[3]"
+                        className="w-3 h-3 sm:w-3.5 sm:h-3.5 stroke-[3]"
                         style={{ color: getSwatchIconColor(color) }}
                       />
                     )}
@@ -499,15 +489,15 @@ export const CategoriesModal = memo(function CategoriesModal({
               {/* Custom Color Picker */}
               <label
                 title={pick('Custom color', 'เลือกสีเอง')}
-                className={`h-7 w-7 rounded-full flex items-center justify-center cursor-pointer transition-transform shrink-0 border ${
+                className={`w-full max-w-[28px] aspect-square mx-auto rounded-full flex items-center justify-center cursor-pointer transition-transform border ${
                   isCustomNewColor
-                    ? 'ring-2 ring-purple-600 ring-offset-2 scale-105 border-transparent'
+                    ? 'ring-2 ring-purple-600 ring-offset-1 scale-105 border-transparent'
                     : 'bg-slate-100 border-purple-200 text-slate-600 hover:scale-110'
                 }`}
                 style={isCustomNewColor ? { backgroundColor: formData.color } : undefined}
               >
                 <Pipette
-                  className="w-3.5 h-3.5"
+                  className="w-3 h-3 sm:w-3.5 sm:h-3.5"
                   style={
                     isCustomNewColor ? { color: getSwatchIconColor(formData.color) } : undefined
                   }
@@ -529,8 +519,13 @@ export const CategoriesModal = memo(function CategoriesModal({
           {/* Categories List */}
           <div className="space-y-2">
             <div className="flex items-center justify-between px-1">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                {pick('Your Categories', 'หมวดหมู่ของคุณ')}
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                <span>{pick('Your Categories', 'หมวดหมู่ของคุณ')}</span>
+                {!loading && (
+                  <span className="px-1.5 py-0.5 rounded-full bg-purple-100/90 text-purple-700 text-[10px] font-extrabold tabular-nums">
+                    {categories.length}
+                  </span>
+                )}
               </span>
               {!loading && (
                 <span className="text-[11px] font-semibold text-slate-500 tabular-nums">
@@ -559,75 +554,65 @@ export const CategoriesModal = memo(function CategoriesModal({
                   return (
                     <div
                       key={category.id}
-                      className={`rounded-2xl bg-white border px-3.5 py-2.5 shadow-2xs transition-colors ${
+                      className={`relative overflow-hidden rounded-2xl bg-white border pl-4 pr-3 py-2.5 shadow-2xs transition-colors ${
                         isEditing
                           ? 'border-purple-400 ring-2 ring-purple-500/15'
                           : 'border-purple-200/75 hover:border-purple-300'
                       }`}
                     >
+                      {/* Real Left Category Accent Bar (matches TaskItem cards) */}
+                      <div
+                        className="absolute left-0 top-0 bottom-0 w-1.5"
+                        style={{ backgroundColor: isEditing ? editFormData.color : category.color }}
+                      />
+
                       <div className="flex items-center justify-between gap-2.5">
-                        <div className="flex items-center gap-3 min-w-0 flex-1">
-                          {/* Tinted Color Emblem */}
-                          <span
-                            className="h-8 w-8 rounded-xl flex items-center justify-center shrink-0 border"
-                            style={{
-                              backgroundColor: hexToRgba(category.color, 0.2),
-                              borderColor: hexToRgba(category.color, 0.45),
-                            }}
-                          >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2 min-w-0">
                             <span
-                              className="h-3.5 w-3.5 rounded-full shadow-2xs"
-                              style={{ backgroundColor: category.color }}
-                            />
-                          </span>
+                              className="inline-flex items-center text-[11px] sm:text-xs font-bold px-2 py-0.5 rounded-lg border truncate"
+                              style={{
+                                backgroundColor: hexToRgba(category.color, 0.24),
+                                borderColor: hexToRgba(category.color, 0.58),
+                                color: getReadableCategoryTextColor(category.color),
+                              }}
+                            >
+                              {category.name}
+                            </span>
+                          </div>
 
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-2 min-w-0">
-                              <span
-                                className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-bold border truncate"
-                                style={{
-                                  backgroundColor: hexToRgba(category.color, 0.18),
-                                  borderColor: hexToRgba(category.color, 0.45),
-                                  color: getReadableCategoryTextColor(category.color),
-                                }}
-                              >
-                                {category.name}
+                          <div className="flex items-center gap-2 mt-1">
+                            {stats.total === 0 ? (
+                              <span className="text-[11px] text-slate-400">
+                                {pick('No tasks yet', 'ยังไม่มีงาน')}
                               </span>
-                            </div>
+                            ) : stats.pending === 0 ? (
+                              <span className="text-[11px] font-semibold text-emerald-600 tabular-nums">
+                                {pick(
+                                  `All ${stats.total} done`,
+                                  `เสร็จครบ ${stats.total} งาน`
+                                )}
+                              </span>
+                            ) : (
+                              <span className="text-[11px] text-slate-500 tabular-nums">
+                                {pick(
+                                  `${stats.pending} pending · ${stats.total} total`,
+                                  `ค้าง ${stats.pending} · ทั้งหมด ${stats.total} งาน`
+                                )}
+                              </span>
+                            )}
 
-                            <div className="flex items-center gap-2 mt-1">
-                              {stats.total === 0 ? (
-                                <span className="text-[11px] text-slate-400">
-                                  {pick('No tasks yet', 'ยังไม่มีงาน')}
-                                </span>
-                              ) : stats.pending === 0 ? (
-                                <span className="text-[11px] font-semibold text-emerald-600 tabular-nums">
-                                  {pick(
-                                    `All ${stats.total} done`,
-                                    `เสร็จครบ ${stats.total} งาน`
-                                  )}
-                                </span>
-                              ) : (
-                                <span className="text-[11px] text-slate-500 tabular-nums">
-                                  {pick(
-                                    `${stats.pending} pending · ${stats.total} total`,
-                                    `ค้าง ${stats.pending} · ทั้งหมด ${stats.total} งาน`
-                                  )}
-                                </span>
-                              )}
-
-                              {stats.total > 0 && (
-                                <div className="hidden sm:block flex-1 max-w-[90px] h-1.5 rounded-full bg-purple-100 overflow-hidden">
-                                  <div
-                                    className="h-full rounded-full transition-all"
-                                    style={{
-                                      width: `${completionPct}%`,
-                                      backgroundColor: category.color,
-                                    }}
-                                  />
-                                </div>
-                              )}
-                            </div>
+                            {stats.total > 0 && (
+                              <div className="hidden sm:block flex-1 max-w-[90px] h-1.5 rounded-full bg-purple-100 overflow-hidden">
+                                <div
+                                  className="h-full rounded-full transition-all"
+                                  style={{
+                                    width: `${completionPct}%`,
+                                    backgroundColor: category.color,
+                                  }}
+                                />
+                              </div>
+                            )}
                           </div>
                         </div>
 
@@ -688,25 +673,21 @@ export const CategoriesModal = memo(function CategoriesModal({
                               autoFocus
                             />
                             <span
-                              className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border max-w-[140px] shrink-0"
+                              className="hidden sm:inline-flex items-center text-[11px] sm:text-xs font-bold px-2 py-0.5 rounded-lg border max-w-[140px] shrink-0"
                               style={{
-                                backgroundColor: hexToRgba(editFormData.color, 0.2),
-                                borderColor: hexToRgba(editFormData.color, 0.55),
+                                backgroundColor: hexToRgba(editFormData.color, 0.24),
+                                borderColor: hexToRgba(editFormData.color, 0.58),
                                 color: getReadableCategoryTextColor(editFormData.color),
                               }}
                             >
-                              <span
-                                className="h-2 w-2 rounded-full shrink-0"
-                                style={{ backgroundColor: editFormData.color }}
-                              />
                               <span className="truncate">
                                 {editFormData.name.trim() || category.name}
                               </span>
                             </span>
                           </div>
 
-                          <div className="flex items-center justify-between gap-2 flex-wrap">
-                            <div className="flex items-center flex-wrap gap-1.5">
+                          <div className="space-y-2.5">
+                            <div className="grid grid-cols-11 gap-1.5 sm:gap-2 items-center max-w-[360px] py-0.5">
                               {CATEGORY_SWATCH_COLORS.map((color) => {
                                 const isSelected =
                                   editFormData.color.toUpperCase() === color.toUpperCase();
@@ -718,7 +699,7 @@ export const CategoriesModal = memo(function CategoriesModal({
                                     onClick={() =>
                                       setEditFormData((prev) => ({ ...prev, color }))
                                     }
-                                    className={`h-6 w-6 rounded-full flex items-center justify-center transition-transform shrink-0 ${
+                                    className={`w-full max-w-[26px] aspect-square mx-auto rounded-full flex items-center justify-center transition-transform ${
                                       isSelected
                                         ? 'ring-2 ring-purple-600 ring-offset-1 scale-105'
                                         : 'hover:scale-110 border border-black/10'
@@ -739,7 +720,7 @@ export const CategoriesModal = memo(function CategoriesModal({
 
                               <label
                                 title={pick('Custom color', 'เลือกสีเอง')}
-                                className={`h-6 w-6 rounded-full flex items-center justify-center cursor-pointer transition-transform shrink-0 border ${
+                                className={`w-full max-w-[26px] aspect-square mx-auto rounded-full flex items-center justify-center cursor-pointer transition-transform border ${
                                   isCustomEditColor
                                     ? 'ring-2 ring-purple-600 ring-offset-1 scale-105 border-transparent'
                                     : 'bg-slate-100 border-purple-200 text-slate-600 hover:scale-110'
@@ -774,7 +755,7 @@ export const CategoriesModal = memo(function CategoriesModal({
                               </label>
                             </div>
 
-                            <div className="flex items-center gap-1.5 ml-auto">
+                            <div className="flex items-center justify-end gap-1.5">
                               <button
                                 type="button"
                                 onClick={handleCancelEdit}
@@ -843,23 +824,20 @@ export const CategoriesModal = memo(function CategoriesModal({
                     >
                       {pick('Move tasks to', 'ย้ายงานทั้งหมดไปที่')}
                     </label>
-                    <select
+                    <CustomSelect
                       id="reassign-category-select"
                       value={deleteTarget.fallbackId}
-                      onChange={(e) =>
-                        setDeleteTarget((prev) =>
-                          prev ? { ...prev, fallbackId: e.target.value } : null
-                        )
+                      onChange={(val) =>
+                        setDeleteTarget((prev) => (prev ? { ...prev, fallbackId: val } : null))
                       }
                       disabled={Boolean(deletingCategoryId)}
-                      className="w-full h-10 px-3 rounded-xl border border-purple-200 bg-slate-50 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-purple-400/50"
-                    >
-                      {fallbackOptions.map((opt) => (
-                        <option key={opt.id} value={opt.id}>
-                          {opt.name}
-                        </option>
-                      ))}
-                    </select>
+                      sheetTitle={pick('Move tasks to', 'ย้ายงานทั้งหมดไปที่')}
+                      options={fallbackOptions.map((opt) => ({
+                        value: opt.id,
+                        label: opt.name,
+                        color: opt.color || '#C4B5FD',
+                      }))}
+                    />
                   </div>
                 )}
 

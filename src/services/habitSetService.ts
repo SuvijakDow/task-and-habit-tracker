@@ -9,9 +9,10 @@ import {
   Timestamp,
   updateDoc,
   where,
+  writeBatch,
 } from 'firebase/firestore';
 import { db } from '@/config/firebase';
-import { HabitSet, getHabitSetIds } from '@/types';
+import { HabitSet, getHabitSetIds, sortByCreationAndOrder } from '@/types';
 import { DEFAULT_PRESET_COLOR, DEFAULT_PRESET_NAME } from '@/constants/defaults';
 
 const DAILY_HABITS_COLLECTION = 'dailyHabits';
@@ -119,10 +120,10 @@ export const getUserHabitSets = async (userId: string): Promise<HabitSet[]> => {
           })
         );
       }
-      return Array.from(uniqueSetsMap.values());
+      return sortByCreationAndOrder(Array.from(uniqueSetsMap.values()));
     }
 
-    return sets;
+    return sortByCreationAndOrder(sets);
   } catch (error: any) {
     if (error?.code === 'permission-denied') {
       console.warn('Firestore Rule Notice: "habitSets" collection requires permission rules in Firebase Console.');
@@ -135,19 +136,24 @@ export const getUserHabitSets = async (userId: string): Promise<HabitSet[]> => {
 
 export const createHabitSet = async (
   userId: string,
-  setData: { name: string; color?: string; isActive?: boolean }
+  setData: { name: string; color?: string; isActive?: boolean; order?: number }
 ): Promise<HabitSet> => {
   try {
     const color = setData.color || DEFAULT_PRESET_COLOR;
     const isActive = setData.isActive ?? false;
-    const docRef = await addDoc(collection(db, HABIT_SETS_COLLECTION), {
+    const payload: Record<string, any> = {
       userId,
       name: setData.name,
       color,
       isActive,
       createdAt: Timestamp.now(),
       updatedAt: Timestamp.now(),
-    });
+    };
+    if (typeof setData.order === 'number' && Number.isFinite(setData.order)) {
+      payload.order = setData.order;
+    }
+
+    const docRef = await addDoc(collection(db, HABIT_SETS_COLLECTION), payload);
 
     return {
       id: docRef.id,
@@ -155,6 +161,9 @@ export const createHabitSet = async (
       name: setData.name,
       color,
       isActive,
+      ...(typeof setData.order === 'number' && Number.isFinite(setData.order)
+        ? { order: setData.order }
+        : {}),
       createdAt: new Date(),
       updatedAt: new Date(),
     };
@@ -162,6 +171,19 @@ export const createHabitSet = async (
     console.error('Error creating habit set:', error);
     throw error;
   }
+};
+
+export const reorderHabitSets = async (orderedIds: string[]): Promise<void> => {
+  if (orderedIds.length === 0) return;
+  const batch = writeBatch(db);
+  const now = Timestamp.now();
+  orderedIds.forEach((id, index) => {
+    batch.update(doc(db, HABIT_SETS_COLLECTION, id), {
+      order: index,
+      updatedAt: now,
+    });
+  });
+  await batch.commit();
 };
 
 export const setActiveHabitSet = async (userId: string, targetSetId: string): Promise<void> => {
@@ -185,7 +207,7 @@ export const setActiveHabitSet = async (userId: string, targetSetId: string): Pr
 
 export const updateHabitSet = async (
   setId: string,
-  updates: Partial<Pick<HabitSet, 'name' | 'color' | 'isActive'>>
+  updates: Partial<Pick<HabitSet, 'name' | 'color' | 'isActive' | 'order'>>
 ): Promise<void> => {
   try {
     await updateDoc(doc(db, HABIT_SETS_COLLECTION, setId), {

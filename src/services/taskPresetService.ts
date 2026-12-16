@@ -9,9 +9,10 @@ import {
   Timestamp,
   updateDoc,
   where,
+  writeBatch,
 } from 'firebase/firestore';
 import { db } from '@/config/firebase';
-import { TaskPreset } from '@/types';
+import { TaskPreset, sortByCreationAndOrder } from '@/types';
 import { DEFAULT_PRESET_COLOR, DEFAULT_PRESET_NAME } from '@/constants/defaults';
 
 const TASK_PRESETS_COLLECTION = 'taskPresets';
@@ -117,26 +118,32 @@ export const getUserTaskPresets = async (userId: string): Promise<TaskPreset[]> 
         })
       );
     }
-    return Array.from(uniquePresetsMap.values());
+    return sortByCreationAndOrder(Array.from(uniquePresetsMap.values()));
   }
 
-  return presets;
+  return sortByCreationAndOrder(presets);
 };
 
 export const createTaskPreset = async (
   userId: string,
   name: string,
   color = DEFAULT_PRESET_COLOR,
-  isActive = false
+  isActive = false,
+  order?: number
 ): Promise<TaskPreset> => {
-  const presetDoc = await addDoc(collection(db, TASK_PRESETS_COLLECTION), {
+  const payload: Record<string, any> = {
     userId,
     name,
     color,
     isActive: Boolean(isActive),
     createdAt: Timestamp.now(),
     updatedAt: Timestamp.now(),
-  });
+  };
+  if (typeof order === 'number' && Number.isFinite(order)) {
+    payload.order = order;
+  }
+
+  const presetDoc = await addDoc(collection(db, TASK_PRESETS_COLLECTION), payload);
 
   return {
     id: presetDoc.id,
@@ -144,6 +151,7 @@ export const createTaskPreset = async (
     name,
     color,
     isActive: Boolean(isActive),
+    ...(typeof order === 'number' && Number.isFinite(order) ? { order } : {}),
     createdAt: new Date(),
     updatedAt: new Date(),
   };
@@ -151,12 +159,25 @@ export const createTaskPreset = async (
 
 export const updateTaskPreset = async (
   presetId: string,
-  updates: Partial<Pick<TaskPreset, 'name' | 'color' | 'isActive'>>
+  updates: Partial<Pick<TaskPreset, 'name' | 'color' | 'isActive' | 'order'>>
 ): Promise<void> => {
   await updateDoc(doc(db, TASK_PRESETS_COLLECTION, presetId), {
     ...updates,
     updatedAt: Timestamp.now(),
   });
+};
+
+export const reorderTaskPresets = async (orderedIds: string[]): Promise<void> => {
+  if (orderedIds.length === 0) return;
+  const batch = writeBatch(db);
+  const now = Timestamp.now();
+  orderedIds.forEach((id, index) => {
+    batch.update(doc(db, TASK_PRESETS_COLLECTION, id), {
+      order: index,
+      updatedAt: now,
+    });
+  });
+  await batch.commit();
 };
 
 export const setActiveTaskPreset = async (userId: string, presetId: string): Promise<void> => {

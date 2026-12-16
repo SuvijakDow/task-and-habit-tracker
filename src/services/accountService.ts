@@ -43,6 +43,7 @@ const resetPresetCollection = async (
       name: DEFAULT_PRESET_NAME,
       color: DEFAULT_PRESET_COLOR,
       isActive: true,
+      order: 0,
       createdAt: Timestamp.now(),
       updatedAt: Timestamp.now(),
     });

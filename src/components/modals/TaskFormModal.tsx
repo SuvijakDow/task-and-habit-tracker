@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArrowDown,
@@ -10,8 +10,16 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { Category, Subtask, Task, TaskLinkChip, TaskPreset, getTaskLinkChips } from '@/types';
-import { DEFAULT_TASK_CATEGORY_NAME } from '@/constants/defaults';
+import {
+  Category,
+  Subtask,
+  Task,
+  TaskLinkChip,
+  TaskPreset,
+  getTaskLinkChips,
+  sortByCreationAndOrder,
+} from '@/types';
+import { DEFAULT_PRESET_COLOR, DEFAULT_TASK_CATEGORY_NAME } from '@/constants/defaults';
 import { formatToDateString, parseToDate, toLocalDate } from '@/utils/dateUtils';
 import { findCategoryByTaskValue, getDefaultCategoryValue } from '@/utils/categoryUtils';
 import { playCheckSound, playUncheckSound } from '@/utils/audio';
@@ -22,6 +30,7 @@ import {
   mergeDraftIntoLinkChips,
 } from '@/components/tasks/LinkChipsEditor';
 import { SubtaskDateControl } from '@/components/tasks/SubtaskDateControl';
+import { CustomSelect, CustomSelectOption } from '@/components/ui/CustomSelect';
 import { SmoothCollapse } from '@/components/ui/SmoothCollapse';
 import { useLanguage } from '@/context/LanguageContext';
 import { useModalTransition } from '@/hooks/useModalTransition';
@@ -145,19 +154,54 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, isSubmitting, onClose]);
 
+  const orderedPresets = useMemo(() => sortByCreationAndOrder(presets), [presets]);
+
   const { shouldRender, backdropClass, panelClass } = useModalTransition(isOpen);
   if (!shouldRender) return null;
 
   const isEdit = mode === 'edit';
   const idPrefix = isEdit ? 'edit-' : '';
 
-  const selectedCategoryObj = findCategoryByTaskValue(categories, formData.category);
   const isEditCategoryMissing =
     isEdit &&
     !!formData.category &&
     !categories.some(
       (category) => category.id === formData.category || category.name === formData.category
     );
+
+  const categoryOptions: CustomSelectOption[] = (() => {
+    const opts: CustomSelectOption[] = [];
+    if (isEditCategoryMissing) {
+      opts.push({
+        value: formData.category,
+        label: formData.category,
+        color: '#C4B5FD',
+      });
+    }
+    if (categories.length === 0) {
+      opts.push({
+        value: DEFAULT_TASK_CATEGORY_NAME,
+        label: DEFAULT_TASK_CATEGORY_NAME,
+        color: '#C4B5FD',
+      });
+    } else {
+      categories.forEach((cat) => {
+        opts.push({
+          value: cat.id,
+          label: cat.name,
+          color: cat.color || '#C4B5FD',
+        });
+      });
+    }
+    return opts;
+  })();
+
+  const presetOptions: CustomSelectOption[] = orderedPresets.map((preset) => ({
+    value: preset.id,
+    label: preset.name,
+    color: preset.color || DEFAULT_PRESET_COLOR,
+    badge: preset.isActive ? t.common.active : undefined,
+  }));
 
   const todayStr = getOffsetDateString(0);
   const tomorrowStr = getOffsetDateString(1);
@@ -294,7 +338,7 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-label={isEdit ? t.tasks.editTask : pick('Add New Task', 'เพิ่มงานใหม่')}
-        className={`${panelClass} w-full max-w-lg max-h-[92dvh] sm:max-h-[86dvh] flex flex-col bg-[#f1e9fa] border border-purple-300/80 rounded-3xl shadow-[0_24px_60px_rgba(59,7,100,0.34)] overflow-hidden`}
+        className={`${panelClass} w-full max-w-lg sm:max-w-xl md:max-w-2xl max-h-[92dvh] sm:max-h-[86dvh] flex flex-col bg-[#f1e9fa] border border-purple-300/80 rounded-3xl shadow-[0_24px_60px_rgba(59,7,100,0.34)] overflow-hidden`}
       >
         <form onSubmit={handleFormSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
           {/* Unified Modal Hero Header */}
@@ -367,65 +411,48 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
 
               {/* Category, Period & Due Date Grid */}
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                {/* Category with Color Indicator */}
-                <div>
+                {/* Category */}
+                <div className="min-w-0">
                   <label
                     htmlFor={`${idPrefix}category`}
-                    className="flex items-center gap-1.5 text-xs font-bold text-slate-700 mb-1"
+                    className="block text-xs font-bold text-slate-700 mb-1 truncate"
                   >
-                    <span
-                      className="h-2.5 w-2.5 rounded-full shrink-0 border border-black/10"
-                      style={{ backgroundColor: selectedCategoryObj?.color || '#C4B5FD' }}
-                    />
-                    <span className="truncate">{pick('Category', 'หมวดหมู่')}</span>
+                    {pick('Category', 'หมวดหมู่')}
                   </label>
-                  <select
+                  <CustomSelect
                     id={`${idPrefix}category`}
                     value={formData.category}
-                    onChange={(e) => setFormData((prev) => ({ ...prev, category: e.target.value }))}
-                    className="w-full h-10 rounded-xl border border-purple-200/90 bg-slate-50/70 px-2.5 text-xs sm:text-sm text-slate-900 transition focus:bg-white focus:border-purple-500 focus:ring-2 focus:ring-purple-400/30 focus:outline-none"
+                    options={categoryOptions}
+                    onChange={(val) => setFormData((prev) => ({ ...prev, category: val }))}
                     disabled={isSubmitting}
-                  >
-                    {isEditCategoryMissing && (
-                      <option value={formData.category}>{formData.category}</option>
-                    )}
-                    {categories.length === 0 ? (
-                      <option value={DEFAULT_TASK_CATEGORY_NAME}>{DEFAULT_TASK_CATEGORY_NAME}</option>
-                    ) : (
-                      categories.map((category) => (
-                        <option key={category.id} value={category.id}>
-                          {category.name}
-                        </option>
-                      ))
-                    )}
-                  </select>
+                    sheetTitle={pick('Select Category', 'เลือกหมวดหมู่')}
+                    placeholder={pick('Select category', 'เลือกหมวดหมู่')}
+                    ariaLabel={pick('Category', 'หมวดหมู่')}
+                  />
                 </div>
 
                 {/* Task Preset (Period) */}
-                <div>
+                <div className="min-w-0">
                   <label
                     htmlFor={`${idPrefix}task-preset`}
                     className="block text-xs font-bold text-slate-700 mb-1 truncate"
                   >
                     {t.tasks.period}
                   </label>
-                  <select
+                  <CustomSelect
                     id={`${idPrefix}task-preset`}
                     value={formData.setId}
-                    onChange={(e) => setFormData((prev) => ({ ...prev, setId: e.target.value }))}
-                    className="w-full h-10 rounded-xl border border-purple-200/90 bg-slate-50/70 px-2.5 text-xs sm:text-sm text-slate-900 transition focus:bg-white focus:border-purple-500 focus:ring-2 focus:ring-purple-400/30 focus:outline-none"
+                    options={presetOptions}
+                    onChange={(val) => setFormData((prev) => ({ ...prev, setId: val }))}
                     disabled={isSubmitting}
-                  >
-                    {presets.map((preset) => (
-                      <option key={preset.id} value={preset.id}>
-                        {preset.name}
-                      </option>
-                    ))}
-                  </select>
+                    sheetTitle={t.tasks.selectPeriod}
+                    placeholder={t.tasks.selectPeriod}
+                    ariaLabel={t.tasks.period}
+                  />
                 </div>
 
                 {/* Due Date */}
-                <div className="col-span-2 sm:col-span-1">
+                <div className="col-span-2 sm:col-span-1 min-w-0">
                   <label
                     htmlFor={`${idPrefix}dueDate`}
                     className="block text-xs font-bold text-slate-700 mb-1"

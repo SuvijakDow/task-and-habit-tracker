@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState, memo } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, Layers, Pencil, Pipette, Plus, Trash2, X } from 'lucide-react';
-import { Task, TaskPreset } from '@/types';
+import { ArrowDown, ArrowUp, Check, Layers, Pencil, Pipette, Plus, Trash2, X } from 'lucide-react';
+import { Task, TaskPreset, sortByCreationAndOrder } from '@/types';
 import { PRESET_SWATCH_COLORS } from '@/constants/colors';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { SmoothCollapse } from '@/components/ui/SmoothCollapse';
@@ -18,6 +18,7 @@ interface ManageTaskPresetsModalProps {
   onCreate: (name: string, color: string) => Promise<void>;
   onUpdate: (presetId: string, updates: Partial<Pick<TaskPreset, 'name' | 'color'>>) => Promise<void>;
   onDelete: (presetId: string) => Promise<void>;
+  onReorder?: (orderedIds: string[]) => Promise<void>;
 }
 
 const getSwatchIconColor = (hex: string): string => {
@@ -40,6 +41,7 @@ export const ManageTaskPresetsModal = memo(function ManageTaskPresetsModal({
   onCreate,
   onUpdate,
   onDelete,
+  onReorder,
 }: ManageTaskPresetsModalProps) {
   const { t, pick } = useLanguage();
   const [name, setName] = useState('');
@@ -51,11 +53,18 @@ export const ManageTaskPresetsModal = memo(function ManageTaskPresetsModal({
   const [editColor, setEditColor] = useState<string>('#C084FC');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const sortedPresets = useMemo(() => {
-    return [...presets].sort((a, b) =>
-      a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })
-    );
-  }, [presets]);
+  const sortedPresets = useMemo(() => sortByCreationAndOrder(presets), [presets]);
+
+  const handleMovePreset = async (index: number, direction: -1 | 1) => {
+    if (!onReorder) return;
+    const targetIndex = index + direction;
+    if (targetIndex < 0 || targetIndex >= sortedPresets.length) return;
+    const nextIds = sortedPresets.map((p) => p.id);
+    const temp = nextIds[index];
+    nextIds[index] = nextIds[targetIndex];
+    nextIds[targetIndex] = temp;
+    await onReorder(nextIds);
+  };
 
   const taskStatsByPreset = useMemo(() => {
     const stats = new Map<string, { total: number; pending: number }>();
@@ -140,7 +149,7 @@ export const ManageTaskPresetsModal = memo(function ManageTaskPresetsModal({
     onSelect: (hex: string) => void,
     isCustom: boolean
   ) => (
-    <div className="flex flex-wrap items-center gap-1.5">
+    <div className="grid grid-cols-[repeat(13,minmax(0,1fr))] gap-1 sm:gap-1.5 items-center max-w-[440px] py-0.5">
       {PRESET_SWATCH_COLORS.map((swatch) => {
         const isSelected = selectedColor.toUpperCase() === swatch.toUpperCase();
         return (
@@ -150,16 +159,16 @@ export const ManageTaskPresetsModal = memo(function ManageTaskPresetsModal({
             disabled={isSubmitting}
             onClick={() => onSelect(swatch)}
             aria-label={`Select ${swatch}`}
-            className={`h-7 w-7 rounded-full transition-all flex items-center justify-center shrink-0 ${
+            className={`w-full max-w-[28px] aspect-square mx-auto rounded-full transition-all flex items-center justify-center ${
               isSelected
-                ? 'ring-2 ring-purple-600 ring-offset-2 scale-105 shadow-xs'
+                ? 'ring-2 ring-purple-600 ring-offset-1 scale-105 shadow-xs'
                 : 'hover:scale-110 ring-1 ring-black/10'
             }`}
             style={{ backgroundColor: swatch }}
           >
             {isSelected && (
               <Check
-                className="w-3.5 h-3.5 stroke-[3]"
+                className="w-3 h-3 sm:w-3.5 sm:h-3.5 stroke-[3]"
                 style={{ color: getSwatchIconColor(swatch) }}
               />
             )}
@@ -170,7 +179,7 @@ export const ManageTaskPresetsModal = memo(function ManageTaskPresetsModal({
       {/* Custom Color Picker (Pipette) */}
       <label
         title={pick('Custom color', 'เลือกสีเอง')}
-        className={`relative h-7 w-7 rounded-full cursor-pointer transition-all flex items-center justify-center shrink-0 border-2 ${
+        className={`relative w-full max-w-[28px] aspect-square mx-auto rounded-full cursor-pointer transition-all flex items-center justify-center border-2 ${
           isCustom
             ? 'border-purple-600 ring-2 ring-purple-400/50 scale-105 shadow-xs'
             : 'border-dashed border-purple-300 bg-purple-50 hover:border-purple-500 hover:bg-purple-100/70'
@@ -186,7 +195,7 @@ export const ManageTaskPresetsModal = memo(function ManageTaskPresetsModal({
           aria-label={pick('Custom color', 'เลือกสีเอง')}
         />
         <Pipette
-          className="w-3.5 h-3.5"
+          className="w-3 h-3 sm:w-3.5 sm:h-3.5"
           style={{ color: isCustom ? getSwatchIconColor(selectedColor) : '#7c3aed' }}
         />
       </label>
@@ -244,7 +253,7 @@ export const ManageTaskPresetsModal = memo(function ManageTaskPresetsModal({
 
         {/* Scrollable List Body */}
         <div className="space-y-2.5 p-3.5 sm:p-5 overflow-y-auto flex-1 min-h-0">
-          {sortedPresets.map((preset) => {
+          {sortedPresets.map((preset, index) => {
             const active = preset.id === activePresetId;
             const isEditing = preset.id === editingId;
             const stats = taskStatsByPreset.get(preset.id) || { total: 0, pending: 0 };
@@ -261,8 +270,34 @@ export const ManageTaskPresetsModal = memo(function ManageTaskPresetsModal({
                     : 'border-purple-200/70 hover:border-purple-300'
                 }`}
               >
-                <div className="flex items-center justify-between gap-2.5 p-3 sm:p-3.5">
-                  <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex items-center justify-between gap-2 p-3 sm:p-3.5">
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                    {onReorder && sortedPresets.length > 1 && (
+                      <div className="flex flex-col gap-0.5 shrink-0">
+                        <button
+                          type="button"
+                          data-sound="switch"
+                          disabled={isSubmitting || index === 0}
+                          onClick={() => handleMovePreset(index, -1)}
+                          title={pick('Move up', 'เลื่อนขึ้น')}
+                          aria-label={pick('Move up', 'เลื่อนขึ้น')}
+                          className="h-5 w-6 rounded-md text-slate-400 hover:text-purple-700 hover:bg-purple-100/80 disabled:opacity-25 disabled:hover:bg-transparent flex items-center justify-center transition"
+                        >
+                          <ArrowUp className="h-3 w-3" />
+                        </button>
+                        <button
+                          type="button"
+                          data-sound="switch"
+                          disabled={isSubmitting || index === sortedPresets.length - 1}
+                          onClick={() => handleMovePreset(index, 1)}
+                          title={pick('Move down', 'เลื่อนลง')}
+                          aria-label={pick('Move down', 'เลื่อนลง')}
+                          className="h-5 w-6 rounded-md text-slate-400 hover:text-purple-700 hover:bg-purple-100/80 disabled:opacity-25 disabled:hover:bg-transparent flex items-center justify-center transition"
+                        >
+                          <ArrowDown className="h-3 w-3" />
+                        </button>
+                      </div>
+                    )}
                     <span
                       className="h-4 w-4 rounded-full shrink-0 ring-2 ring-white shadow-xs"
                       style={{ backgroundColor: presetColor }}

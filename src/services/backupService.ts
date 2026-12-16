@@ -10,6 +10,7 @@ import {
   getTaskLinkChips,
   mergeTaskLinkChips,
   normalizeTaskLinkChips,
+  sortByCreationAndOrder,
 } from '@/types';
 import { extractHabitBaseConfig, sanitizeRoutineConfig } from '@/utils/habitSchedule';
 import { Timestamp } from 'firebase/firestore';
@@ -215,10 +216,16 @@ export const importUserBackupFile = async (
   // 2. Habit sets (Routines)
   let firstImportedHabitSetId: string | undefined;
   if (Array.isArray(habitSets) && habitSets.length > 0) {
-    const anyBackupSetActive = habitSets.some((s: any) => Boolean(s?.isActive));
+    const orderedBackupSets = sortByCreationAndOrder(habitSets);
+    const anyBackupSetActive = orderedBackupSets.some((s: any) => Boolean(s?.isActive));
     let assignedActiveSet = false;
-    for (let idx = 0; idx < habitSets.length; idx++) {
-      const set = habitSets[idx];
+    let nextMergeSetOrder = existingHabitSets.reduce(
+      (max, s, i) => Math.max(max, typeof s.order === 'number' ? s.order : i),
+      -1
+    ) + 1;
+
+    for (let idx = 0; idx < orderedBackupSets.length; idx++) {
+      const set: any = orderedBackupSets[idx];
       try {
         if (importMode === 'merge') {
           const matchedSet = existingHabitSets.find(
@@ -245,6 +252,7 @@ export const importUserBackupFile = async (
           name: set.name,
           color: set.color,
           isActive: shouldBeActive,
+          order: importMode === 'replace' ? idx : nextMergeSetOrder++,
         });
         habitSetMapping.set(set.id, newSet.id);
         if (!firstImportedHabitSetId) firstImportedHabitSetId = newSet.id;
@@ -257,10 +265,16 @@ export const importUserBackupFile = async (
 
   // 3. Task presets (Periods)
   if (Array.isArray(taskPresets) && taskPresets.length > 0) {
-    const anyBackupPresetActive = taskPresets.some((p: any) => Boolean(p?.isActive));
+    const orderedBackupPresets = sortByCreationAndOrder(taskPresets);
+    const anyBackupPresetActive = orderedBackupPresets.some((p: any) => Boolean(p?.isActive));
     let assignedActivePreset = false;
-    for (let idx = 0; idx < taskPresets.length; idx++) {
-      const preset = taskPresets[idx];
+    let nextMergePresetOrder = existingTaskPresets.reduce(
+      (max, p, i) => Math.max(max, typeof p.order === 'number' ? p.order : i),
+      -1
+    ) + 1;
+
+    for (let idx = 0; idx < orderedBackupPresets.length; idx++) {
+      const preset: any = orderedBackupPresets[idx];
       try {
         if (importMode === 'merge') {
           const matchedPreset = existingTaskPresets.find(
@@ -282,7 +296,14 @@ export const importUserBackupFile = async (
           shouldBeActive = existingTaskPresets.length === 0;
         }
 
-        const newPreset = await createTaskPreset(userId, preset.name, preset.color, shouldBeActive);
+        const nextPresetOrder = importMode === 'replace' ? idx : nextMergePresetOrder++;
+        const newPreset = await createTaskPreset(
+          userId,
+          preset.name,
+          preset.color,
+          shouldBeActive,
+          nextPresetOrder
+        );
         taskPresetMapping.set(preset.id, newPreset.id);
         if (importMode === 'merge') existingTaskPresets.push(newPreset);
       } catch (err) {

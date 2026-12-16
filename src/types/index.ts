@@ -34,6 +34,7 @@ export interface TaskPreset {
   name: string;
   color?: string;
   isActive: boolean;
+  order?: number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -53,6 +54,7 @@ export interface HabitSet {
   name: string;
   color?: string;
   isActive: boolean;
+  order?: number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -107,6 +109,37 @@ export const getHabitSetIds = (habit: Partial<DailyHabit>): string[] => {
     return [habit.setId];
   }
   return [];
+};
+
+/**
+ * Sort Periods (TaskPreset) or Routines (HabitSet) by explicit user order first,
+ * falling back cleanly to creation order (oldest first) so newly created items append at the end.
+ */
+export const sortByCreationAndOrder = <
+  T extends { id: string; order?: number; createdAt?: Date | string | number }
+>(
+  items: T[]
+): T[] => {
+  const toTimestamp = (val?: Date | string | number): number => {
+    if (!val) return 0;
+    if (val instanceof Date) return Number.isNaN(val.getTime()) ? 0 : val.getTime();
+    const parsed = new Date(val).getTime();
+    return Number.isNaN(parsed) ? 0 : parsed;
+  };
+
+  return [...items].sort((a, b) => {
+    const hasOrderA = typeof a.order === 'number' && Number.isFinite(a.order);
+    const hasOrderB = typeof b.order === 'number' && Number.isFinite(b.order);
+    if (hasOrderA && hasOrderB && a.order !== b.order) {
+      return a.order! - b.order!;
+    }
+    if (hasOrderA !== hasOrderB) {
+      return hasOrderA ? -1 : 1;
+    }
+    const timeDiff = toTimestamp(a.createdAt) - toTimestamp(b.createdAt);
+    if (timeDiff !== 0) return timeDiff;
+    return a.id.localeCompare(b.id);
+  });
 };
 
 /**

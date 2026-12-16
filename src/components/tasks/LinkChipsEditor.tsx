@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Check, Pencil, Plus, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, Pencil, Plus, X } from 'lucide-react';
 import { TaskLinkChip, sanitizeTaskLinkChip } from '@/types';
 import {
   CHIP_ICON_OPTIONS,
@@ -131,6 +131,22 @@ export const LinkChipsEditor: React.FC<LinkChipsEditorProps> = ({
     onDraftChange(EMPTY_LINK_DRAFT);
   };
 
+  const handleMoveChip = (index: number, direction: -1 | 1) => {
+    const targetIndex = index + direction;
+    if (targetIndex < 0 || targetIndex >= chips.length) return;
+    const next = [...chips];
+    const temp = next[index];
+    next[index] = next[targetIndex];
+    next[targetIndex] = temp;
+    onChange(next);
+
+    if (editingIndex === index) {
+      onEditingIndexChange(targetIndex);
+    } else if (editingIndex === targetIndex) {
+      onEditingIndexChange(index);
+    }
+  };
+
   const handleRemoveChip = (index: number) => {
     const next = chips.filter((_, idx) => idx !== index);
     onChange(next);
@@ -177,7 +193,33 @@ export const LinkChipsEditor: React.FC<LinkChipsEditorProps> = ({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1 shrink-0">
+                <div className="flex items-center gap-0.5 shrink-0">
+                  {chips.length > 1 && (
+                    <>
+                      <button
+                        type="button"
+                        data-sound="switch"
+                        disabled={disabled || idx === 0}
+                        onClick={() => handleMoveChip(idx, -1)}
+                        className="h-6 w-6 rounded-lg text-slate-400 hover:text-purple-700 hover:bg-purple-100 disabled:opacity-25 disabled:hover:bg-transparent flex items-center justify-center transition"
+                        title={pick('Move up', 'เลื่อนขึ้น')}
+                        aria-label={pick('Move up', 'เลื่อนขึ้น')}
+                      >
+                        <ArrowUp className="w-3 h-3" />
+                      </button>
+                      <button
+                        type="button"
+                        data-sound="switch"
+                        disabled={disabled || idx === chips.length - 1}
+                        onClick={() => handleMoveChip(idx, 1)}
+                        className="h-6 w-6 rounded-lg text-slate-400 hover:text-purple-700 hover:bg-purple-100 disabled:opacity-25 disabled:hover:bg-transparent flex items-center justify-center transition"
+                        title={pick('Move down', 'เลื่อนลง')}
+                        aria-label={pick('Move down', 'เลื่อนลง')}
+                      >
+                        <ArrowDown className="w-3 h-3" />
+                      </button>
+                    </>
+                  )}
                   <button
                     type="button"
                     disabled={disabled}

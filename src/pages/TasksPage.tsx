@@ -18,7 +18,7 @@ import {
   Table2,
   X,
 } from 'lucide-react';
-import { Category, Task, TaskPreset } from '@/types';
+import { Category, Task, TaskPreset, sortByCreationAndOrder } from '@/types';
 import { useAuth } from '@/context/AuthContext';
 import { useDataRefresh } from '@/context/DataRefreshContext';
 import { useLanguage } from '@/context/LanguageContext';
@@ -36,6 +36,7 @@ import {
   createTaskPreset,
   deleteTaskPreset,
   getUserTaskPresets,
+  reorderTaskPresets,
   setActiveTaskPreset,
   updateTaskPreset,
 } from '@/services/taskPresetService';
@@ -948,11 +949,7 @@ export function TasksPage() {
     );
   }
 
-  const sortedPresets = useMemo(() => {
-    return [...presets].sort((a, b) =>
-      a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })
-    );
-  }, [presets]);
+  const sortedPresets = useMemo(() => sortByCreationAndOrder(presets), [presets]);
 
   const activePreset = useMemo(
     () => presets.find((preset) => preset.id === activePresetId) || presets[0],
@@ -995,15 +992,41 @@ export function TasksPage() {
 
   const handleCreatePreset = async (name: string, color: string) => {
     if (!user) return;
-    const preset = await createTaskPreset(user.uid, name, color);
-    setPresets((previous) => [...previous, preset]);
+    const ordered = sortByCreationAndOrder(presets);
+    const maxOrder = ordered.reduce(
+      (max, p, idx) => Math.max(max, typeof p.order === 'number' ? p.order : idx),
+      -1
+    );
+    const preset = await createTaskPreset(user.uid, name, color, false, maxOrder + 1);
+    setPresets((previous) => sortByCreationAndOrder([...previous, preset]));
+    refreshAnalytics();
     showToast(pick('Created period.', 'สร้าง Period เรียบร้อย'), 'success');
   };
 
   const handleUpdatePreset = async (presetId: string, updates: Partial<Pick<TaskPreset, 'name' | 'color'>>) => {
     await updateTaskPreset(presetId, updates);
     setPresets((previous) => previous.map((preset) => preset.id === presetId ? { ...preset, ...updates } : preset));
+    refreshAnalytics();
     showToast(pick('Updated period.', 'อัปเดต Period เรียบร้อย'), 'success');
+  };
+
+  const handleReorderPresets = async (orderedIds: string[]) => {
+    if (!user || orderedIds.length <= 1) return;
+    const previousPresets = presets;
+    const orderMap = new Map(orderedIds.map((id, idx) => [id, idx]));
+    setPresets((prev) =>
+      sortByCreationAndOrder(
+        prev.map((p) => (orderMap.has(p.id) ? { ...p, order: orderMap.get(p.id)! } : p))
+      )
+    );
+    try {
+      await reorderTaskPresets(orderedIds);
+      refreshAnalytics();
+    } catch (err) {
+      console.error('Error reordering task presets:', err);
+      setPresets(previousPresets);
+      showToast(pick('Could not save period order.', 'บันทึกลำดับ Period ไม่สำเร็จ'), 'error');
+    }
   };
 
   const handleDeletePreset = async (presetId: string) => {
@@ -1204,7 +1227,7 @@ export function TasksPage() {
                   <div className="text-[9.5px] sm:text-[11px] text-purple-200 uppercase font-bold tracking-wider truncate">
                     {t.tasks.pending}
                   </div>
-                  <div className="hero-banner-stats-val text-sm sm:text-lg font-black text-amber-300">
+                  <div className="hero-banner-stats-val mt-0.5 flex items-center justify-center gap-1 leading-tight tabular-nums text-sm sm:text-lg font-black text-amber-300">
                     {periodIncompleteCount}
                   </div>
                 </div>
@@ -1212,7 +1235,7 @@ export function TasksPage() {
                   <div className="text-[9.5px] sm:text-[11px] text-purple-200 uppercase font-bold tracking-wider truncate">
                     {t.tasks.done}
                   </div>
-                  <div className="hero-banner-stats-val text-sm sm:text-lg font-black text-emerald-300 inline-flex items-center justify-center gap-1">
+                  <div className="hero-banner-stats-val mt-0.5 flex items-center justify-center gap-1 leading-tight tabular-nums text-sm sm:text-lg font-black text-emerald-300">
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-300 hidden sm:inline shrink-0" />
                     <span>{periodCompletedCount}</span>
                   </div>
@@ -1222,7 +1245,7 @@ export function TasksPage() {
                     {t.tasks.overdue}
                   </div>
                   <div
-                    className={`hero-banner-stats-val text-sm sm:text-lg font-black inline-flex items-center justify-center gap-1 ${
+                    className={`hero-banner-stats-val mt-0.5 flex items-center justify-center gap-1 leading-tight tabular-nums text-sm sm:text-lg font-black ${
                       quickFilterCounts.overdue > 0 ? 'text-rose-300' : 'text-white'
                     }`}
                   >
@@ -1236,7 +1259,7 @@ export function TasksPage() {
                   <div className="text-[9.5px] sm:text-[11px] text-purple-200 uppercase font-bold tracking-wider truncate">
                     {t.tasks.progress}
                   </div>
-                  <div className="hero-banner-stats-val text-sm sm:text-lg font-black text-pink-300">
+                  <div className="hero-banner-stats-val mt-0.5 flex items-center justify-center gap-1 leading-tight tabular-nums text-sm sm:text-lg font-black text-pink-300">
                     {periodProgressPct}%
                   </div>
                 </div>
@@ -1827,7 +1850,7 @@ export function TasksPage() {
           mode="add"
           initialDueDate={addModalInitialDueDate}
           categories={categories}
-          presets={presets}
+          presets={sortedPresets}
           activePresetId={activePresetId}
           onClose={handleCloseAddModal}
           onSubmit={handleCreateTaskSubmit}
@@ -1837,7 +1860,7 @@ export function TasksPage() {
           mode="edit"
           initialTask={editingTask}
           categories={categories}
-          presets={presets}
+          presets={sortedPresets}
           activePresetId={activePresetId}
           onClose={handleCloseEditModal}
           onSubmit={handleSaveEditSubmit}
@@ -1882,7 +1905,7 @@ export function TasksPage() {
         />
         <ManageTaskPresetsModal
           isOpen={isManagePresetsOpen}
-          presets={presets}
+          presets={sortedPresets}
           tasks={tasks}
           activePresetId={activePresetId}
           onClose={() => setIsManagePresetsOpen(false)}
@@ -1890,6 +1913,7 @@ export function TasksPage() {
           onCreate={handleCreatePreset}
           onUpdate={handleUpdatePreset}
           onDelete={handleDeletePreset}
+          onReorder={handleReorderPresets}
         />
       </div>
     </div>

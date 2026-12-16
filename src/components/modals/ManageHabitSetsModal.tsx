@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  ArrowDown,
   ArrowLeft,
+  ArrowUp,
   Check,
   CheckCircle2,
   Copy,
@@ -13,10 +15,11 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { DailyHabit, HabitSet, getHabitSetIds } from '@/types';
+import { DailyHabit, HabitSet, getHabitSetIds, sortByCreationAndOrder } from '@/types';
 import { PRESET_SWATCH_COLORS } from '@/constants/colors';
 import { getHabitConfigForRoutine } from '@/utils/habitSchedule';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { CustomSelect, CustomSelectOption } from '@/components/ui/CustomSelect';
 import { SmoothCollapse } from '@/components/ui/SmoothCollapse';
 import { useLanguage } from '@/context/LanguageContext';
 import { useModalTransition } from '@/hooks/useModalTransition';
@@ -31,6 +34,7 @@ interface ManageHabitSetsModalProps {
   onCreateSet: (name: string, color?: string, copyFromSetId?: string) => Promise<void>;
   onUpdateSet: (setId: string, updates: Partial<Pick<HabitSet, 'name' | 'color'>>) => Promise<void>;
   onDeleteSet: (setId: string) => Promise<void>;
+  onReorderSets?: (orderedIds: string[]) => Promise<void>;
   onMergeDuplicateGroup?: (primary: DailyHabit, duplicates: DailyHabit[]) => Promise<void>;
 }
 
@@ -54,6 +58,7 @@ export const ManageHabitSetsModal: React.FC<ManageHabitSetsModalProps> = React.m
   onCreateSet,
   onUpdateSet,
   onDeleteSet,
+  onReorderSets,
   onMergeDuplicateGroup,
 }) => {
   const { t, pick } = useLanguage();
@@ -69,11 +74,18 @@ export const ManageHabitSetsModal: React.FC<ManageHabitSetsModalProps> = React.m
   const [deletingSet, setDeletingSet] = useState<HabitSet | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const sortedHabitSets = useMemo(() => {
-    return [...habitSets].sort((a, b) =>
-      a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })
-    );
-  }, [habitSets]);
+  const sortedHabitSets = useMemo(() => sortByCreationAndOrder(habitSets), [habitSets]);
+
+  const handleMoveSet = async (index: number, direction: -1 | 1) => {
+    if (!onReorderSets) return;
+    const targetIndex = index + direction;
+    if (targetIndex < 0 || targetIndex >= sortedHabitSets.length) return;
+    const nextIds = sortedHabitSets.map((s) => s.id);
+    const temp = nextIds[index];
+    nextIds[index] = nextIds[targetIndex];
+    nextIds[targetIndex] = temp;
+    await onReorderSets(nextIds);
+  };
 
   const setMap = useMemo(() => {
     const map = new Map<string, HabitSet>();
@@ -226,7 +238,7 @@ export const ManageHabitSetsModal: React.FC<ManageHabitSetsModalProps> = React.m
     onSelect: (hex: string) => void,
     isCustom: boolean
   ) => (
-    <div className="flex flex-wrap items-center gap-1.5">
+    <div className="grid grid-cols-[repeat(13,minmax(0,1fr))] gap-1 sm:gap-1.5 items-center max-w-[440px] py-0.5">
       {PRESET_SWATCH_COLORS.map((swatch) => {
         const isSelected = selectedColor.toUpperCase() === swatch.toUpperCase();
         return (
@@ -236,16 +248,16 @@ export const ManageHabitSetsModal: React.FC<ManageHabitSetsModalProps> = React.m
             disabled={isSubmitting}
             onClick={() => onSelect(swatch)}
             aria-label={`Select ${swatch}`}
-            className={`h-7 w-7 rounded-full transition-all flex items-center justify-center shrink-0 ${
+            className={`w-full max-w-[28px] aspect-square mx-auto rounded-full transition-all flex items-center justify-center ${
               isSelected
-                ? 'ring-2 ring-purple-600 ring-offset-2 scale-105 shadow-xs'
+                ? 'ring-2 ring-purple-600 ring-offset-1 scale-105 shadow-xs'
                 : 'hover:scale-110 ring-1 ring-black/10'
             }`}
             style={{ backgroundColor: swatch }}
           >
             {isSelected && (
               <Check
-                className="w-3.5 h-3.5 stroke-[3]"
+                className="w-3 h-3 sm:w-3.5 sm:h-3.5 stroke-[3]"
                 style={{ color: getSwatchIconColor(swatch) }}
               />
             )}
@@ -256,7 +268,7 @@ export const ManageHabitSetsModal: React.FC<ManageHabitSetsModalProps> = React.m
       {/* Custom Color Picker (Pipette) */}
       <label
         title={pick('Custom color', 'เลือกสีเอง')}
-        className={`relative h-7 w-7 rounded-full cursor-pointer transition-all flex items-center justify-center shrink-0 border-2 ${
+        className={`relative w-full max-w-[28px] aspect-square mx-auto rounded-full cursor-pointer transition-all flex items-center justify-center border-2 ${
           isCustom
             ? 'border-purple-600 ring-2 ring-purple-400/50 scale-105 shadow-xs'
             : 'border-dashed border-purple-300 bg-purple-50 hover:border-purple-500 hover:bg-purple-100/70'
@@ -272,7 +284,7 @@ export const ManageHabitSetsModal: React.FC<ManageHabitSetsModalProps> = React.m
           aria-label={pick('Custom color', 'เลือกสีเอง')}
         />
         <Pipette
-          className="w-3.5 h-3.5"
+          className="w-3 h-3 sm:w-3.5 sm:h-3.5"
           style={{ color: isCustom ? getSwatchIconColor(selectedColor) : '#7c3aed' }}
         />
       </label>
@@ -475,7 +487,7 @@ export const ManageHabitSetsModal: React.FC<ManageHabitSetsModalProps> = React.m
 
               {/* List of Habit Sets */}
               <div className="space-y-2.5">
-                {sortedHabitSets.map((set) => {
+                {sortedHabitSets.map((set, index) => {
                   const isActive = set.id === activeSetId;
                   const isEditing = set.id === editingSetId;
                   const habitCount = habitCountBySet.get(set.id) || 0;
@@ -492,8 +504,34 @@ export const ManageHabitSetsModal: React.FC<ManageHabitSetsModalProps> = React.m
                           : 'border-purple-200/70 hover:border-purple-300'
                       }`}
                     >
-                      <div className="flex items-center justify-between gap-2.5 p-3 sm:p-3.5">
-                        <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="flex items-center justify-between gap-2 p-3 sm:p-3.5">
+                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                          {onReorderSets && sortedHabitSets.length > 1 && (
+                            <div className="flex flex-col gap-0.5 shrink-0">
+                              <button
+                                type="button"
+                                data-sound="switch"
+                                disabled={isSubmitting || index === 0}
+                                onClick={() => handleMoveSet(index, -1)}
+                                title={pick('Move up', 'เลื่อนขึ้น')}
+                                aria-label={pick('Move up', 'เลื่อนขึ้น')}
+                                className="h-5 w-6 rounded-md text-slate-400 hover:text-purple-700 hover:bg-purple-100/80 disabled:opacity-25 disabled:hover:bg-transparent flex items-center justify-center transition"
+                              >
+                                <ArrowUp className="w-3 h-3" />
+                              </button>
+                              <button
+                                type="button"
+                                data-sound="switch"
+                                disabled={isSubmitting || index === sortedHabitSets.length - 1}
+                                onClick={() => handleMoveSet(index, 1)}
+                                title={pick('Move down', 'เลื่อนลง')}
+                                aria-label={pick('Move down', 'เลื่อนลง')}
+                                className="h-5 w-6 rounded-md text-slate-400 hover:text-purple-700 hover:bg-purple-100/80 disabled:opacity-25 disabled:hover:bg-transparent flex items-center justify-center transition"
+                              >
+                                <ArrowDown className="w-3 h-3" />
+                              </button>
+                            </div>
+                          )}
                           <span
                             className="w-4 h-4 rounded-full shrink-0 ring-2 ring-white shadow-xs"
                             style={{ backgroundColor: setColor }}
@@ -675,22 +713,30 @@ export const ManageHabitSetsModal: React.FC<ManageHabitSetsModalProps> = React.m
                         {t.habits.bringHabitsFrom} ({t.common.optional})
                       </span>
                     </label>
-                    <select
+                    <CustomSelect
                       value={copyFromSetId}
-                      onChange={(e) => setCopyFromSetId(e.target.value)}
-                      className="w-full px-3 py-2 text-xs font-semibold rounded-xl border border-purple-200 bg-slate-50/80 text-slate-700 focus:bg-white focus:border-purple-500 focus:outline-none transition"
-                    >
-                      <option value="">{t.habits.startEmpty}</option>
-                      {sortedHabitSets.map((s) => {
-                        const count = habitCountBySet.get(s.id) || 0;
-                        if (count === 0) return null;
-                        return (
-                          <option key={s.id} value={s.id}>
-                            {s.name} ({pick(`${count} habit${count > 1 ? 's' : ''}`, `${count} กิจวัตร`)})
-                          </option>
-                        );
-                      })}
-                    </select>
+                      onChange={setCopyFromSetId}
+                      disabled={isSubmitting}
+                      sheetTitle={t.habits.bringHabitsFrom}
+                      placeholder={t.habits.startEmpty}
+                      options={[
+                        { value: '', label: t.habits.startEmpty },
+                        ...sortedHabitSets
+                          .filter((s) => (habitCountBySet.get(s.id) || 0) > 0)
+                          .map<CustomSelectOption>((s) => {
+                            const count = habitCountBySet.get(s.id) || 0;
+                            return {
+                              value: s.id,
+                              label: s.name,
+                              color: s.color || '#C084FC',
+                              subtitle: pick(
+                                `${count} habit${count > 1 ? 's' : ''}`,
+                                `${count} กิจวัตร`
+                              ),
+                            };
+                          }),
+                      ]}
+                    />
                     {copyFromSetId && (
                       <p className="text-[10.5px] text-purple-700 font-medium">
                         {pick(

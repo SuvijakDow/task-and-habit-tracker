@@ -211,10 +211,10 @@ export const SubtaskDateControl: React.FC<SubtaskDateControlProps> = ({
           </button>
         </span>
       ) : (
-          <div
-            className="relative p-1 rounded-md text-gray-300 hover:text-purple-600 hover:bg-purple-50 sm:opacity-0 sm:group-hover/st:opacity-100 transition cursor-pointer"
-            title={pick('Set due date for this subtask', 'ตั้งวันครบกำหนดให้งานย่อยนี้')}
-          >
+        <div
+          className="relative p-1 rounded-md text-gray-300 hover:text-purple-600 hover:bg-purple-50 sm:opacity-0 sm:group-hover/st:opacity-100 transition cursor-pointer"
+          title={pick('Set due date for this subtask', 'ตั้งวันครบกำหนดให้งานย่อยนี้')}
+        >
           <CalendarDays className="w-3.5 h-3.5" />
           <input
             ref={inputRef}

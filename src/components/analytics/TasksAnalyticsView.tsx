@@ -12,7 +12,7 @@ import {
   Star,
   X,
 } from 'lucide-react';
-import { Category, Task, TaskPreset } from '@/types';
+import { Category, Task, TaskPreset, sortByCreationAndOrder } from '@/types';
 import { DEFAULT_PRESET_COLOR } from '@/constants/defaults';
 import { WEEKDAY_STYLES } from '@/constants/calendar';
 import { hexToRgba } from '@/utils/colorUtils';
@@ -69,13 +69,7 @@ export const TasksAnalyticsView: React.FC<TasksAnalyticsViewProps> = React.memo(
       };
     }, [isPresetOpen]);
 
-    const sortedPresets = useMemo(
-      () =>
-        [...presets].sort((a, b) =>
-          a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })
-        ),
-      [presets]
-    );
+    const sortedPresets = useMemo(() => sortByCreationAndOrder(presets), [presets]);
 
     const analytics = useMemo(
       () => computeTaskAnalytics(tasks, categories),
