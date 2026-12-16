@@ -52,6 +52,7 @@ export interface UrgentTaskItem {
   task: Task;
   effectiveDueDate: Date | string | null;
   daysFromToday: number | null;
+  categoryKey: string;
   categoryName: string;
   categoryColor: string;
   categoryTextColor: string;
@@ -237,19 +238,20 @@ export const computeTaskAnalytics = (
 
   const urgentTasks: UrgentTaskItem[] = urgentCandidates
     .sort(sortIncompleteTasks)
-    .slice(0, 6)
     .map((task) => {
       const matchedCategory = categoryMap.get(task.category);
       const { categoryName, categoryColor, categoryTextColor } = resolveCategoryDisplay(
         matchedCategory,
         task.category
       );
+      const categoryKey = matchedCategory?.id || categoryName;
       const effectiveDueDate = getEffectiveTaskDueDate(task);
       const subtasks = Array.isArray(task.subtasks) ? task.subtasks : [];
       return {
         task,
         effectiveDueDate,
         daysFromToday: getDaysFromToday(effectiveDueDate),
+        categoryKey,
         categoryName,
         categoryColor,
         categoryTextColor,

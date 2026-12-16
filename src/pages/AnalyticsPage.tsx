@@ -52,6 +52,7 @@ import { TasksAnalyticsView } from '@/components/analytics/TasksAnalyticsView';
 import { RoutineSelectorDropdown } from '@/components/habits/RoutineSelectorDropdown';
 import { EditHabitHistoryModal } from '@/components/modals/EditHabitHistoryModal';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { SmoothCollapse } from '@/components/ui/SmoothCollapse';
 import { showToast } from '@/components/ui/Toast';
 import { useLanguage } from '@/context/LanguageContext';
 
@@ -62,7 +63,7 @@ type HabitTierFilter = 'all' | 'master' | 'focus';
 export function AnalyticsPage() {
   const { user } = useAuth();
   const { registerRefreshAnalytics, refreshHabits } = useDataRefresh();
-  const { t, pick } = useLanguage();
+  const { lang, t, pick } = useLanguage();
 
   const sortOptions = useMemo<Array<{ value: HabitSortOption; label: string }>>(
     () => [
@@ -556,6 +557,18 @@ export function AnalyticsPage() {
     });
   }, [filteredHabits, deferredSearchQuery, tierFilter, sortBy, metricsMap]);
 
+  const tierCounts = useMemo(() => {
+    let master = 0;
+    let focus = 0;
+    for (const h of filteredHabits) {
+      const m = metricsMap.get(h.id);
+      if (!m) continue;
+      if (m.consistency >= 80) master++;
+      else if (m.consistency < 50) focus++;
+    }
+    return { master, focus };
+  }, [filteredHabits, metricsMap]);
+
   // Habit Banner KPIs
   const habitBannerStats = useMemo(() => {
     let totalCompletions = 0;
@@ -613,10 +626,17 @@ export function AnalyticsPage() {
       const matched = filteredHabits.find((h) => h.id === habitId);
       setTierFilter('all');
       if (matched) {
+        let shouldScroll = false;
         setSelectedHabitId((prev) => {
           const next = prev === matched.id ? null : matched.id;
           setSearchQuery(next ? matched.title : '');
+          shouldScroll = Boolean(next);
           return next;
+        });
+        requestAnimationFrame(() => {
+          if (shouldScroll && habitCardsContainerRef.current) {
+            habitCardsContainerRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
         });
       }
     },
@@ -828,7 +848,9 @@ export function AnalyticsPage() {
                 </div>
                 <div className="hero-banner-stats-val text-sm sm:text-lg font-black text-amber-300 inline-flex items-center justify-center gap-1">
                   <Flame className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-300 shrink-0" />
-                  <span>{habitBannerStats.topCurrentStreak}d</span>
+                  <span className="whitespace-nowrap">
+                    {lang === 'th' ? `${habitBannerStats.topCurrentStreak} วัน` : `${habitBannerStats.topCurrentStreak}d`}
+                  </span>
                 </div>
               </div>
 
@@ -1064,6 +1086,9 @@ export function AnalyticsPage() {
                   >
                     <Award className="w-3.5 h-3.5" />
                     <span>80%+</span>
+                    <span className={`text-[10.5px] ${tierFilter === 'master' && !selectedHabitId ? 'text-white/85' : 'text-slate-400'}`}>
+                      ({tierCounts.master})
+                    </span>
                   </button>
                   <button
                     type="button"
@@ -1080,6 +1105,9 @@ export function AnalyticsPage() {
                   >
                     <Sparkles className="w-3.5 h-3.5" />
                     <span>&lt;50%</span>
+                    <span className={`text-[10.5px] ${tierFilter === 'focus' && !selectedHabitId ? 'text-white/85' : 'text-slate-400'}`}>
+                      ({tierCounts.focus})
+                    </span>
                   </button>
                 </div>
 
@@ -1199,9 +1227,9 @@ export function AnalyticsPage() {
                               {m && (
                                 <div className="flex items-center gap-1.5 shrink-0 text-[10.5px] font-bold">
                                   <span className="text-purple-700">{m.consistency}%</span>
-                                  <span className="text-orange-500 inline-flex items-center gap-0.5">
+                                  <span className="text-orange-500 inline-flex items-center gap-0.5 whitespace-nowrap">
                                     <Flame className="w-2.5 h-2.5" />
-                                    {m.streak}d
+                                    {lang === 'th' ? `${m.streak} วัน` : `${m.streak}d`}
                                   </span>
                                 </div>
                               )}
@@ -1218,102 +1246,87 @@ export function AnalyticsPage() {
                 </div>
               </div>
 
-              {/* Mobile Collapsible Sort & Tier Filter Drawer */}
-              {isMobileFiltersOpen && (
-                <div className="lg:hidden pt-2 border-t border-purple-100/80 space-y-2 modal-enter">
-                  <div className="relative analytics-sort-dropdown">
-                    <button
-                      type="button"
-                      data-sound="switch"
-                      aria-expanded={isSortOpen}
-                      onClick={() => setIsSortOpen((prev) => !prev)}
-                      className="flex h-9 w-full items-center justify-between rounded-xl bg-purple-50/80 px-3 text-xs font-bold text-slate-800"
-                    >
-                      <div className="flex items-center gap-1.5 truncate">
-                        <ArrowUpDown className="h-3.5 w-3.5 text-purple-600 shrink-0" />
-                        <span className="truncate">{currentSortLabel}</span>
-                      </div>
-                      <ChevronDown
-                        className={`ml-1.5 h-3.5 w-3.5 text-purple-500 shrink-0 transition-transform ${isSortOpen ? 'rotate-180' : ''
-                          }`}
-                      />
-                    </button>
-                    {isSortOpen && (
-                      <div className="modal-enter absolute left-0 right-0 top-full z-[120] mt-1.5 rounded-2xl border border-purple-200 bg-white py-1.5 shadow-xl">
-                        {sortOptions.map((opt) => (
-                          <button
-                            key={opt.value}
-                            type="button"
-                            data-sound="switch"
-                            onClick={() => {
-                              setSortBy(opt.value);
-                              setIsSortOpen(false);
-                            }}
-                            className={`w-full text-left px-3 py-2 text-xs font-semibold flex items-center justify-between hover:bg-purple-50 ${sortBy === opt.value
-                              ? 'bg-purple-50 text-purple-900 font-bold'
-                              : 'text-slate-700'
-                              }`}
-                          >
-                            <span>{opt.label}</span>
-                            {sortBy === opt.value && (
-                              <span className="w-1.5 h-1.5 rounded-full bg-purple-600" />
-                            )}
-                          </button>
-                        ))}
-                      </div>
-                    )}
+              {/* Mobile Smooth Collapsible Sort & Tier Filter Drawer (Direct 1-tap pills — no nested dropdown clipping) */}
+              <SmoothCollapse isOpen={isMobileFiltersOpen} className="lg:hidden">
+                <div className="pt-2.5 border-t border-purple-100/80 space-y-2.5">
+                  <div>
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5 px-0.5 flex items-center gap-1">
+                      <ArrowUpDown className="w-3 h-3 text-purple-500" />
+                      <span>{t.analytics.sortHabitsBy}</span>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {sortOptions.map((opt) => (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          data-sound="switch"
+                          onClick={() => setSortBy(opt.value)}
+                          className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition border ${sortBy === opt.value
+                            ? 'bg-purple-600 text-white border-purple-600 shadow-2xs'
+                            : 'bg-purple-50/75 text-slate-700 border-purple-100 hover:bg-purple-100/70'
+                            }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
                   </div>
 
-                  <div className="flex items-center gap-1 overflow-x-auto">
-                    <button
-                      type="button"
-                      data-sound="switch"
-                      onClick={() => {
-                        setTierFilter('all');
-                        setSelectedHabitId(null);
-                      }}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-bold transition whitespace-nowrap ${tierFilter === 'all' && !selectedHabitId
-                        ? 'bg-purple-600 text-white shadow-2xs'
-                        : 'text-slate-600 hover:bg-purple-50'
-                        }`}
-                    >
-                      {t.common.all} ({filteredHabits.length})
-                    </button>
-                    <button
-                      type="button"
-                      data-sound="switch"
-                      onClick={() => {
-                        setTierFilter(tierFilter === 'master' ? 'all' : 'master');
-                        setSelectedHabitId(null);
-                        setSearchQuery('');
-                      }}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-bold transition whitespace-nowrap inline-flex items-center gap-1 ${tierFilter === 'master' && !selectedHabitId
-                        ? 'bg-gradient-to-r from-amber-500 to-pink-500 text-white shadow-2xs'
-                        : 'text-slate-600 hover:bg-amber-50'
-                        }`}
-                    >
-                      <Award className="w-3.5 h-3.5" />
-                      <span>Master 80%+</span>
-                    </button>
-                    <button
-                      type="button"
-                      data-sound="switch"
-                      onClick={() => {
-                        setTierFilter(tierFilter === 'focus' ? 'all' : 'focus');
-                        setSelectedHabitId(null);
-                        setSearchQuery('');
-                      }}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-bold transition whitespace-nowrap inline-flex items-center gap-1 ${tierFilter === 'focus' && !selectedHabitId
-                        ? 'bg-rose-500 text-white shadow-2xs'
-                        : 'text-slate-600 hover:bg-rose-50'
-                        }`}
-                    >
-                      <Sparkles className="w-3.5 h-3.5" />
-                      <span>{t.analytics.needsFocus} &lt;50%</span>
-                    </button>
+                  <div>
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5 px-0.5">
+                      {pick('Consistency Tier', 'ระดับความสม่ำเสมอ')}
+                    </div>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <button
+                        type="button"
+                        data-sound="switch"
+                        onClick={() => {
+                          setTierFilter('all');
+                          setSelectedHabitId(null);
+                        }}
+                        className={`px-2.5 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap border ${tierFilter === 'all' && !selectedHabitId
+                          ? 'bg-purple-600 text-white border-purple-600 shadow-2xs'
+                          : 'bg-purple-50/60 text-slate-600 border-purple-100 hover:bg-purple-100/70'
+                          }`}
+                      >
+                        {t.common.all} ({filteredHabits.length})
+                      </button>
+                      <button
+                        type="button"
+                        data-sound="switch"
+                        onClick={() => {
+                          setTierFilter(tierFilter === 'master' ? 'all' : 'master');
+                          setSelectedHabitId(null);
+                          setSearchQuery('');
+                        }}
+                        className={`px-2.5 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap inline-flex items-center gap-1 border ${tierFilter === 'master' && !selectedHabitId
+                          ? 'bg-gradient-to-r from-amber-500 to-pink-500 text-white border-transparent shadow-2xs'
+                          : 'bg-amber-50/70 text-amber-800 border-amber-200/70 hover:bg-amber-100/70'
+                          }`}
+                      >
+                        <Award className="w-3.5 h-3.5" />
+                        <span>Master 80%+ ({tierCounts.master})</span>
+                      </button>
+                      <button
+                        type="button"
+                        data-sound="switch"
+                        onClick={() => {
+                          setTierFilter(tierFilter === 'focus' ? 'all' : 'focus');
+                          setSelectedHabitId(null);
+                          setSearchQuery('');
+                        }}
+                        className={`px-2.5 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap inline-flex items-center gap-1 border ${tierFilter === 'focus' && !selectedHabitId
+                          ? 'bg-rose-500 text-white border-rose-500 shadow-2xs'
+                          : 'bg-rose-50/70 text-rose-700 border-rose-200/70 hover:bg-rose-100/70'
+                          }`}
+                      >
+                        <Sparkles className="w-3.5 h-3.5" />
+                        <span>&lt;50% ({tierCounts.focus})</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
-              )}
+              </SmoothCollapse>
             </div>
 
             {/* Executive Overview Bento Grid */}
@@ -1323,8 +1336,47 @@ export function AnalyticsPage() {
               habitSets={habitSets}
               showRoutineLabel={isAllRoutinesSelected}
               metricsMap={metricsMap}
+              selectedHabitId={selectedHabitId}
               onSelectHabit={handleSpotlightSelectHabit}
             />
+
+            {/* Active Focus / Filter Indicator Strip */}
+            {(selectedHabitId || tierFilter !== 'all') && (
+              <div className="mb-3.5 px-3 py-2 rounded-xl bg-purple-50/90 border border-purple-200/80 flex items-center justify-between gap-2 text-xs">
+                <div className="flex items-center gap-1.5 min-w-0 font-bold text-purple-900">
+                  <Sparkles className="w-3.5 h-3.5 text-purple-600 shrink-0" />
+                  <span className="truncate">
+                    {selectedHabitId
+                      ? pick(
+                          `Focused on: ${habitsToDisplay[0]?.title || ''}`,
+                          `กำลังโฟกัส: ${habitsToDisplay[0]?.title || ''}`
+                        )
+                      : tierFilter === 'master'
+                      ? pick(
+                          `Showing Master 80%+ (${habitsToDisplay.length} of ${filteredHabits.length})`,
+                          `กำลังแสดง Master 80%+ (${habitsToDisplay.length} จาก ${filteredHabits.length} กิจวัตร)`
+                        )
+                      : pick(
+                          `Showing Needs Focus <50% (${habitsToDisplay.length} of ${filteredHabits.length})`,
+                          `กำลังแสดง ควรโฟกัสเพิ่ม <50% (${habitsToDisplay.length} จาก ${filteredHabits.length} กิจวัตร)`
+                        )}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  data-sound="switch"
+                  onClick={() => {
+                    setSelectedHabitId(null);
+                    setSearchQuery('');
+                    setTierFilter('all');
+                  }}
+                  className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-purple-100 text-purple-700 border border-purple-200 font-bold text-[11px] transition"
+                >
+                  <X className="w-3 h-3" />
+                  <span>{t.analytics.showAllHabits}</span>
+                </button>
+              </div>
+            )}
 
             {/* Independent 2-Column Masonry Stack on Desktop with Zero-Hole Full-Width Heatmap Expansion */}
             {habitsToDisplay.length > 0 ? (

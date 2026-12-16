@@ -29,7 +29,7 @@
 
 | 📊 Bento Analytics | 🎨 Experience & Performance |
 | :--- | :--- |
-| • **Dual-Mode (`Habits \| Tasks`)** in a single view<br>• **14-Day Momentum**, 90-day weekday rhythm & Today's Pace<br>• **60fps Editable Heatmaps** (`Completed`, `Partial`, `Off`, `Missed`)<br>• **FLIP Full Heatmap** expansion in independent 2-col masonry<br>• **Dirty-Flag Sync** — zero background queries while on other tabs | • **4-Theme Engine** (`Light \| Dark` × `Solid \| Gradient`) + View Transitions<br>• **EN / ไทย Localization** & 11 Thai-tuned fonts (Weight + Spacing)<br>• **Avatar Studio** (3 inline-SVG packs + Shuffle + Upload)<br>• **Fluid Motion** (FLIP glide, `<SmoothCollapse>`, sliding pills, modal exit)<br>• **4 Web Audio Themes**, **PWA** & **JSON Backup v2.5** (Replace / Merge) |
+| • **Dual-Mode (`Habits \| Tasks`)** with Dirty-Flag zero-waste sync<br>• **Interactive Charts** (14d Momentum, 90d Weekday Rhythm, 7d Load & Deadline Health)<br>• **Cross-Filter & Spotlight Jump** (tap Category → Radar, tap Spotlight → Habit card)<br>• **60fps Editable Heatmaps** (`Completed`, `Partial`, `Off`, `Missed`)<br>• **FLIP Full Heatmap** expansion in independent 2-col masonry | • **4-Theme Engine** (`Light \| Dark` × `Solid \| Gradient`) + View Transitions<br>• **EN / ไทย Localization** & 11 Thai-tuned fonts (Weight + Spacing)<br>• **Avatar Studio** (3 inline-SVG packs + Shuffle + Upload)<br>• **Fluid Motion** (FLIP glide, `<SmoothCollapse>`, sliding pills, modal exit)<br>• **4 Web Audio Themes**, **PWA** & **JSON Backup v2.5** (Replace / Merge) |
 
 > [!TIP]
 > **Mobile-First 2-Line Cards**: On mobile & Calendar, tasks and habits stay neatly aligned to 2 lines — tap any title to smoothly expand full text, labelled notes, and multi-link attachments.

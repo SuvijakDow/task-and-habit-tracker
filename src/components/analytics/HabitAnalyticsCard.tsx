@@ -81,6 +81,7 @@ export const HabitAnalyticsCard: React.FC<HabitAnalyticsCardProps> = React.memo(
     const { lang, t, pick } = useLanguage();
     const weekdayShort = WEEKDAY_SHORT_BY_LANG[lang];
     const [internalShowFullHistory, setInternalShowFullHistory] = useState(false);
+    const [isTitleExpanded, setIsTitleExpanded] = useState(false);
     const showFullHistory =
       isFullHeatmapOpen !== undefined ? isFullHeatmapOpen : internalShowFullHistory;
 
@@ -154,7 +155,13 @@ export const HabitAnalyticsCard: React.FC<HabitAnalyticsCardProps> = React.memo(
                 style={{ backgroundColor: habitColor }}
               />
               <div className="min-w-0">
-                <h3 className="text-base sm:text-lg font-extrabold text-slate-900 tracking-tight truncate leading-snug">
+                <h3
+                  onClick={() => setIsTitleExpanded((prev) => !prev)}
+                  title={habit.title}
+                  className={`text-base sm:text-lg font-extrabold text-slate-900 tracking-tight leading-snug cursor-pointer sm:cursor-default ${
+                    isTitleExpanded ? 'whitespace-normal break-words' : 'truncate'
+                  }`}
+                >
                   {habit.title}
                 </h3>
               </div>
@@ -249,16 +256,16 @@ export const HabitAnalyticsCard: React.FC<HabitAnalyticsCardProps> = React.memo(
         </div>
 
         {/* Metrics Bento Strip: 3 Stat Pills + Circular Consistency Gauge */}
-        <div className="flex items-center gap-2.5 sm:gap-3">
-          <div className="flex-1 grid grid-cols-3 gap-2">
+        <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex-1 grid grid-cols-3 gap-1.5 sm:gap-2 min-w-0">
             {/* Current Streak */}
-            <div className="bg-gradient-to-br from-amber-500/10 via-orange-500/5 to-pink-500/10 border border-orange-200/80 rounded-xl px-2.5 py-2 sm:px-3 sm:py-2.5">
-              <div className="flex items-center justify-between text-[10px] sm:text-[11px] font-bold text-orange-800/85">
+            <div className="bg-gradient-to-br from-amber-500/10 via-orange-500/5 to-pink-500/10 border border-orange-200/80 rounded-xl px-2 py-2 sm:px-3 sm:py-2.5 min-w-0">
+              <div className="flex items-center justify-between gap-1 text-[10px] sm:text-[11px] font-bold text-orange-800/85">
                 <span className="truncate">{t.analytics.streak}</span>
-                <Flame className="w-3.5 h-3.5 text-orange-500 shrink-0" />
+                <Flame className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-orange-500 shrink-0" />
               </div>
-              <div className="mt-0.5 flex items-baseline gap-1">
-                <span className="text-lg sm:text-xl font-black text-orange-600 leading-tight">
+              <div className="mt-0.5 flex items-baseline gap-0.5 sm:gap-1 whitespace-nowrap">
+                <span className="text-base sm:text-xl font-black text-orange-600 leading-tight">
                   {streak}
                 </span>
                 <span className="text-[10px] sm:text-xs font-bold text-orange-800/75">
@@ -268,13 +275,13 @@ export const HabitAnalyticsCard: React.FC<HabitAnalyticsCardProps> = React.memo(
             </div>
 
             {/* Best Streak */}
-            <div className="bg-gradient-to-br from-amber-400/10 via-yellow-400/5 to-amber-500/10 border border-amber-200/80 rounded-xl px-2.5 py-2 sm:px-3 sm:py-2.5">
-              <div className="flex items-center justify-between text-[10px] sm:text-[11px] font-bold text-amber-900/80">
+            <div className="bg-gradient-to-br from-amber-400/10 via-yellow-400/5 to-amber-500/10 border border-amber-200/80 rounded-xl px-2 py-2 sm:px-3 sm:py-2.5 min-w-0">
+              <div className="flex items-center justify-between gap-1 text-[10px] sm:text-[11px] font-bold text-amber-900/80">
                 <span className="truncate">{t.analytics.best}</span>
-                <Trophy className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                <Trophy className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-amber-500 shrink-0" />
               </div>
-              <div className="mt-0.5 flex items-baseline gap-1">
-                <span className="text-lg sm:text-xl font-black text-amber-700 leading-tight">
+              <div className="mt-0.5 flex items-baseline gap-0.5 sm:gap-1 whitespace-nowrap">
+                <span className="text-base sm:text-xl font-black text-amber-700 leading-tight">
                   {bestStreak}
                 </span>
                 <span className="text-[10px] sm:text-xs font-bold text-amber-800/75">
@@ -284,13 +291,13 @@ export const HabitAnalyticsCard: React.FC<HabitAnalyticsCardProps> = React.memo(
             </div>
 
             {/* Total Completions */}
-            <div className="bg-gradient-to-br from-purple-500/10 via-fuchsia-500/5 to-indigo-500/10 border border-purple-200/80 rounded-xl px-2.5 py-2 sm:px-3 sm:py-2.5">
-              <div className="flex items-center justify-between text-[10px] sm:text-[11px] font-bold text-purple-900/80">
+            <div className="bg-gradient-to-br from-purple-500/10 via-fuchsia-500/5 to-indigo-500/10 border border-purple-200/80 rounded-xl px-2 py-2 sm:px-3 sm:py-2.5 min-w-0">
+              <div className="flex items-center justify-between gap-1 text-[10px] sm:text-[11px] font-bold text-purple-900/80">
                 <span className="truncate">{t.analytics.total}</span>
-                <CheckCircle2 className="w-3.5 h-3.5 text-purple-600 shrink-0" />
+                <CheckCircle2 className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-purple-600 shrink-0" />
               </div>
-              <div className="mt-0.5 flex items-baseline gap-1">
-                <span className="text-lg sm:text-xl font-black text-purple-700 leading-tight">
+              <div className="mt-0.5 flex items-baseline gap-0.5 sm:gap-1 whitespace-nowrap">
+                <span className="text-base sm:text-xl font-black text-purple-700 leading-tight">
                   {totalCompletions}
                 </span>
                 <span className="text-[10px] sm:text-xs font-bold text-purple-800/75">
@@ -302,7 +309,7 @@ export const HabitAnalyticsCard: React.FC<HabitAnalyticsCardProps> = React.memo(
 
           {/* Circular Consistency Ring */}
           <div
-            className="shrink-0 relative w-[60px] h-[60px] sm:w-[66px] sm:h-[66px] flex items-center justify-center"
+            className="shrink-0 relative w-[56px] h-[56px] sm:w-[66px] sm:h-[66px] flex items-center justify-center"
             title={pick(`Overall Consistency: ${consistency}%`, `ความสม่ำเสมอรวม: ${consistency}%`)}
           >
             <svg className="w-full h-full -rotate-90" viewBox="0 0 56 56">
@@ -341,15 +348,22 @@ export const HabitAnalyticsCard: React.FC<HabitAnalyticsCardProps> = React.memo(
         {/* History Strip / Full Contribution Heatmap */}
         <div className="p-3 sm:p-3.5 border border-purple-100/90 rounded-xl bg-purple-50/35 space-y-2.5">
           <div className="flex justify-between items-center gap-2">
-            <p className="text-slate-800 text-xs font-bold flex items-center gap-1.5">
-              <History className="w-3.5 h-3.5 text-purple-600" />
-              <span>{showFullHistory ? t.analytics.fullContributionHeatmap : t.analytics.last7Days}</span>
-            </p>
+            <div className="min-w-0">
+              <p className="text-slate-800 text-xs font-bold flex items-center gap-1.5">
+                <History className="w-3.5 h-3.5 text-purple-600 shrink-0" />
+                <span className="truncate">{showFullHistory ? t.analytics.fullContributionHeatmap : t.analytics.last7Days}</span>
+              </p>
+              {!showFullHistory && (
+                <p className="text-[10px] text-slate-400 font-medium mt-0.5 pl-5 truncate">
+                  {pick('Tap past days to edit', 'แตะวันย้อนหลังเพื่อแก้ไข')}
+                </p>
+              )}
+            </div>
             <button
               type="button"
               data-sound="switch"
               onClick={handleToggleHistory}
-              className="text-[11px] font-bold text-purple-700 hover:text-purple-900 bg-purple-100/85 hover:bg-purple-200 px-2.5 py-1 rounded-lg transition"
+              className="shrink-0 text-[11px] font-bold text-purple-700 hover:text-purple-900 bg-purple-100/85 hover:bg-purple-200 px-2.5 py-1 rounded-lg transition whitespace-nowrap"
             >
               {showFullHistory ? t.analytics.compact7Days : t.analytics.fullHeatmap}
             </button>
