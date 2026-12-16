@@ -117,7 +117,7 @@ export const HabitCard = React.memo(function HabitCard({
   return (
     <div
       data-habit-row-id={habit.id}
-      className={`glass-card relative w-full max-w-full min-w-0 overflow-hidden rounded-2xl border transition-[box-shadow,opacity,border-color,background-color] duration-200 group ${cardStyleClass} hover:shadow-md`}
+      className={`perf-list-item glass-card relative w-full max-w-full min-w-0 overflow-hidden rounded-2xl border transition-[box-shadow,opacity,border-color,background-color] duration-200 group ${cardStyleClass} hover:shadow-md`}
     >
       {/* Left Color Accent Bar */}
       <div

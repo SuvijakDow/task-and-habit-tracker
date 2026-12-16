@@ -153,7 +153,7 @@ export const TaskItem = React.memo(function TaskItem({
   return (
     <div
       data-task-card-id={task.id}
-      className={`group glass-card relative w-full max-w-full min-w-0 overflow-hidden rounded-2xl ${borderStyleClass} ${
+      className={`perf-list-item group glass-card relative w-full max-w-full min-w-0 overflow-hidden rounded-2xl ${borderStyleClass} ${
         task.isCompleted ? 'opacity-85' : ''
       } transition-[box-shadow,opacity,border-color] duration-150 sm:hover:shadow-md`}
     >

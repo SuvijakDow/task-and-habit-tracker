@@ -257,6 +257,11 @@ body::before {
     content-visibility: auto;
     contain-intrinsic-size: auto 108px;
   }
+
+  .perf-analytics-card {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 340px;
+  }
 }
 
 @keyframes skeleton-shimmer {
@@ -622,10 +627,18 @@ body::before {
     /* Slightly scales down text & UI elements overall on mobile */
   }
 
+  /* Remove 300ms/double-tap gesture delay on interactive controls for snappier taps */
+  button,
+  a,
+  [role="button"] {
+    touch-action: manipulation;
+  }
+
   body {
     background-attachment: scroll !important;
   }
 
+  /* Simplify multi-radial-gradient fixed aurora to a single fast GPU gradient on mobile */
   .page-enter,
   .fab-breathe,
   .list-stagger>* {
@@ -633,20 +646,11 @@ body::before {
     transform: none !important;
   }
 
-  /* Avoid 60fps full-screen blur repaints on mobile/touch devices during modal open & close */
-  .modal-backdrop-enter,
-  .modal-backdrop-exit,
-  .glass-card,
-  .glass-header {
-    backdrop-filter: none !important;
-    -webkit-backdrop-filter: none !important;
-  }
-
   .nav-item-motion {
     transition:
-      background-color 180ms ease,
-      color 180ms ease,
-      border-color 180ms ease;
+      background-color 150ms ease,
+      color 150ms ease,
+      border-color 150ms ease;
   }
 }
 
@@ -2031,4 +2035,58 @@ body::before {
   font-weight: 700 !important;
   border: 1.5px solid transparent !important;
   box-shadow: 0 2px 8px rgba(124, 58, 237, 0.3) !important;
+}
+
+/* ============================================================================
+   4. MOBILE & TOUCH GPU ACCELERATION OVERRIDES (Highest Cascade Priority)
+   Eliminates 60fps backdrop-blur repaints, 64px blur blobs & multi-radial fills
+   ============================================================================ */
+@media (max-width: 768px), (max-height: 550px), (pointer: coarse) {
+  [class*="backdrop-blur"],
+  .modal-backdrop-enter,
+  .modal-backdrop-exit,
+  .glass-card,
+  .glass-header {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  .blur-2xl,
+  .blur-3xl {
+    display: none !important;
+  }
+
+  /* Single-pass linear aurora gradient (replaces 4 stacked radial+linear gradients) */
+  [data-theme="light"][data-gradient="on"] body::before {
+    background: linear-gradient(155deg, #f2d5ec 0%, #e6d7f5 52%, #d8e5fb 100%) !important;
+  }
+
+  [data-theme="dark"][data-gradient="on"] body::before {
+    background: linear-gradient(155deg, #1d192d 0%, #26203c 52%, #1c1a30 100%) !important;
+  }
+
+  /* Opaque card surfaces & lightweight single shadow unlock GPU occlusion culling */
+  [data-theme="light"] .glass-card:not(.hero-banner-compact) {
+    background-color: #ffffff;
+  }
+
+  [data-theme="light"] .glass-card:not(.hero-banner-compact):not(.border-rose-500\/90):not(.border-amber-400\/95) {
+    box-shadow: 0 2px 8px rgba(76, 29, 149, 0.075) !important;
+  }
+
+  [data-theme="dark"] .glass-card:not(.hero-banner-compact) {
+    background-color: #262238 !important;
+  }
+
+  [data-theme="dark"] .glass-card:not(.hero-banner-compact):not(.border-rose-500\/90):not(.border-amber-400\/95) {
+    box-shadow: 0 3px 10px rgba(8, 6, 18, 0.28) !important;
+  }
+
+  .app-top-navbar {
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.22) !important;
+  }
+
+  .mobile-bottom-nav {
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.36) !important;
+  }
 }

@@ -32,7 +32,7 @@
 | • **Dual-Mode (`Habits \| Tasks`)** with Dirty-Flag zero-waste sync<br>• **Interactive Charts** (14d Momentum, 90d Weekday, 7d Load & Deadlines)<br>• **Cross-Filter & Jump** (Category → Radar, Spotlight → Habit card)<br>• **60fps Editable Heatmaps** (`Completed`, `Partial`, `Off`, `Missed`)<br>• **FLIP Full Heatmap** expansion in 2-col masonry | • **4-Theme Engine** (`Light \| Dark` × `Solid \| Gradient`) + View Transitions<br>• **EN / ไทย UI**, 11 Thai-tuned fonts & **Mobile Bottom-Sheet Selects**<br>• **Avatar Studio** (3 inline-SVG packs + Shuffle + Upload)<br>• **Fluid Motion** (FLIP glide, `<SmoothCollapse>`, sliding pills)<br>• **4 Audio Themes**, **PWA** & **JSON Backup v2.5** (Replace / Merge) |
 
 > [!TIP]
-> **Mobile-First Ergonomics**: 2-line cards expand smoothly on tap, dropdowns open as bottom sheets on phones, and `↑/↓` controls let you arrange Categories, Periods, Routines, Subtasks & Smart Chips effortlessly.
+> **Mobile-First Ergonomics & 60fps Perf**: 2-line cards expand smoothly on tap, dropdowns open as bottom sheets on phones, `↑/↓` controls arrange Categories/Periods/Routines/Subtasks/Chips, and mobile GPU mode skips real-time backdrop-blur, touch sparks, hidden desktop sidebars & off-screen paints (`content-visibility: auto`).
 
 ---
 
@@ -123,6 +123,7 @@ src/
 │   ├── DataRefreshContext.tsx          # Cross-page sync with Analytics Dirty-Flag
 │   └── LanguageContext.tsx             # Reactive EN / ไทย provider & useLanguage()
 ├── hooks/
+│   ├── useIsDesktop.ts                 # Media-query hook to skip mounting hidden desktop panels
 │   └── useModalTransition.ts           # Zero-flicker modal mount/unmount transitions
 ├── i18n/
 │   ├── types.ts                        # Typed translation schema
@@ -155,7 +156,7 @@ src/
 │   └── userService.ts                  # User profile CRUD & avatar upload/normalization
 ├── components/
 │   ├── ui/
-│   │   ├── ClickSparkEffect.tsx        # Lightweight click/touch spark feedback
+│   │   ├── ClickSparkEffect.tsx        # Lightweight desktop click spark feedback (auto-disabled on touch)
 │   │   ├── ConfirmDialog.tsx           # Reusable confirmation dialog
 │   │   ├── CustomSelect.tsx            # Portaled dropdown (Desktop) / bottom sheet (Mobile)
 │   │   ├── GlobalSoundEffects.tsx      # Declarative data-sound click listener
@@ -213,7 +214,7 @@ src/
 │   └── AnalyticsPage.tsx               # Dual-Mode Analytics orchestrator
 ├── App.tsx
 ├── main.tsx
-└── index.css                           # 4-theme tokens, glassmorphism & motion keyframes
+└── index.css                           # 4-theme tokens, glassmorphism, mobile GPU perf & motion keyframes
 ```
 
 ---

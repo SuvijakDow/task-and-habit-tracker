@@ -15,13 +15,19 @@ import {
  */
 export function GlobalSoundEffects() {
   useEffect(() => {
+    let unlocked = false;
     const handleUnlock = () => {
       unlockAudioContext();
+      if (!unlocked) {
+        unlocked = true;
+        window.removeEventListener('pointerdown', handleUnlock, { capture: true });
+        window.removeEventListener('keydown', handleUnlock, { capture: true });
+      }
     };
 
     const handleClickCapture = (e: MouseEvent) => {
       if (e.button !== 0) return;
-      unlockAudioContext();
+      if (!unlocked) handleUnlock();
 
       const soundKind = resolveAutoInteractiveSound(e.target);
       if (!soundKind) return;

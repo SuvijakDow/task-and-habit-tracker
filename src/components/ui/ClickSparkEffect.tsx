@@ -28,7 +28,9 @@ export function ClickSparkEffect() {
     const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
 
     const handlePointerDown = (e: PointerEvent) => {
-      // Only trigger on primary click / touch (ignore right-click)
+      // Skip on touch devices so scrolling & rapid mobile tapping never allocate GPU spark layers on frame 0
+      if (e.pointerType === 'touch') return;
+      // Only trigger on primary click (ignore right-click)
       if (e.button !== 0 && e.pointerType === 'mouse') return;
       if (reducedMotionQuery.matches) return;
 

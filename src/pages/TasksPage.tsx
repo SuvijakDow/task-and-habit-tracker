@@ -77,6 +77,7 @@ import {
   matchesQuickFilter,
 } from '@/utils/taskUtils';
 import { FlipSnapshot, captureFlipSnapshot, playFlipSnapshot } from '@/utils/flipAnimation';
+import { useIsDesktop } from '@/hooks/useIsDesktop';
 
 const PENDING_LIST_BATCH_SIZE = 30;
 const COMPLETED_LIST_BATCH_SIZE = 20;
@@ -84,6 +85,7 @@ const COMPLETED_LIST_BATCH_SIZE = 20;
 export function TasksPage() {
   const { user, loading: authLoading } = useAuth();
   const { lang, t, pick } = useLanguage();
+  const isDesktop = useIsDesktop();
   const {
     registerRefreshTasks,
     registerRefreshTaskPresets,
@@ -1827,19 +1829,21 @@ export function TasksPage() {
                   )}
                 </div>
 
-                {/* RIGHT COLUMN: Sticky Deadline Focus Sidebar (Desktop lg+) */}
-                <aside className="hidden lg:block lg:col-span-4 lg:sticky lg:top-20">
-                  <TaskDeadlineFocusSidebar
-                    tasks={visibleTasks}
-                    categories={categories}
-                    categoryFilter={categoryFilter}
-                    onCategoryFilterChange={setCategoryFilter}
-                    onOpenCalendar={() => setIsCalendarModalOpen(true)}
-                    onAddTaskForDate={handleAddTaskForDate}
-                    onToggleCompletion={handleToggleCompletion}
-                    onEditTask={handleEditTask}
-                  />
-                </aside>
+                {/* RIGHT COLUMN: Sticky Deadline Focus Sidebar (Mounted only on Desktop lg+) */}
+                {isDesktop && (
+                  <aside className="hidden lg:block lg:col-span-4 lg:sticky lg:top-20">
+                    <TaskDeadlineFocusSidebar
+                      tasks={visibleTasks}
+                      categories={categories}
+                      categoryFilter={categoryFilter}
+                      onCategoryFilterChange={setCategoryFilter}
+                      onOpenCalendar={() => setIsCalendarModalOpen(true)}
+                      onAddTaskForDate={handleAddTaskForDate}
+                      onToggleCompletion={handleToggleCompletion}
+                      onEditTask={handleEditTask}
+                    />
+                  </aside>
+                )}
               </div>
             )}
           </>

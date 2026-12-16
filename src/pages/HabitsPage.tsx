@@ -50,6 +50,7 @@ import { getTodayDateString } from '@/utils/dateUtils';
 import { getHabitColorHex } from '@/utils/colorUtils';
 import { FlipSnapshot, captureFlipSnapshot, playFlipSnapshot } from '@/utils/flipAnimation';
 import { useModalTransition } from '@/hooks/useModalTransition';
+import { useIsDesktop } from '@/hooks/useIsDesktop';
 import {
   buildUpdatedRoutineConfigs,
   getHabitTimeSlotsForDay,
@@ -103,6 +104,7 @@ export function HabitsPage() {
   const { user, loading: authLoading } = useAuth();
   const { registerRefreshHabits, registerRefreshHabitSets, refreshAnalytics } = useDataRefresh();
   const { t, pick } = useLanguage();
+  const isDesktop = useIsDesktop();
   const [habits, setHabits] = useState<DailyHabit[]>([]);
   const habitsRef = useRef(habits);
   habitsRef.current = habits;
@@ -1437,22 +1439,24 @@ export function HabitsPage() {
               )}
             </div>
 
-            {/* RIGHT COLUMN: Sticky Live Daily Timeline (Always pinned on Desktop; shown on mobile when Timeline tab active) */}
-            <div
-              className={`lg:col-span-5 lg:sticky lg:top-20 ${
-                viewMode === 'timeline' ? 'block' : 'hidden lg:block'
-              }`}
-            >
-              <HabitTimeline
-                habits={activeRoutineHabits}
-                todayDate={todayDate}
-                todayDayIndex={todayDayIndex}
-                nowMinutes={nowMinutes}
-                getHabitColor={getTimelineHabitColor}
-                onToggleCompletion={handleToggleHabit}
-                onEditHabit={handleEditHabit}
-              />
-            </div>
+            {/* RIGHT COLUMN: Sticky Live Daily Timeline (Mounted only on Desktop or when mobile Timeline tab is active) */}
+            {(isDesktop || viewMode === 'timeline') && (
+              <div
+                className={`lg:col-span-5 lg:sticky lg:top-20 ${
+                  viewMode === 'timeline' ? 'block' : 'hidden lg:block'
+                }`}
+              >
+                <HabitTimeline
+                  habits={activeRoutineHabits}
+                  todayDate={todayDate}
+                  todayDayIndex={todayDayIndex}
+                  nowMinutes={nowMinutes}
+                  getHabitColor={getTimelineHabitColor}
+                  onToggleCompletion={handleToggleHabit}
+                  onEditHabit={handleEditHabit}
+                />
+              </div>
+            )}
           </div>
         )}
 
