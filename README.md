@@ -15,7 +15,7 @@
 ![Themes](https://img.shields.io/badge/Themes-Light%2FDark%20%C3%97%20Solid%2FGradient-581C87?style=flat-square)
 ![Backup](https://img.shields.io/badge/Backup-JSON_v2.5-10B981?style=flat-square)
 
-[Features](#-at-a-glance) · [Shortcuts](#%EF%B8%8F-shortcuts--legend) · [Quick Start](#-quick-start) · [Architecture](#-architecture)
+[Features](#-at-a-glance) · [Shortcuts](#%EF%B8%8F-shortcuts--legend) · [Quick Start](#-quick-start) · [Project Structure](#-project-structure)
 
 </div>
 
@@ -32,7 +32,7 @@
 | • **Dual-Mode (`Habits \| Tasks`)** with Dirty-Flag zero-waste sync<br>• **Interactive Charts** (14d Momentum, 90d Weekday, 7d Load & Deadlines)<br>• **Cross-Filter & Jump** (Category → Radar, Spotlight → Habit card)<br>• **60fps Editable Heatmaps** (`Completed`, `Partial`, `Off`, `Missed`)<br>• **FLIP Full Heatmap** expansion in 2-col masonry | • **4-Theme Engine** (`Light \| Dark` × `Solid \| Gradient`) + View Transitions<br>• **EN / ไทย UI**, 11 Thai-tuned fonts & **Mobile Bottom-Sheet Selects**<br>• **Avatar Studio** (3 inline-SVG packs + Shuffle + Upload)<br>• **Fluid Motion** (FLIP glide, `<SmoothCollapse>`, sliding pills)<br>• **4 Audio Themes**, **PWA** & **JSON Backup v2.5** (Replace / Merge) |
 
 > [!TIP]
-> **Mobile-First Ergonomics**: 2-line cards expand smoothly on tap, dropdowns open as bottom sheets on phones, and `↑/↓` controls let you arrange Periods, Routines, Subtasks & Smart Chips effortlessly.
+> **Mobile-First Ergonomics**: 2-line cards expand smoothly on tap, dropdowns open as bottom sheets on phones, and `↑/↓` controls let you arrange Categories, Periods, Routines, Subtasks & Smart Chips effortlessly.
 
 ---
 
@@ -100,35 +100,121 @@ service cloud.firestore {
 
 ---
 
-## 📁 Architecture
+## 📁 Project Structure
 
 `React 18` · `TypeScript 5` · `Vite 5` · `Tailwind CSS 3` · `Firebase 10` · `lucide-react` · `date-fns` · `html-to-image`
 
-<details>
-<summary><b>View Folder Structure</b></summary>
-
 ```text
-public/              # PWA manifest, service worker & PNG icons
-src/
-├── config/          # Firebase Auth & Firestore initialization
-├── constants/       # Avatars, Thai weekday palette, 12-color swatches & defaults
-├── context/         # AuthContext, DataRefreshContext (Dirty-Flag), LanguageContext
-├── hooks/           # useModalTransition (zero-flicker modal mount/exit)
-├── i18n/            # EN / ไทย dictionaries & localized AD-year date formatters
-├── types/           # Domain types, chip normalizers & creation/order sort helper
-├── utils/           # Audio, FLIP motion, 4-theme engine, fonts, habit & task stats
-├── services/        # Firestore CRUD (tasks, habits, presets, sets, categories, backup v2.5)
-├── components/
-│   ├── ui/          # CustomSelect, SmoothCollapse, ConfirmDialog, Toast, ClickSparkEffect
-│   ├── tasks/       # TaskItem, TasksTable, LinkChipsEditor, SubtaskDateControl & calendar/
-│   ├── habits/      # HabitCard, HabitFormModal, HabitTimeline, ContributionHeatmap
-│   ├── analytics/   # HabitsOverviewBento, HabitAnalyticsCard, TasksAnalyticsView
-│   ├── settings/    # SettingsModal, AppearanceSoundSection, ProfileSection, DataDangerZoneTab
-│   └── modals/      # TaskFormModal, CategoriesModal, ManageTaskPresets/HabitSets, WeeklySchedule
-└── pages/           # AuthPage, MainPage, TasksPage, HabitsPage, AnalyticsPage
-```
+public/
+├── manifest.webmanifest                # Standalone PWA manifest
+├── sw.js                               # Network-first service worker (production)
+└── icons/                              # PNG icons (192x192, 512x512, maskable, apple-touch-icon)
 
-</details>
+src/
+├── config/
+│   └── firebase.ts                     # Firebase app, Auth & Firestore initialization
+├── constants/
+│   ├── avatars.ts                      # 3 pastel inline-SVG avatar packs
+│   ├── calendar.ts                     # Weekday labels & Thai day-of-week color palette
+│   ├── colors.ts                       # Hex regex & category/preset/habit color palettes
+│   └── defaults.ts                     # Default category, preset & weekday constants
+├── context/
+│   ├── AuthContext.tsx                 # Firebase Auth & user profile state
+│   ├── DataRefreshContext.tsx          # Cross-page sync with Analytics Dirty-Flag
+│   └── LanguageContext.tsx             # Reactive EN / ไทย provider & useLanguage()
+├── hooks/
+│   └── useModalTransition.ts           # Zero-flicker modal mount/unmount transitions
+├── i18n/
+│   ├── types.ts                        # Typed translation schema
+│   ├── en.ts                           # English UI dictionary
+│   ├── th.ts                           # Thai UI dictionary
+│   └── index.ts                        # Language persistence & localized AD-year formatters
+├── types/
+│   └── index.ts                        # Domain models, chip normalizers & sortByCreationAndOrder
+├── utils/
+│   ├── audio.ts                        # Web Audio engine & 4 semantic sound themes
+│   ├── categoryUtils.ts                # O(1) category map, display resolver & error mapping
+│   ├── colorUtils.ts                   # Hex validation, rgba & contrast helpers
+│   ├── dateUtils.ts                    # Local date parsing, formatting & deadline status
+│   ├── flipAnimation.ts                # Web Animations FLIP layout & list-glide engine
+│   ├── fontUtils.ts                    # 11 Thai/EN fonts + weight & letter-spacing tuning
+│   ├── gradientUtils.ts                # 4-theme (Light/Dark × Solid/Gradient) & View Transitions
+│   ├── habitSchedule.ts                # Time-slot, routine config & schedule sorting helpers
+│   ├── habitStats.ts                   # Streak, consistency, 14d momentum & 90d weekday math
+│   ├── taskStats.ts                    # Task completion, deadline health, category & 7d load math
+│   └── taskUtils.ts                    # Effective deadline sorting, subtask sorting & filters
+├── services/
+│   ├── accountService.ts               # Module resets & full Firestore user cleanup
+│   ├── authService.ts                  # Email/Password, Google Auth & re-authentication
+│   ├── backupService.ts                # JSON v2.5 export & Replace/Merge import engine
+│   ├── categoryService.ts              # Category CRUD, reorder & safe task reassignment
+│   ├── habitService.ts                 # Daily habit CRUD, completion, progress & duplicate merge
+│   ├── habitSetService.ts              # Routine (HabitSet) CRUD, reorder & deduplication
+│   ├── taskPresetService.ts            # Period (TaskPreset) CRUD, reorder & deduplication
+│   ├── taskService.ts                  # Task CRUD, subtasks, linkChips & duplication
+│   └── userService.ts                  # User profile CRUD & avatar upload/normalization
+├── components/
+│   ├── ui/
+│   │   ├── ClickSparkEffect.tsx        # Lightweight click/touch spark feedback
+│   │   ├── ConfirmDialog.tsx           # Reusable confirmation dialog
+│   │   ├── CustomSelect.tsx            # Portaled dropdown (Desktop) / bottom sheet (Mobile)
+│   │   ├── GlobalSoundEffects.tsx      # Declarative data-sound click listener
+│   │   ├── SmoothCollapse.tsx          # CSS Grid GPU-smooth accordion
+│   │   ├── TimePickerInput.tsx         # 24-hour time slot selector
+│   │   └── Toast.tsx                   # Floating toast notifications
+│   ├── tasks/
+│   │   ├── LinkChipsEditor.tsx         # Multi-link Smart Chips editor with ↑/↓ reorder
+│   │   ├── SubtaskDateControl.tsx      # Inline subtask deadline picker
+│   │   ├── TaskDeadlineFocusSidebar.tsx# Sticky 7-day deadline focus panel
+│   │   ├── TaskItem.tsx                # 2-line tap-to-expand task card
+│   │   ├── TasksFilterBar.tsx          # Search, category & deadline filter controls
+│   │   ├── TaskSmartChip.tsx           # Smart icon-detected link chips & overflow popover
+│   │   ├── TasksTable.tsx              # Paginated table view with inline subtasks
+│   │   └── calendar/
+│   │       ├── CalendarDayInspector.tsx# Selected-day task list panel
+│   │       ├── CalendarDragOverlay.tsx # Floating drag ghost for Move/Copy
+│   │       ├── CalendarMonthView.tsx   # Monthly deadline grid
+│   │       ├── CalendarMonthYearPicker.tsx # Quick month/year jump popover
+│   │       ├── CalendarWeekView.tsx    # 7-day responsive week view
+│   │       ├── TaskCalendarModal.tsx   # Full Deadline Calendar modal
+│   │       ├── calendarTypes.ts        # Shared calendar item & drag types
+│   │       ├── useCalendarDrag.ts      # Pointer hold-and-drag Move/Copy hook
+│   │       └── useCalendarSwipe.ts     # Touch/Shift-scroll navigation hook
+│   ├── habits/
+│   │   ├── ContributionHeatmap.tsx     # 60fps memoized editable contribution grid
+│   │   ├── HabitCard.tsx               # Tap-to-expand habit card & quantitative progress bar
+│   │   ├── HabitFormModal.tsx          # Add/Edit habit, Library picker & Routine grid
+│   │   ├── HabitsTable.tsx             # Tabular habit view
+│   │   ├── HabitTimeline.tsx           # Sticky live NOW daily schedule timeline
+│   │   └── RoutineSelectorDropdown.tsx # Color-coded Routine switcher dropdown
+│   ├── analytics/
+│   │   ├── HabitAnalyticsCard.tsx      # Per-habit streak, ring, 7d strip & FLIP heatmap
+│   │   ├── HabitsOverviewBento.tsx     # 14d trend, 90d weekday rhythm & spotlight cards
+│   │   └── TasksAnalyticsView.tsx      # Completion donut, deadline health, 7d load & radar
+│   ├── settings/
+│   │   ├── AppearanceSoundSection.tsx  # Live preview, language, fonts, 4 themes & audio
+│   │   ├── DataDangerZoneTab.tsx       # Export, Import, Reset & Delete controls
+│   │   ├── DeleteAccountDialog.tsx     # Re-auth protected account deletion modal
+│   │   ├── ImportBackupDialog.tsx      # Replace / Merge JSON backup uploader
+│   │   ├── ProfileSection.tsx          # Display name, upload & 3-pack Avatar Studio
+│   │   └── SettingsModal.tsx           # Tabbed settings shell with live preview & revert
+│   └── modals/
+│       ├── CategoriesModal.tsx         # Category CRUD, ↑/↓ reorder & true-to-life preview
+│       ├── EditHabitHistoryModal.tsx   # Retroactive habit date status editor
+│       ├── ManageHabitSetsModal.tsx    # Routine CRUD, ↑/↓ reorder & duplicate merge
+│       ├── ManageTaskPresetsModal.tsx  # Period CRUD, ↑/↓ reorder & color swatches
+│       ├── TaskFormModal.tsx           # Add/Edit task with CustomSelect, subtasks & chips
+│       └── WeeklyScheduleModal.tsx     # Weekly habit timetable & PNG/SVG export
+├── pages/
+│   ├── AuthPage.tsx                    # 4-theme adaptive login/signup page
+│   ├── MainPage.tsx                    # Top navbar, mobile dock & lazy tab router
+│   ├── TasksPage.tsx                   # Task Hub workspace orchestrator
+│   ├── HabitsPage.tsx                  # Daily Habits workspace orchestrator
+│   └── AnalyticsPage.tsx               # Dual-Mode Analytics orchestrator
+├── App.tsx
+├── main.tsx
+└── index.css                           # 4-theme tokens, glassmorphism & motion keyframes
+```
 
 ---
 

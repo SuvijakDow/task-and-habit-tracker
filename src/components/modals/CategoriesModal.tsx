@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, memo } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, Pencil, Pipette, Plus, Tags, Trash2, X } from 'lucide-react';
-import { Category, Task } from '@/types';
+import { ArrowDown, ArrowUp, Check, Pencil, Pipette, Plus, Tags, Trash2, X } from 'lucide-react';
+import { Category, Task, sortByCreationAndOrder } from '@/types';
 import { useAuth } from '@/context/AuthContext';
 import { getUserTasks } from '@/services/taskService';
 import {
@@ -9,6 +9,7 @@ import {
   deleteCategoryAndReassignTasks,
   getUserCategories,
   PASTEL_CATEGORY_COLORS,
+  reorderCategories,
   updateCategory,
 } from '@/services/categoryService';
 import { DEFAULT_TASK_CATEGORY_NAME } from '@/constants/defaults';
@@ -167,14 +168,17 @@ export const CategoriesModal = memo(function CategoriesModal({
       setIsSubmitting(true);
       setError(null);
 
+      const maxOrder = categories.reduce(
+        (max, c, idx) => Math.max(max, typeof c.order === 'number' ? c.order : idx),
+        -1
+      );
       const createdCategory = await createCategory(user.uid, {
         name,
         color: formData.color,
+        order: maxOrder + 1,
       });
 
-      setCategories((prev) =>
-        [...prev, createdCategory].sort((a, b) => a.name.localeCompare(b.name))
-      );
+      setCategories((prev) => sortByCreationAndOrder([...prev, createdCategory]));
       const nextColorIndex =
         (CATEGORY_SWATCH_COLORS.findIndex(
           (c) => c.toUpperCase() === formData.color.toUpperCase()
@@ -316,13 +320,13 @@ export const CategoriesModal = memo(function CategoriesModal({
       });
 
       setCategories((prev) =>
-        prev
-          .map((item) =>
+        sortByCreationAndOrder(
+          prev.map((item) =>
             item.id === category.id
               ? { ...item, name, color: editFormData.color.toUpperCase() }
               : item
           )
-          .sort((a, b) => a.name.localeCompare(b.name))
+        )
       );
 
       setTasks((prev) =>
@@ -340,6 +344,27 @@ export const CategoriesModal = memo(function CategoriesModal({
       console.error('Error updating category:', err);
     } finally {
       setSavingCategoryId(null);
+    }
+  };
+
+  const handleMoveCategory = async (index: number, direction: -1 | 1) => {
+    const targetIndex = index + direction;
+    if (targetIndex < 0 || targetIndex >= categories.length) return;
+    const previous = categories;
+    const nextList = [...categories];
+    const temp = nextList[index];
+    nextList[index] = nextList[targetIndex];
+    nextList[targetIndex] = temp;
+    const withOrder = nextList.map((c, idx) => ({ ...c, order: idx }));
+
+    setCategories(withOrder);
+    try {
+      await reorderCategories(withOrder.map((c) => c.id));
+      if (onCategoriesUpdated) onCategoriesUpdated();
+    } catch (err) {
+      console.error('Error reordering categories:', err);
+      setCategories(previous);
+      showToast(pick('Could not save category order.', 'บันทึกลำดับหมวดหมู่ไม่สำเร็จ'), 'error');
     }
   };
 
@@ -545,7 +570,7 @@ export const CategoriesModal = memo(function CategoriesModal({
               </div>
             ) : (
               <div className="space-y-2">
-                {categories.map((category) => {
+                {categories.map((category, index) => {
                   const stats = getCategoryStats(category);
                   const isEditing = editingCategoryId === category.id;
                   const completionPct =
@@ -554,7 +579,7 @@ export const CategoriesModal = memo(function CategoriesModal({
                   return (
                     <div
                       key={category.id}
-                      className={`relative overflow-hidden rounded-2xl bg-white border pl-4 pr-3 py-2.5 shadow-2xs transition-colors ${
+                      className={`relative overflow-hidden rounded-2xl bg-white border pl-3.5 pr-3 py-2.5 shadow-2xs transition-colors ${
                         isEditing
                           ? 'border-purple-400 ring-2 ring-purple-500/15'
                           : 'border-purple-200/75 hover:border-purple-300'
@@ -566,53 +591,82 @@ export const CategoriesModal = memo(function CategoriesModal({
                         style={{ backgroundColor: isEditing ? editFormData.color : category.color }}
                       />
 
-                      <div className="flex items-center justify-between gap-2.5">
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2 min-w-0">
-                            <span
-                              className="inline-flex items-center text-[11px] sm:text-xs font-bold px-2 py-0.5 rounded-lg border truncate"
-                              style={{
-                                backgroundColor: hexToRgba(category.color, 0.24),
-                                borderColor: hexToRgba(category.color, 0.58),
-                                color: getReadableCategoryTextColor(category.color),
-                              }}
-                            >
-                              {category.name}
-                            </span>
-                          </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0 flex-1">
+                          {categories.length > 1 && (
+                            <div className="flex flex-col gap-0.5 shrink-0">
+                              <button
+                                type="button"
+                                data-sound="switch"
+                                disabled={busy || index === 0}
+                                onClick={() => handleMoveCategory(index, -1)}
+                                title={pick('Move up', 'เลื่อนขึ้น')}
+                                aria-label={pick('Move up', 'เลื่อนขึ้น')}
+                                className="h-5 w-6 rounded-md text-slate-400 hover:text-purple-700 hover:bg-purple-100/80 disabled:opacity-25 disabled:hover:bg-transparent flex items-center justify-center transition"
+                              >
+                                <ArrowUp className="h-3 w-3" />
+                              </button>
+                              <button
+                                type="button"
+                                data-sound="switch"
+                                disabled={busy || index === categories.length - 1}
+                                onClick={() => handleMoveCategory(index, 1)}
+                                title={pick('Move down', 'เลื่อนลง')}
+                                aria-label={pick('Move down', 'เลื่อนลง')}
+                                className="h-5 w-6 rounded-md text-slate-400 hover:text-purple-700 hover:bg-purple-100/80 disabled:opacity-25 disabled:hover:bg-transparent flex items-center justify-center transition"
+                              >
+                                <ArrowDown className="h-3 w-3" />
+                              </button>
+                            </div>
+                          )}
 
-                          <div className="flex items-center gap-2 mt-1">
-                            {stats.total === 0 ? (
-                              <span className="text-[11px] text-slate-400">
-                                {pick('No tasks yet', 'ยังไม่มีงาน')}
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span
+                                className="inline-flex items-center text-[11px] sm:text-xs font-bold px-2 py-0.5 rounded-lg border truncate"
+                                style={{
+                                  backgroundColor: hexToRgba(category.color, 0.24),
+                                  borderColor: hexToRgba(category.color, 0.58),
+                                  color: getReadableCategoryTextColor(category.color),
+                                }}
+                              >
+                                {category.name}
                               </span>
-                            ) : stats.pending === 0 ? (
-                              <span className="text-[11px] font-semibold text-emerald-600 tabular-nums">
-                                {pick(
-                                  `All ${stats.total} done`,
-                                  `เสร็จครบ ${stats.total} งาน`
-                                )}
-                              </span>
-                            ) : (
-                              <span className="text-[11px] text-slate-500 tabular-nums">
-                                {pick(
-                                  `${stats.pending} pending · ${stats.total} total`,
-                                  `ค้าง ${stats.pending} · ทั้งหมด ${stats.total} งาน`
-                                )}
-                              </span>
-                            )}
+                            </div>
 
-                            {stats.total > 0 && (
-                              <div className="hidden sm:block flex-1 max-w-[90px] h-1.5 rounded-full bg-purple-100 overflow-hidden">
-                                <div
-                                  className="h-full rounded-full transition-all"
-                                  style={{
-                                    width: `${completionPct}%`,
-                                    backgroundColor: category.color,
-                                  }}
-                                />
-                              </div>
-                            )}
+                            <div className="flex items-center gap-2 mt-1">
+                              {stats.total === 0 ? (
+                                <span className="text-[11px] text-slate-400">
+                                  {pick('No tasks yet', 'ยังไม่มีงาน')}
+                                </span>
+                              ) : stats.pending === 0 ? (
+                                <span className="text-[11px] font-semibold text-emerald-600 tabular-nums">
+                                  {pick(
+                                    `All ${stats.total} done`,
+                                    `เสร็จครบ ${stats.total} งาน`
+                                  )}
+                                </span>
+                              ) : (
+                                <span className="text-[11px] text-slate-500 tabular-nums">
+                                  {pick(
+                                    `${stats.pending} pending · ${stats.total} total`,
+                                    `ค้าง ${stats.pending} · ทั้งหมด ${stats.total} งาน`
+                                  )}
+                                </span>
+                              )}
+
+                              {stats.total > 0 && (
+                                <div className="hidden sm:block flex-1 max-w-[90px] h-1.5 rounded-full bg-purple-100 overflow-hidden">
+                                  <div
+                                    className="h-full rounded-full transition-all"
+                                    style={{
+                                      width: `${completionPct}%`,
+                                      backgroundColor: category.color,
+                                    }}
+                                  />
+                                </div>
+                              )}
+                            </div>
                           </div>
                         </div>
 

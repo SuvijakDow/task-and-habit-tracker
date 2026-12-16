@@ -44,6 +44,7 @@ export interface Category {
   userId: string;
   name: string;
   color: string; // Hex color code, e.g. '#A78BFA'
+  order?: number;
   createdAt: Date;
   updatedAt: Date;
 }

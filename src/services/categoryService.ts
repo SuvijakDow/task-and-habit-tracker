@@ -9,7 +9,7 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { db } from '@/config/firebase';
-import { Category } from '@/types';
+import { Category, sortByCreationAndOrder } from '@/types';
 import { DEFAULT_CATEGORIES, PASTEL_CATEGORY_COLORS } from '@/constants/colors';
 import { isValidHexColor } from '@/utils/colorUtils';
 
@@ -29,7 +29,7 @@ const normalizeCategoryColor = (value: string): string => {
 
 export const createCategory = async (
   userId: string,
-  data: { name: string; color: string }
+  data: { name: string; color: string; order?: number }
 ): Promise<Category> => {
   try {
     const name = normalizeCategoryName(data.name);
@@ -39,20 +39,27 @@ export const createCategory = async (
 
     const now = Timestamp.now();
     const color = normalizeCategoryColor(data.color);
-
-    const docRef = await addDoc(collection(db, CATEGORIES_COLLECTION), {
+    const payload: Record<string, any> = {
       userId,
       name,
       color,
       createdAt: now,
       updatedAt: now,
-    });
+    };
+    if (typeof data.order === 'number' && Number.isFinite(data.order)) {
+      payload.order = data.order;
+    }
+
+    const docRef = await addDoc(collection(db, CATEGORIES_COLLECTION), payload);
 
     return {
       id: docRef.id,
       userId,
       name,
       color,
+      ...(typeof data.order === 'number' && Number.isFinite(data.order)
+        ? { order: data.order }
+        : {}),
       createdAt: now.toDate(),
       updatedAt: now.toDate(),
     };
@@ -60,6 +67,19 @@ export const createCategory = async (
     console.error('Error creating category:', error);
     throw error;
   }
+};
+
+export const reorderCategories = async (orderedIds: string[]): Promise<void> => {
+  if (orderedIds.length === 0) return;
+  const batch = writeBatch(db);
+  const now = Timestamp.now();
+  orderedIds.forEach((id, index) => {
+    batch.update(doc(db, CATEGORIES_COLLECTION, id), {
+      order: index,
+      updatedAt: now,
+    });
+  });
+  await batch.commit();
 };
 
 export const getUserCategories = async (userId: string): Promise<Category[]> => {
@@ -74,12 +94,15 @@ export const getUserCategories = async (userId: string): Promise<Category[]> => 
         userId: category.userId,
         name: category.name || 'Category',
         color: normalizeCategoryColor(category.color || ''),
+        ...(typeof category.order === 'number' && Number.isFinite(category.order)
+          ? { order: category.order }
+          : {}),
         createdAt: category.createdAt?.toDate?.() || new Date(),
         updatedAt: category.updatedAt?.toDate?.() || new Date(),
       } as Category;
     });
 
-    return categories.sort((a, b) => a.name.localeCompare(b.name));
+    return sortByCreationAndOrder(categories);
   } catch (error) {
     console.error('Error getting user categories:', error);
     throw error;
@@ -97,7 +120,7 @@ export const ensureDefaultCategories = async (userId: string): Promise<void> => 
     try {
       const now = Timestamp.now();
       await Promise.all(
-        DEFAULT_CATEGORIES.map(async (category) => {
+        DEFAULT_CATEGORIES.map(async (category, idx) => {
           const categoryQuery = query(
             collection(db, CATEGORIES_COLLECTION),
             where('userId', '==', userId),
@@ -110,6 +133,7 @@ export const ensureDefaultCategories = async (userId: string): Promise<void> => 
               userId,
               name: category.name,
               color: category.color,
+              order: idx,
               createdAt: now,
               updatedAt: now,
             });

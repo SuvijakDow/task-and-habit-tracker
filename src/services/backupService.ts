@@ -186,7 +186,15 @@ export const importUserBackupFile = async (
 
   // 1. Categories
   if (Array.isArray(categories) && categories.length > 0) {
-    for (const category of categories) {
+    const orderedBackupCategories = sortByCreationAndOrder(categories);
+    let nextMergeCategoryOrder =
+      existingCategories.reduce(
+        (max, c, i) => Math.max(max, typeof c.order === 'number' ? c.order : i),
+        -1
+      ) + 1;
+
+    for (let idx = 0; idx < orderedBackupCategories.length; idx++) {
+      const category: any = orderedBackupCategories[idx];
       try {
         const normalizedCatName = (category.name || '').trim().toLowerCase();
         if (importMode === 'merge') {
@@ -203,6 +211,7 @@ export const importUserBackupFile = async (
         const newCategory = await createCategory(userId, {
           name: category.name,
           color: category.color,
+          order: importMode === 'replace' ? idx : nextMergeCategoryOrder++,
         });
         if (category.id) categoryMapping.set(category.id, newCategory.id);
         if (normalizedCatName) categoryNameMapping.set(normalizedCatName, newCategory.id);
