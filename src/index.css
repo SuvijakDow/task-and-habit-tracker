@@ -168,6 +168,7 @@
 html {
   @apply scroll-smooth;
   -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
 
 body {
@@ -528,6 +529,28 @@ body::before {
   border-radius: 9999px;
   will-change: transform, opacity;
   animation: click-spark-ray-anim 480ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Lite Mobile & iPad Tap Spark: crisp, shadow-free, single compositor layer, faster cleanup */
+.click-spark-burst--lite {
+  contain: layout style;
+}
+
+.click-spark-burst--lite .click-spark-ring {
+  width: 38px;
+  height: 38px;
+  border-width: 2px;
+  box-shadow: none;
+  will-change: auto;
+  animation-duration: 320ms;
+}
+
+.click-spark-burst--lite .click-spark-ray {
+  width: 10px;
+  height: 2.5px;
+  box-shadow: none;
+  will-change: auto;
+  animation-duration: 340ms;
 }
 
 .page-enter {

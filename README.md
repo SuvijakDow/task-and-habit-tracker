@@ -32,7 +32,7 @@
 | • **Dual-Mode (`Habits \| Tasks`)** with Dirty-Flag zero-waste sync<br>• **Interactive Charts** (14d Momentum, 90d Weekday, 7d Load & Deadlines)<br>• **Cross-Filter & Jump** (Category → Radar, Spotlight → Habit card)<br>• **60fps Editable Heatmaps** (`Completed`, `Partial`, `Off`, `Missed`)<br>• **FLIP Full Heatmap** expansion in 2-col masonry | • **4-Theme Engine** (`Light \| Dark` × `Solid \| Gradient`) + View Transitions<br>• **EN / ไทย UI**, 11 Thai-tuned fonts & **Mobile Bottom-Sheet Selects**<br>• **Avatar Studio** (3 inline-SVG packs + Shuffle + Upload)<br>• **Fluid Motion** (FLIP glide, `<SmoothCollapse>`, sliding pills)<br>• **4 Audio Themes**, **PWA** & **JSON Backup v2.5** (Replace / Merge) |
 
 > [!TIP]
-> **Mobile-First Ergonomics & 60fps Perf**: 2-line cards expand smoothly on tap, dropdowns open as bottom sheets on phones, `↑/↓` controls arrange Categories/Periods/Routines/Subtasks/Chips, and mobile GPU mode skips real-time backdrop-blur, touch sparks, hidden desktop sidebars & off-screen paints (`content-visibility: auto`).
+> **Mobile-First Ergonomics & 60fps Perf**: 2-line cards expand smoothly on tap, dropdowns open as bottom sheets on phones, `↑/↓` controls arrange Categories/Periods/Routines/Subtasks/Chips, and mobile GPU mode skips real-time backdrop-blur, hidden desktop sidebars & off-screen paints (`content-visibility: auto`) while keeping zero-latency interactive audio & scroll-safe Lite tap sparks.
 
 ---
 
@@ -133,7 +133,7 @@ src/
 ├── types/
 │   └── index.ts                        # Domain models, chip normalizers & sortByCreationAndOrder
 ├── utils/
-│   ├── audio.ts                        # Web Audio engine & 4 semantic sound themes
+│   ├── audio.ts                        # Interactive low-latency Web Audio engine, DAC warm-up & 4 themes
 │   ├── categoryUtils.ts                # O(1) category map, display resolver & error mapping
 │   ├── colorUtils.ts                   # Hex validation, rgba & contrast helpers
 │   ├── dateUtils.ts                    # Local date parsing, formatting & deadline status
@@ -156,10 +156,10 @@ src/
 │   └── userService.ts                  # User profile CRUD & avatar upload/normalization
 ├── components/
 │   ├── ui/
-│   │   ├── ClickSparkEffect.tsx        # Lightweight desktop click spark feedback (auto-disabled on touch)
+│   │   ├── ClickSparkEffect.tsx        # Full desktop click spark + scroll-safe Lite mobile/iPad tap spark
 │   │   ├── ConfirmDialog.tsx           # Reusable confirmation dialog
 │   │   ├── CustomSelect.tsx            # Portaled dropdown (Desktop) / bottom sheet (Mobile)
-│   │   ├── GlobalSoundEffects.tsx      # Declarative data-sound click listener
+│   │   ├── GlobalSoundEffects.tsx      # Zero-latency capture/bubble sound & pointerdown DAC warm-up
 │   │   ├── SmoothCollapse.tsx          # CSS Grid GPU-smooth accordion
 │   │   ├── TimePickerInput.tsx         # 24-hour time slot selector
 │   │   └── Toast.tsx                   # Floating toast notifications

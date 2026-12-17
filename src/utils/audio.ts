@@ -40,10 +40,12 @@ const DEFAULT_SOUND_VOLUME = 75;
 const VALID_THEMES = new Set<SoundTheme>(['bubble', 'crisp', 'arcade', 'off']);
 
 let sharedAudioCtx: AudioContext | null = null;
+let silentWarmupBuffer: AudioBuffer | null = null;
 let activeSoundTheme: SoundTheme = 'bubble';
 let activeSoundVolume: number = DEFAULT_SOUND_VOLUME;
 let lastSemanticSoundAt = 0;
 let lastAutoSoundAt = 0;
+let lastAudioActivityAt = 0;
 
 const isValidSoundTheme = (val: unknown): val is SoundTheme => {
   return typeof val === 'string' && VALID_THEMES.has(val as SoundTheme);
@@ -114,9 +116,72 @@ const getAudioContext = (): AudioContext | null => {
   if (!AudioCtx) return null;
 
   if (!sharedAudioCtx || sharedAudioCtx.state === 'closed') {
-    sharedAudioCtx = new AudioCtx();
+    try {
+      // Request lowest-latency interactive hardware buffer on mobile & desktop
+      sharedAudioCtx = new AudioCtx({ latencyHint: 'interactive' });
+    } catch {
+      sharedAudioCtx = new AudioCtx();
+    }
+    silentWarmupBuffer = null;
   }
   return sharedAudioCtx;
+};
+
+const playSilentWarmupPulse = (ctx: AudioContext) => {
+  try {
+    if (!silentWarmupBuffer) {
+      silentWarmupBuffer = ctx.createBuffer(1, 1, 22050);
+    }
+    const source = ctx.createBufferSource();
+    source.buffer = silentWarmupBuffer;
+    source.connect(ctx.destination);
+    source.start(0);
+    lastAudioActivityAt = performance.now();
+  } catch {
+    // Ignore hardware warmup errors
+  }
+};
+
+/**
+ * Mark audio hardware as needing a silent warm-up pulse on the next pointerdown
+ * (e.g. after returning from background/lock screen on iOS/iPadOS/Android).
+ */
+export const markAudioNeedsWarmup = () => {
+  lastAudioActivityAt = 0;
+};
+
+/**
+ * Ultra-cheap warm-up called on `pointerdown` (~60-100ms BEFORE `click` fires):
+ * - Resumes suspended/interrupted AudioContext immediately inside the gesture.
+ * - Fires a 1-sample silent pulse if idle > 2.5s so mobile speaker DACs wake up
+ *   before the finger lifts, eliminating the 150-250ms cold-start audio lag.
+ * - Costs ~0.001ms when already warm (zero impact on scrolling).
+ */
+export const warmUpAudioContext = () => {
+  if (activeSoundTheme === 'off') return;
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+
+    const now = performance.now();
+    if (ctx.state !== 'running') {
+      ctx
+        .resume()
+        .then(() => {
+          playSilentWarmupPulse(ctx);
+        })
+        .catch(() => undefined);
+      // Fire synchronously as well for Safari/WebKit gesture unlock
+      playSilentWarmupPulse(ctx);
+      return;
+    }
+
+    if (now - lastAudioActivityAt > 2500) {
+      playSilentWarmupPulse(ctx);
+    }
+  } catch {
+    // Ignore audio context errors
+  }
 };
 
 /**
@@ -124,14 +189,7 @@ const getAudioContext = (): AudioContext | null => {
  * (required for reliable zero-latency audio on iPadOS/iOS Safari & Android Chrome).
  */
 export const unlockAudioContext = () => {
-  try {
-    const ctx = getAudioContext();
-    if (ctx && ctx.state === 'suspended') {
-      ctx.resume().catch(() => undefined);
-    }
-  } catch {
-    // Ignore audio context errors
-  }
+  warmUpAudioContext();
 };
 
 interface ToneSpec {
@@ -156,11 +214,13 @@ const scheduleTones = (tones: ToneSpec[], overrideTheme?: SoundTheme) => {
     const run = () => {
       // Volume multiplier: 10% -> 0.24x, 50% -> 1.15x, 75% (default) -> 1.72x, 100% -> 2.3x (crisp on mobile speakers)
       const volumeScale = (activeSoundVolume / 100) * 2.3;
-      const now = ctx.currentTime + 0.004;
+      const now = ctx.currentTime;
+      lastAudioActivityAt = performance.now();
       for (const spec of tones) {
         const start = now + (spec.delay || 0);
         const end = start + spec.duration;
-        const attack = Math.min(spec.attack ?? 0.006, spec.duration * 0.35);
+        // Crisp 2-3ms transient attack prevents speaker clicks while sounding instantaneous
+        const attack = Math.min(spec.attack ? spec.attack * 0.5 : 0.0025, spec.duration * 0.3);
         const scaledGain = Math.min(0.42, Math.max(0.002, spec.gain * volumeScale));
 
         const osc = ctx.createOscillator();
@@ -193,7 +253,7 @@ const scheduleTones = (tones: ToneSpec[], overrideTheme?: SoundTheme) => {
       }
     };
 
-    if (ctx.state === 'suspended') {
+    if (ctx.state !== 'running') {
       ctx
         .resume()
         .then(run)
@@ -714,13 +774,22 @@ export const playThemePreviewSound = (theme: SoundTheme) => {
   playSuccessSound(theme);
 };
 
+export interface ResolvedAutoSound {
+  kind: 'tap' | 'switch';
+  /**
+   * True when this control never triggers a conflicting semantic sound,
+   * so audio can fire immediately in CAPTURE phase BEFORE React renders.
+   */
+  immediate: boolean;
+}
+
 /**
  * Inspect an event target during CAPTURE phase (before any modal `stopPropagation()` or unmount)
  * and return which automatic UI sound should play, or null if skipped.
  */
 export const resolveAutoInteractiveSound = (
   target: EventTarget | null
-): 'tap' | 'switch' | null => {
+): ResolvedAutoSound | null => {
   if (activeSoundTheme === 'off') return null;
   if (!(target instanceof Element)) return null;
 
@@ -743,7 +812,11 @@ export const resolveAutoInteractiveSound = (
   if (interactive.getAttribute('role') === 'checkbox') return null;
 
   if (interactive.dataset.sound === 'switch') {
-    return 'switch';
+    return { kind: 'switch', immediate: true };
+  }
+
+  if (interactive.dataset.sound === 'tap') {
+    return { kind: 'tap', immediate: true };
   }
 
   const isSwitchLike =
@@ -755,7 +828,14 @@ export const resolveAutoInteractiveSound = (
     interactive.tagName === 'SELECT' ||
     (interactive.tagName === 'INPUT' && (interactive as HTMLInputElement).type === 'checkbox');
 
-  return isSwitchLike ? 'switch' : 'tap';
+  if (isSwitchLike) {
+    return { kind: 'switch', immediate: true };
+  }
+
+  const isPureNavOrSummary =
+    interactive.tagName === 'A' || interactive.tagName === 'SUMMARY';
+
+  return { kind: 'tap', immediate: isPureNavOrSummary };
 };
 
 /**

@@ -9,14 +9,19 @@ const SPARK_COLORS = [
   '#8b5cf6', // bright violet-500
 ];
 
-const RAY_COUNT = 6;
-const DOT_COUNT = 4;
-const MAX_ACTIVE_BURSTS = 10;
+const DESKTOP_RAY_COUNT = 6;
+const DESKTOP_DOT_COUNT = 4;
+const TOUCH_RAY_COUNT = 4;
+const MAX_DESKTOP_BURSTS = 10;
+const MAX_TOUCH_BURSTS = 3;
+const TAP_MAX_MOVE_SQ = 12 * 12; // 12px tolerance distinguishes taps from scrolls
+const TAP_MAX_DURATION_MS = 360;
 
 /**
- * Ultra-lightweight, GPU-composited global click spark effect.
- * Uses direct DOM manipulation inside a `contain: strict` overlay so clicks
- * never trigger React re-renders or layout reflows.
+ * Ultra-lightweight, GPU-composited global click & tap spark effect.
+ * - Desktop (mouse): full glowing burst immediately on `pointerdown`.
+ * - Mobile & iPad (touch): zero-cost on `pointerdown` so scrolling never drops a frame;
+ *   spawns a compact, shadow-free Lite spark on `pointerup` only for genuine taps.
  */
 export function ClickSparkEffect() {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -26,35 +31,29 @@ export function ClickSparkEffect() {
     if (!container) return;
 
     const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let activeTouch: { id: number; x: number; y: number; time: number } | null = null;
 
-    const handlePointerDown = (e: PointerEvent) => {
-      // Skip on touch devices so scrolling & rapid mobile tapping never allocate GPU spark layers on frame 0
-      if (e.pointerType === 'touch') return;
-      // Only trigger on primary click (ignore right-click)
-      if (e.button !== 0 && e.pointerType === 'mouse') return;
-      if (reducedMotionQuery.matches) return;
-
-      // Keep DOM bounded during rapid clicking
-      while (container.childElementCount >= MAX_ACTIVE_BURSTS) {
+    const spawnBurst = (clientX: number, clientY: number, lite: boolean) => {
+      const maxBursts = lite ? MAX_TOUCH_BURSTS : MAX_DESKTOP_BURSTS;
+      while (container.childElementCount >= maxBursts) {
         container.firstElementChild?.remove();
       }
 
       const burst = document.createElement('div');
-      burst.className = 'click-spark-burst';
-      burst.style.transform = `translate3d(${e.clientX}px, ${e.clientY}px, 0)`;
+      burst.className = lite ? 'click-spark-burst click-spark-burst--lite' : 'click-spark-burst';
+      burst.style.transform = `translate3d(${clientX}px, ${clientY}px, 0)`;
 
-      const isTouch = e.pointerType === 'touch';
-      const rayCount = isTouch ? 4 : RAY_COUNT;
-      const dotCount = isTouch ? 2 : DOT_COUNT;
+      const fragment = document.createDocumentFragment();
 
-      // Crisp glowing expanding ring
+      // Expanding ring (no box-shadow in lite mode for mobile GPU speed)
       const ring = document.createElement('span');
       ring.className = 'click-spark-ring';
-      burst.appendChild(ring);
+      fragment.appendChild(ring);
 
       const baseAngleDeg = Math.random() * 60;
+      const rayCount = lite ? TOUCH_RAY_COUNT : DESKTOP_RAY_COUNT;
 
-      // Crisp radiating spark rays
+      // Radiating spark rays
       for (let i = 0; i < rayCount; i++) {
         const ray = document.createElement('span');
         ray.className = 'click-spark-ray';
@@ -63,48 +62,94 @@ export function ClickSparkEffect() {
 
         ray.style.setProperty('--rot', `${deg.toFixed(1)}deg`);
         ray.style.backgroundColor = color;
-        if (!isTouch) {
+        if (!lite) {
           ray.style.boxShadow = `0 0 8px ${color}`;
         }
-        burst.appendChild(ray);
+        fragment.appendChild(ray);
       }
 
-      // Sparkling jewel dots / diamonds between the rays
-      for (let i = 0; i < dotCount; i++) {
-        const dot = document.createElement('span');
-        dot.className = i % 2 === 0 ? 'click-spark-dot click-spark-diamond' : 'click-spark-dot';
+      // Sparkling jewel dots (Desktop full mode only)
+      if (!lite) {
+        for (let i = 0; i < DESKTOP_DOT_COUNT; i++) {
+          const dot = document.createElement('span');
+          dot.className = i % 2 === 0 ? 'click-spark-dot click-spark-diamond' : 'click-spark-dot';
 
-        const angleRad =
-          ((baseAngleDeg + 30 + (i * 360) / dotCount + (Math.random() - 0.5) * 18) * Math.PI) / 180;
-        const distance = 26 + Math.random() * 14;
-        const tx = Math.cos(angleRad) * distance;
-        const ty = Math.sin(angleRad) * distance;
-        const size = i % 2 === 0 ? 7 : 6;
-        const color = SPARK_COLORS[(i + 2) % SPARK_COLORS.length];
+          const angleRad =
+            ((baseAngleDeg + 30 + (i * 360) / DESKTOP_DOT_COUNT + (Math.random() - 0.5) * 18) *
+              Math.PI) /
+            180;
+          const distance = 26 + Math.random() * 14;
+          const tx = Math.cos(angleRad) * distance;
+          const ty = Math.sin(angleRad) * distance;
+          const size = i % 2 === 0 ? 7 : 6;
+          const color = SPARK_COLORS[(i + 2) % SPARK_COLORS.length];
 
-        dot.style.setProperty('--tx', `${tx.toFixed(1)}px`);
-        dot.style.setProperty('--ty', `${ty.toFixed(1)}px`);
-        dot.style.setProperty('--rot', `${(Math.random() * 90).toFixed(0)}deg`);
-        dot.style.width = `${size}px`;
-        dot.style.height = `${size}px`;
-        dot.style.backgroundColor = color;
-        if (!isTouch) {
+          dot.style.setProperty('--tx', `${tx.toFixed(1)}px`);
+          dot.style.setProperty('--ty', `${ty.toFixed(1)}px`);
+          dot.style.setProperty('--rot', `${(Math.random() * 90).toFixed(0)}deg`);
+          dot.style.width = `${size}px`;
+          dot.style.height = `${size}px`;
+          dot.style.backgroundColor = color;
           dot.style.boxShadow = `0 0 9px ${color}`;
-        }
 
-        burst.appendChild(dot);
+          fragment.appendChild(dot);
+        }
       }
 
+      burst.appendChild(fragment);
       container.appendChild(burst);
 
       window.setTimeout(() => {
         burst.remove();
-      }, 580);
+      }, lite ? 360 : 580);
+    };
+
+    const handlePointerDown = (e: PointerEvent) => {
+      if (reducedMotionQuery.matches) return;
+
+      if (e.pointerType === 'touch') {
+        // Record coordinates only — zero DOM/GPU allocation so scroll gestures stay 60fps
+        activeTouch = {
+          id: e.pointerId,
+          x: e.clientX,
+          y: e.clientY,
+          time: performance.now(),
+        };
+        return;
+      }
+
+      // Mouse / Stylus: ignore right-click on mouse
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      spawnBurst(e.clientX, e.clientY, e.pointerType === 'pen');
+    };
+
+    const handlePointerUp = (e: PointerEvent) => {
+      if (e.pointerType !== 'touch' || !activeTouch || activeTouch.id !== e.pointerId) return;
+
+      const dx = e.clientX - activeTouch.x;
+      const dy = e.clientY - activeTouch.y;
+      const dt = performance.now() - activeTouch.time;
+      activeTouch = null;
+
+      if (reducedMotionQuery.matches) return;
+      if (dx * dx + dy * dy <= TAP_MAX_MOVE_SQ && dt <= TAP_MAX_DURATION_MS) {
+        spawnBurst(e.clientX, e.clientY, true);
+      }
+    };
+
+    const handlePointerCancel = (e: PointerEvent) => {
+      if (activeTouch && activeTouch.id === e.pointerId) {
+        activeTouch = null;
+      }
     };
 
     window.addEventListener('pointerdown', handlePointerDown, { passive: true });
+    window.addEventListener('pointerup', handlePointerUp, { passive: true });
+    window.addEventListener('pointercancel', handlePointerCancel, { passive: true });
     return () => {
       window.removeEventListener('pointerdown', handlePointerDown);
+      window.removeEventListener('pointerup', handlePointerUp);
+      window.removeEventListener('pointercancel', handlePointerCancel);
     };
   }, []);
 
